@@ -142,7 +142,6 @@ export function upgradeLayout(l: PageLayout): PageLayout {
   const pages = l.pages ?? l.draft ?? pagesFromLegacy(l);
   return {
     description: '', products: [], roles: [], branches: [], active: true, order: l.isDefault ? 1000 : 0, version: 1,
-    updatedBy: 'Harbor CRM', updatedAt: new Date(0).toISOString(),
     ...l,
     categoryId: l.categoryId ?? categoriesOf(l.module)[0].id,
     draft: l.draft ?? structuredClone(pages),

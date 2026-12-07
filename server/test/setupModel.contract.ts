@@ -324,5 +324,16 @@ describe('Customise page layout', () => {
     assert.deepEqual(studio.pages[0].tabs[0].sections[0].fields.map((f: any) => f.key), ['name', 'email']);
     assert.equal(studio.categoryId, 'cat-general-leads');
     assert.equal(studio.unpublished, false);
+    assert.equal(studio.updatedAt, undefined, 'no made-up change date on an old layout');
+  });
+
+  it('keeps 3.0 layout fields when the 2.x editor saves form tabs', async () => {
+    const made = (await call('POST', '/pageLayouts/studio/leads', { ...newLayout(), name: 'Kept', categoryId: 'cat-general-leads', products: [] })).body;
+    const put = await call('PUT', `/pageLayouts/${made.id}`, { module: 'leads', name: 'Kept', isDefault: false, tabs: [{ label: 'Main', fieldKeys: ['name'] }] });
+    assert.equal(put.status, 200);
+    const after = (await call('GET', '/pageLayouts/studio/leads')).body.layouts.find((x: any) => x.id === made.id);
+    assert.equal(after.categoryId, 'cat-general-leads');
+    assert.deepEqual(after.draft.map((p: any) => p.name), ['New/Edit', 'Detail', 'History', 'Credit review']);
+    assert.deepEqual(after.tabs.map((t: any) => t.fieldKeys), [['name']]);
   });
 });
