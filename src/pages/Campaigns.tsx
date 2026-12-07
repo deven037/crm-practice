@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { CSSProperties, KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -18,12 +19,7 @@ import {
 } from './campaigns/campaignLogic';
 import { CampaignStatusPill, ChannelChip } from './campaigns/campaignBits';
 
-export const CAMPAIGN_TOOLBOX_LINKS = [
-  { label: 'Import data', to: '/setup/import' },
-  { label: 'Custom fields', to: '/admin/objects/campaigns' },
-  { label: 'Customise page layout', to: '/setup/layouts/campaigns' },
-  { label: 'Channels', to: '/setup/status-codes' },
-];
+export const CAMPAIGN_TOOLBOX_LINKS = toolboxLinks('campaigns');
 
 interface Tip { id: string; left: number; top: number }
 

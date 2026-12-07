@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, Plus, Search } from 'lucide-react';
@@ -24,14 +25,7 @@ import { beginOnce, canCreateLeads, canExportLeads, clearSelection } from './lea
 type SortDir = 'asc' | 'desc';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
-export const LEAD_TOOLBOX_LINKS = [
-  { label: 'Assignment Rules', to: '/setup/assignment-rules' },
-  { label: 'Dedupe Rule', to: '/setup/dedupe-rules' },
-  { label: 'Status Codes', to: '/setup/status-codes' },
-  { label: 'Import Data', to: '/setup/import' },
-  { label: 'Custom Fields', to: '/admin/objects/leads' },
-  { label: 'Customise Page Layout', to: '/setup/layouts/leads' },
-];
+export const LEAD_TOOLBOX_LINKS = toolboxLinks('leads');
 
 /** How many leads sit in each of the standard statuses, for the bar above the list. */
 export function leadFlow(leads: Pick<Lead, 'status'>[]) {

@@ -62,7 +62,7 @@ const norm = (v: unknown) => String(v ?? '').trim().toLowerCase();
 const list = (s: string | undefined) => (s ?? '').split(/,|\bor\b/i).map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 /** Values by field key and label (spaces etc. ignored), plus "record type" as its name. */
-function valuesFor(module: CustomFieldModule, r: Rec): Record<string, FormulaValue> {
+export function valuesFor(module: CustomFieldModule, r: Rec): Record<string, FormulaValue> {
   const raw = allValues(module, r as never);
   const out: Record<string, FormulaValue> = Object.create(null);
   const labels = new Map<string, string>();

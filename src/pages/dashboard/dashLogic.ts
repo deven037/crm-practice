@@ -57,6 +57,8 @@ export interface NeedsInput {
   accounts: { id: string; name: string }[];
   users: User[];
   settings: QuoteSettings;
+  /** Changes the bank's approval rules hold for this person to decide (GET /api/approvals?for=me). */
+  ruleApprovals?: { id: string; ruleName: string; label: string; action: 'stage' | 'delete'; to?: string; requestedBy: string; requestedAt: string; escalated?: boolean; canDecide?: boolean; status: string }[];
 }
 
 export function spanWords(ms: number): string {
@@ -100,6 +102,17 @@ export function needsFor(input: NeedsInput, me: User | null, scope: Scope, now =
         ownerId: q.ownerId ?? null, href: `/quotes/${q.id}`, action: 'Review', rank: 90 * MIN,
       });
     }
+  }
+
+  // Stage moves and deletes an approval rule holds for this person (maker-checker).
+  for (const a of input.ruleApprovals ?? []) {
+    if (a.status !== 'pending' || !a.canDecide) continue;
+    const waited = now - Date.parse(a.requestedAt);
+    out.push({
+      key: `rule-approval:${a.id}`, kind: 'approval', title: `${a.action === 'delete' ? 'Delete' : `Move to ${a.to}`}: ${a.label}`, sub: a.ruleName,
+      why: `${a.requestedBy} has waited ${spanWords(waited)}`, hot: !!a.escalated, fuse: null,
+      ownerId: null, href: '/approvals', action: 'Decide', rank: 60 * MIN - waited / 10,
+    });
   }
 
   // Meetings in the next three hours that have no agenda.

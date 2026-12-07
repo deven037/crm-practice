@@ -13,6 +13,10 @@ export interface User {
   mustChangePassword?: boolean;
   /** Has an unused "set your password" link. */
   invitePending?: boolean;
+  /** Setup role, branch and team (Setup › Users & roles). */
+  roleId?: string;
+  branchId?: string | null;
+  teamId?: string | null;
 }
 
 export type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Unqualified' | 'Converted';
@@ -423,8 +427,17 @@ export const CUSTOM_FIELD_MODULES = [
 ] as const;
 export type CustomFieldModule = (typeof CUSTOM_FIELD_MODULES)[number];
 
-export type CustomFieldType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox';
-export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ['text', 'number', 'date', 'dropdown', 'checkbox'];
+/** 'dropdown' is the picklist kind (name kept from 2.x). Mirrors server/src/types.ts. */
+export type CustomFieldType =
+  | 'text' | 'number' | 'date' | 'dropdown' | 'checkbox'
+  | 'currency' | 'multi' | 'lookup' | 'formula' | 'rollup' | 'auto' | 'file';
+export const CUSTOM_FIELD_TYPES: CustomFieldType[] = [
+  'text', 'number', 'currency', 'date', 'dropdown', 'multi', 'checkbox', 'lookup', 'formula', 'rollup', 'auto', 'file',
+];
+/** Kinds whose value people never type. */
+export const COMPUTED_FIELD_TYPES: CustomFieldType[] = ['formula', 'rollup', 'auto'];
+
+export type FieldAccess = 'edit' | 'read' | 'masked' | 'hidden';
 
 export interface CustomFieldDef {
   id: string;
@@ -435,6 +448,72 @@ export interface CustomFieldDef {
   options?: string[];
   required: boolean;
   createdAt: string;
+  listId?: string;
+  target?: CustomFieldModule;
+  formula?: string;
+  rollup?: { module: CustomFieldModule; op: 'count' | 'sum' | 'min' | 'max' | 'avg'; field?: string };
+  autoFormat?: string;
+  help?: string;
+  recordTypes?: string[];
+  access?: Record<string, FieldAccess>;
+}
+
+export interface RecordType {
+  id: string;
+  module: CustomFieldModule;
+  name: string;
+  code: string;
+  description: string;
+  active: boolean;
+  order: number;
+}
+
+export type OrgUnitKind = 'region' | 'branch' | 'team';
+export interface OrgUnit {
+  id: string;
+  kind: OrgUnitKind;
+  name: string;
+  parentId: string | null;
+  code?: string;
+  city?: string;
+  managerId?: string | null;
+}
+
+export type SetupRuleKind = 'assignment' | 'duplicate' | 'validation' | 'stage' | 'approval';
+export type RuleEvent = 'create' | 'save' | 'stage-enter' | 'stage-leave' | 'delete';
+export type RuleOp = 'is' | 'is not' | 'contains' | 'is over' | 'is under' | 'is empty' | 'is not empty' | 'is one of' | 'is before';
+export interface RuleCondition { field: string; op: RuleOp; value?: string }
+
+export interface SetupRule {
+  id: string;
+  kind: SetupRuleKind;
+  module: CustomFieldModule;
+  name: string;
+  active: boolean;
+  when: { event: RuleEvent; stage?: string };
+  conditions: RuleCondition[];
+  formula?: string;
+  then: {
+    assign?: { method: 'round-robin' | 'least-busy' | 'person'; teamId?: string | null; userIds?: string[] };
+    duplicate?: { fields: string[]; match: 'exact' | 'similar'; action: 'warn' | 'block' };
+    block?: { message: string; exceptRoleIds?: string[] };
+    approval?: { approverRoleIds: string[]; escalateRoleId?: string | null; escalateAfterHours?: number };
+  };
+  order: number;
+}
+
+export type ScopeLevel = 'none' | 'own' | 'branch' | 'all';
+export type ScopeAction = 'view' | 'create' | 'edit' | 'delete' | 'export';
+export type ModuleScopes = Record<ScopeAction, ScopeLevel>;
+
+/** Everything Setup publishes as one version (GET /api/setup/draft). */
+export interface SetupSnapshot {
+  statusCodeSets: StatusCodeSet[];
+  customFieldDefs: CustomFieldDef[];
+  recordTypes: RecordType[];
+  roleDefs: RoleDef[];
+  orgUnits: OrgUnit[];
+  setupRules: SetupRule[];
 }
 
 export type LayoutTarget = 'form' | 'detail';
@@ -575,6 +654,10 @@ export interface RoleDef {
   description: string;
   isSystem: boolean;
   permissions?: RolePermission[];
+  /** The sign-in tier people with this role get. */
+  baseRole?: Role;
+  /** None / Own / Branch / All per module and action (enforced by the server since 3.0 module 12). */
+  scopes?: Record<string, ModuleScopes>;
 }
 
 // ---- Setup → ToolBox: 6 curated admin/config features ----
@@ -614,6 +697,10 @@ export interface StatusCodeSet {
   name: string;
   options: string[];
   isSystem: boolean;
+  colors?: Record<string, string>;
+  meanings?: Record<string, 'won' | 'lost'>;
+  recordTypes?: Record<string, string[]>;
+  dependsOn?: { setId: string; map: Record<string, string[]> } | null;
 }
 
 export type SlaClock = '24x7' | 'working';

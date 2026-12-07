@@ -84,12 +84,12 @@ describe('AIO-411 restored controls', () => {
     await load();
     const menu = render().find((node) => node.type === ToolBoxMenu);
     expect(menu?.props.links).toEqual([
-      { label: 'Assignment Rules', to: '/setup/assignment-rules' },
-      { label: 'Dedupe Rule', to: '/setup/dedupe-rules' },
-      { label: 'Status Codes', to: '/setup/status-codes' },
-      { label: 'Import Data', to: '/setup/import' },
-      { label: 'Custom Fields', to: '/admin/objects/leads' },
-      { label: 'Customise Page Layout', to: '/setup/layouts/leads' },
+      { label: 'Customise page layout', to: '/setup/layouts/leads' },
+      { label: 'Fields', to: '/setup/fields/leads' },
+      { label: 'Picklists & stages', to: '/setup/picklists' },
+      { label: 'Rules', to: '/setup/rules?module=leads' },
+      { label: 'Import', to: '/setup/import?module=leads' },
+      { label: 'Who can do what', to: '/setup/access' },
     ]);
     expect(menu?.props.links).toBe(LEAD_TOOLBOX_LINKS);
   });

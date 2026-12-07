@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGrid, List, Package, Plus, Search } from 'lucide-react';
@@ -13,12 +14,7 @@ import { familiesIn, familyHue, matchesProduct, productStats, CHARGE_SUFFIX, cha
 import { MiniCard, ProductCard } from './products/productBits';
 import { canWriteQuotes, money, moneyShort } from './quotes/quoteLogic';
 
-export const PRODUCT_TOOLBOX_LINKS = [
-  { label: 'Import data', to: '/setup/import' },
-  { label: 'Custom fields', to: '/admin/objects/products' },
-  { label: 'Customise page layout', to: '/setup/layouts/products' },
-  { label: 'Product families', to: '/setup/status-codes' },
-];
+export const PRODUCT_TOOLBOX_LINKS = toolboxLinks('products');
 
 type SaleFilter = 'all' | 'on' | 'off';
 const SALE_LABEL: Record<SaleFilter, string> = { all: 'On sale and retired', on: 'On sale', off: 'Retired' };

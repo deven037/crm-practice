@@ -6,9 +6,13 @@ import { ApiError, conflict, notFound } from '../errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { formulaName, runFormula } from '../formula.js';
+import { STAGE_FIELD, conditionHolds, findDuplicates, pickOwner, valuesFor } from '../ruleEngine.js';
+import { ruleSchema } from '../setupModel.js';
+import type { RuleCondition } from '../types.js';
 import { allValues } from '../fieldValues.js';
 import {
   applySnapshot,
+  CORE_FIELDS,
   checkSnapshot,
   diffSnapshots,
   fieldUsage,
@@ -67,6 +71,10 @@ function draftState() {
     changes: draft ? diffSnapshots(liveSettings(), settings) : [],
     problems: draft ? checkSnapshot(settings) : [],
     settings,
+    /** What is live, so a screen can drop one change from the draft. */
+    live: draft ? liveSettings() : null,
+    /** Each module's own fields (not made in Setup), for counts and pickers. */
+    core: CORE_FIELDS,
   };
 }
 
@@ -183,6 +191,47 @@ setupRouter.post('/formula/test', validateBody(formulaTest), (req, res) => {
   // Labels too, so "Loan amount" and loan_amount both work.
   for (const f of fields) merged[f.label] = merged[f.key];
   res.json(runFormula(formula, merged));
+});
+
+const ruleTest = z.object({ rule: ruleSchema, recordId: z.string().min(1).max(80) });
+
+/**
+ * "Test it on a record": how a rule (as drafted) treats a real record. Nothing is saved.
+ * A stage rule is tried as if the record were moving into (or out of) its stage.
+ */
+setupRouter.post('/rules/test', validateBody(ruleTest), (req, res) => {
+  const { rule, recordId } = req.body as z.infer<typeof ruleTest>;
+  const record = ((store as any)[rule.module] as { get: (id: string) => any }).get(recordId);
+  if (!record) throw notFound('Record');
+  const values = valuesFor(rule.module, record);
+  const field = STAGE_FIELD[rule.module];
+  const extra: Record<string, string> = {};
+  if (rule.when.stage) { extra.newstage = rule.when.event === 'stage-enter' ? rule.when.stage : String(field ? record[field] ?? '' : ''); extra.newstatus = extra.newstage; }
+  const all = { ...values, ...extra } as Record<string, string | number | boolean | null>;
+  const checks = rule.conditions.map((c: RuleCondition) => {
+    const have = all[formulaName(c.field)];
+    return { field: c.field, op: c.op, value: c.value ?? '', have: have === null || have === undefined || have === '' ? '(empty)' : String(have), pass: conditionHolds(rule.module, values, c, extra) };
+  });
+  let formula: { pass: boolean; error?: string } | null = null;
+  if (rule.formula) {
+    const r = runFormula(rule.formula, all);
+    formula = 'error' in r ? { pass: false, error: r.error } : { pass: Boolean(r.value) && r.value !== 'false' };
+  }
+  const applies = checks.every((c) => c.pass) && (!formula || formula.pass);
+  const t = rule.then;
+  let verdict = 'Rule does not apply; nothing happens.';
+  if (applies) {
+    if (t.block) verdict = `Blocked: ${t.block.message}`;
+    else if (t.approval) verdict = 'Waits for approval before it goes ahead.';
+    else if (t.duplicate) {
+      const ids = findDuplicates({ module: rule.module, next: record, kind: 'update' }, t.duplicate.fields, t.duplicate.match);
+      verdict = ids.length ? `${t.duplicate.action === 'block' ? 'Blocked' : 'Warned'}: looks like ${ids.length} other record${ids.length === 1 ? '' : 's'}.` : 'No duplicates found.';
+    } else if (t.assign) {
+      const owner = pickOwner(rule, rule.module);
+      verdict = owner ? `Assigned to ${store.users.get(owner)?.name ?? owner}.` : 'Nobody to assign to (the team is empty).';
+    }
+  }
+  res.json({ checks, formula, applies, blocks: applies && Boolean(t.block), verdict });
 });
 
 /** The checks Review & publish shows, on the current draft. */

@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Hourglass, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react';
@@ -15,12 +16,7 @@ import {
 } from './quotes/quoteLogic';
 import { QuoteFan, QuoteStatusPill, QuoteThumb, ValidityRing } from './quotes/quoteBits';
 
-export const QUOTE_TOOLBOX_LINKS = [
-  { label: 'Quote settings', to: '/setup/quote-settings' },
-  { label: 'Rejection reasons', to: '/setup/status-codes' },
-  { label: 'Custom fields', to: '/admin/objects/quotes' },
-  { label: 'Customise page layout', to: '/setup/layouts/quotes' },
-];
+export const QUOTE_TOOLBOX_LINKS = toolboxLinks('quotes', [{ label: 'Quote settings', to: '/setup/quote-settings' }]);
 
 /**
  * The quotes desk: a fan chart of where quote value stands (each status a filter), the quotes waiting for

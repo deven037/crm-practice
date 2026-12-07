@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, Columns3, List, Plus, Search, Sparkles } from 'lucide-react';
@@ -19,13 +20,7 @@ import {
 } from './deals/dealBits';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
-export const DEAL_TOOLBOX_LINKS = [
-  { label: 'Import Data', to: '/setup/import' },
-  { label: 'Status Codes', to: '/setup/status-codes' },
-  { label: 'Assignment Rules', to: '/setup/assignment-rules' },
-  { label: 'Custom Fields', to: '/admin/objects/deals' },
-  { label: 'Customise Page Layout', to: '/setup/layouts/deals' },
-];
+export const DEAL_TOOLBOX_LINKS = toolboxLinks('deals');
 
 type View = 'board' | 'runway' | 'list';
 

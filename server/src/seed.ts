@@ -639,7 +639,11 @@ function seedDedupeRules(): DedupeRule[] {
 function seedStatusCodeSets(): StatusCodeSet[] {
   return [
     { id: 'status-lead-status', module: 'leads', field: 'status', name: 'Lead Status', options: [...LEAD_STATUSES], isSystem: true },
-    { id: 'status-deal-stage', module: 'deals', field: 'stage', name: 'Deal Stage', options: [...DEAL_STAGES], isSystem: true },
+    {
+      id: 'status-deal-stage', module: 'deals', field: 'stage', name: 'Deal Stage', options: [...DEAL_STAGES], isSystem: true,
+      meanings: { 'Closed Won': 'won', 'Closed Lost': 'lost' },
+      colors: { Qualification: '#8a93a6', Proposal: '#2f6fe0', Negotiation: '#6d4fd6', 'Closed Won': '#1f9d63', 'Closed Lost': '#d33a3a' },
+    },
     { id: 'status-deal-lost-reason', module: 'deals', field: 'lostReason', name: 'Deal Lost Reason', options: [...DEAL_LOST_REASONS], isSystem: true },
     { id: 'status-activity-type', module: 'activities', field: 'type', name: 'Activity Type', options: [...ACTIVITY_TYPES], isSystem: true },
     { id: 'status-activity-outcome', module: 'activities', field: 'outcome', name: 'Call Outcome', options: [...CALL_OUTCOMES], isSystem: true },

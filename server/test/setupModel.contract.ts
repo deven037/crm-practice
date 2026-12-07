@@ -139,6 +139,27 @@ describe('Setup 3.0 snapshot', () => {
     assert.ok(!('referral_source' in (after.customFields ?? {})) && !('renewal_risk' in (after.customFields ?? {})));
   });
 
+  it('sends each module\'s own fields and, with a draft, what is live; tests a drafted rule on a record', async () => {
+    const clean = (await call('GET', '/setup/draft')).body;
+    assert.equal(clean.live, null);
+    assert.ok(clean.core.deals.some((f: any) => f.key === 'amount' && f.type === 'currency'));
+    const deals = (await call('GET', '/deals?pageSize=100')).body.data;
+    const big = deals.reduce((a: any, b: any) => (b.amount > a.amount ? b : a));
+    const rule = {
+      id: 'r-try', kind: 'stage', module: 'deals', name: 'Try', active: true, when: { event: 'stage-enter', stage: 'Proposal' },
+      conditions: [{ field: 'Amount', op: 'is over', value: String(big.amount - 1) }, { field: 'New stage', op: 'is', value: 'Proposal' }],
+      then: { block: { message: 'Too big' } }, order: 0,
+    };
+    const res = (await call('POST', '/setup/rules/test', { rule, recordId: big.id })).body;
+    assert.deepEqual(res.checks.map((c: any) => c.pass), [true, true]);
+    assert.equal(res.verdict, 'Blocked: Too big');
+    const small = deals.find((d: any) => d.amount < big.amount - 1);
+    const no = (await call('POST', '/setup/rules/test', { rule, recordId: small.id })).body;
+    assert.equal(no.applies, false);
+    assert.equal(no.verdict, 'Rule does not apply; nothing happens.');
+    assert.equal((await call('POST', '/setup/rules/test', { rule, recordId: 'nope' })).status, 404);
+  });
+
   it('restores an older version into the draft and only admins reach Setup', async () => {
     const versions = (await call('GET', '/setup/versions')).body;
     assert.ok(versions.length >= 3);

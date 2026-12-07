@@ -1,6 +1,7 @@
 import { Request, Router } from 'express';
 import { store } from '../db.js';
 import { shapeRecord, viewerOf, visible } from '../access.js';
+import { rulesInForce } from '../ruleEngine.js';
 import { requireAuth } from '../middleware/auth.js';
 import { DEMO_BANK_ID, publicBank } from '../banks.js';
 import { apiBase } from './auth.js';
@@ -50,8 +51,10 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
     customFieldDefs: store.customFieldDefs.all(),
     layouts: store.layouts.all(),
     roleDefs: store.roleDefs.all(),
-    assignmentRules: store.assignmentRules.all(),
-    dedupeRules: store.dedupeRules.all(),
+    // The rules in force (before Setup's first publish: the 2.x assignment and dedupe rules), for form previews.
+    setupRules: rulesInForce(),
+    recordTypes: store.recordTypes.all(),
+    orgUnits: store.orgUnits.all(),
     statusCodeSets: store.statusCodeSets.all(),
     slaConfigs: store.slaConfigs.all(),
     slaRules: store.slaRules.all(),
