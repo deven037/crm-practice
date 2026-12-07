@@ -1,3 +1,4 @@
+import { activityVisible, viewerOf } from '../access.js';
 import { Request, Router } from 'express';
 import { newId, store } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -50,7 +51,9 @@ export function recordSystemActivity(req: Request, type: 'Deal update' | 'Task d
 export const activitiesRouter = Router();
 
 activitiesRouter.get('/', requireAuth, (req, res) => {
-  res.json(store.activities.list(req.query as any));
+  const viewer = viewerOf(req.user!);
+  // Only activity about records this person's role lets them see.
+  res.json(store.activities.list(req.query as any, (a) => activityVisible(viewer, a)));
 });
 
 // POST /api/activities: log a call, meeting, visit, email or note. Who logged it comes from the sign-in.

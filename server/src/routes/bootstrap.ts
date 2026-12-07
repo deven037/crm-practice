@@ -1,6 +1,6 @@
 import { Request, Router } from 'express';
 import { store } from '../db.js';
-import { shapeRecord, viewerOf, visible } from '../access.js';
+import { activityVisible, shapeRecord, viewerOf, visible } from '../access.js';
 import { policies, rulesInForce } from '../ruleEngine.js';
 import { requireAuth } from '../middleware/auth.js';
 import { DEMO_BANK_ID, publicBank } from '../banks.js';
@@ -44,7 +44,7 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
     tasks: mine('tasks', store.tasks.all()),
     meetings: mine('meetings', store.meetings.all()),
     tickets: mine('tickets', store.tickets.all()),
-    activities: store.activities.all(),
+    activities: store.activities.all().filter((a) => activityVisible(viewer, a)),
     notifications: store.notifications.all(),
     campaigns: mine('campaigns', store.campaigns.all()),
     quotes: mine('quotes', store.quotes.all()),

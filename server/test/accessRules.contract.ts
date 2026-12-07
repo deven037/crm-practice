@@ -104,6 +104,19 @@ describe('roles, scopes and fields', () => {
     assert.equal((await call('GET', '/deals?pageSize=100', undefined, 'riya')).body.total, all.length);
   });
 
+  it('shows Own-scope people only the activity about records they can see', async () => {
+    const other = (await call('GET', '/deals?pageSize=100')).body.data.find((d: any) => d.ownerId === 'user-2' && d.stage === 'Qualification');
+    assert.ok(other);
+    assert.equal((await call('PUT', `/deals/${other.id}`, { ...other, stage: 'Proposal' })).status, 200);
+    const about = (rows: any[]) => rows.filter((a) => a.recordId === other.id);
+    assert.ok(about((await call('GET', '/activities?pageSize=100')).body.data).length > 0, 'the admin sees it');
+    const sam = await call('GET', '/activities?pageSize=100', undefined, 'sam');
+    assert.equal(about(sam.body.data).length, 0);
+    assert.equal(about((await call('GET', '/bootstrap', undefined, 'sam')).body.activities).length, 0);
+    // Activity about no record still shows.
+    assert.ok(sam.body.data.some((a: any) => !a.recordId));
+  });
+
   it('creates records for the person, numbers them, works out formulas, and refuses deletes the role lacks', async () => {
     const created = await call('POST', '/deals', { name: 'Sam deal', amount: 1000, stage: 'Qualification', recordTypeId: 'rt-deal-retail' }, 'sam');
     assert.equal(created.status, 201, JSON.stringify(created.body));

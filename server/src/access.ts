@@ -87,6 +87,17 @@ export function visible<T extends Rec>(v: Viewer, module: string, rows: T[]): T[
   return rows.filter((r) => inScope(v, module, level, r));
 }
 
+/**
+ * An activity is visible when the record it is about is visible to the person. Activities about no
+ * record (or about one that has since been deleted) stay visible, as before.
+ */
+export function activityVisible(v: Viewer, a: { recordModule?: string | null; recordId?: string | null }): boolean {
+  if (!a.recordModule || !a.recordId) return true;
+  const col = (store as unknown as Record<string, { get?: (id: string) => Rec | undefined }>)[a.recordModule];
+  const record = col?.get?.(a.recordId);
+  return !record || can(v, a.recordModule, 'view', record);
+}
+
 /* ---------- fields ---------- */
 
 export function fieldAccess(v: Viewer, def: CustomFieldDef): FieldAccess {
