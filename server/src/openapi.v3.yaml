@@ -535,6 +535,51 @@ paths:
       responses:
         '204': { description: Deleted. }
         '409': { description: The module's last category. }
+  /approvals:
+    get:
+      tags: [Setup]
+      summary: 'Maker-checker requests: what I may decide (default), ?mine=1 what I asked for, ?status='
+      responses:
+        '200': { description: 'Requests with canDecide and escalated.' }
+  /approvals/{id}/approve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: Approve (never the person who asked). The same change then goes through once.
+      requestBody: { content: { application/json: { schema: { type: object, properties: { note: { type: string } } } } } }
+      responses:
+        '200': { description: The request. }
+        '403': { description: Not an approver, or the person who asked. }
+        '409': { description: Already decided. }
+  /approvals/{id}/reject:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: Reject with a reason
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [note], properties: { note: { type: string } } } } } }
+      responses:
+        '200': { description: The request. }
+  /approvals/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: The person who asked takes it back
+      responses:
+        '200': { description: The request. }
+  /users/{id}/placement:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Setup]
+      summary: A person's Setup role, branch and team (the role's sign-in tier becomes their role)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [roleId], properties: { roleId: { type: string }, branchId: { type: string, nullable: true }, teamId: { type: string, nullable: true } } } } } }
+      responses:
+        '200': { description: The user. }
+        '409': { description: An admin cannot take away their own admin access. }
+        '422': { description: Unknown role, branch or team. }
   /auth/identify:
     post:
       tags: [Auth]

@@ -28,7 +28,7 @@ export function crudRouter<T extends { id: string }>(opts: {
   const describe = opts.describe ?? ((item: T) => (item as any).name ?? (item as any).id);
 
   router.get('/', requireAuth, (req, res) => {
-    res.json(opts.collection.list(req.query as ListQuery));
+    res.json(opts.collection.list(req.query as ListQuery, req.scopeFilter));
   });
 
   router.get('/:id', requireAuth, (req, res) => {

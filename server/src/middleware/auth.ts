@@ -99,6 +99,8 @@ async function authenticate(req: Request, res: Response): Promise<BankStore> {
  * from here on `store` (db.ts) is that bank's data and nothing else.
  */
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  // Already signed in earlier in this request (recordGuard runs before the module's routes).
+  if (req.user && req.bankStore) return req.bankStore.run(() => next());
   authenticate(req, res).then((bankStore) => bankStore.run(() => next()), next);
 }
 

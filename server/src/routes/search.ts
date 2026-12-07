@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { store } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
+import { Viewer, can, searchableDefs, viewerOf } from '../access.js';
 import { CustomFieldModule, Role, SearchHistory, User } from '../types.js';
 
 /**
@@ -244,9 +245,10 @@ function candidates(): Candidate[] {
 }
 
 /** Custom field values a record has, by the field's label. Only kinds people type in are searched. */
-function customValues(c: Candidate): [string, string][] {
+function customValues(c: Candidate, v: Viewer): [string, string][] {
   if (!c.module || !c.customFields) return [];
-  const defs = store.customFieldDefs.all().filter((d) => d.module === c.module && ['text', 'number', 'dropdown'].includes(d.type));
+  // Hidden and masked fields are never searched for people who cannot read them.
+  const defs = searchableDefs(v, c.module).filter((d) => ['text', 'number', 'dropdown'].includes(d.type));
   return defs
     .map((d) => [d.label, c.customFields?.[d.key]] as const)
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
@@ -289,7 +291,12 @@ export function runSearch(term: string, user: Pick<User, 'id' | 'role'>, options
     ownerWanted.some((o) => (o === '\u0000me' ? ownerId === user.id : (users.get(ownerId ?? '') ?? '').toLowerCase().includes(o)));
 
   const all: SearchHit[] = [];
+  const viewer = viewerOf(user);
   for (const c of candidates()) {
+    // Only records this person's role lets them see.
+    const module = c.module ?? (c.type === 'task' ? 'tasks' : 'meetings');
+    const row = (store as unknown as Record<string, { get: (id: string) => { id: string } | undefined }>)[module].get(c.id);
+    if (row && !can(viewer, module, 'view', row as never)) continue;
     if (!typeMatches(c.type, filters.type)) continue;
     if (!ownerMatches(c.ownerId)) continue;
     if (filters.status.length && !filters.status.some((s) => c.status.toLowerCase().includes(s))) continue;
@@ -297,7 +304,7 @@ export function runSearch(term: string, user: Pick<User, 'id' | 'role'>, options
     let score = 0;
     let matchedIn = '';
     let matchedValue = '';
-    const fields: [string, string][] = [...c.extra, ...customValues(c), ...(showPrivate ? c.private : [])];
+    const fields: [string, string][] = [...c.extra, ...customValues(c, viewer), ...(showPrivate ? c.private : [])];
     if (words.length) {
       if (c.ref && c.ref.toLowerCase() === text) {
         score = 100; matchedIn = 'Reference'; matchedValue = c.ref;

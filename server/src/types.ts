@@ -536,6 +536,31 @@ export interface SetupRule {
   order: number;
 }
 
+/** A change waiting for a second person (maker-checker), raised by an approval rule. */
+export interface ApprovalRequest {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  module: CustomFieldModule;
+  recordId: string;
+  label: string;
+  /** What waits: moving to a stage/status, or deleting the record. */
+  action: 'stage' | 'delete';
+  field?: string;
+  from?: string;
+  to?: string;
+  requestedBy: string;
+  requestedById: string;
+  requestedAt: string;
+  approverRoleIds: string[];
+  escalateRoleId?: string | null;
+  escalateAfterHours?: number;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  decidedBy?: string;
+  decidedAt?: string;
+  note?: string;
+}
+
 /** A deleted record kept for 30 days, with the records deleted along with it. */
 export interface BinEntry {
   id: string;

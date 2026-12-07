@@ -32,6 +32,7 @@ import {
   OrgUnit,
   SetupRule,
   BinEntry,
+  ApprovalRequest,
   LayoutCategory,
   LayoutVersion,
   TaskItem,
@@ -77,8 +78,8 @@ export class Collection<T extends { id: string }> {
     return this.items;
   }
 
-  list(query: ListQuery = {}): ListResult<T> {
-    let rows = [...this.items];
+  list(query: ListQuery = {}, keep?: (item: T) => boolean): ListResult<T> {
+    let rows = keep ? this.items.filter(keep) : [...this.items];
 
     // Free-text search across the collection's searchable fields.
     if (query.q) {
@@ -160,7 +161,7 @@ export class Collection<T extends { id: string }> {
 export const COLLECTION_NAMES = [
   'users', 'leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes', 'tasks', 'meetings',
   'activities', 'notifications', 'customFieldDefs', 'layouts', 'pageLayouts', 'roleDefs', 'assignmentRules',
-  'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions',
+  'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
@@ -195,6 +196,7 @@ export class Store {
   recycleBin = new Collection<BinEntry>('recycleBin', ['label']);
   layoutCategories = new Collection<LayoutCategory>('layoutCategories', ['name']);
   layoutVersions = new Collection<LayoutVersion>('layoutVersions', []);
+  approvals = new Collection<ApprovalRequest>('approvals', ['label']);
   slaConfigs = new Collection<SlaConfig>('slaConfigs', []);
   slaRules = new Collection<SlaRules>('slaRules', []);
   quoteSettings = new Collection<QuoteSettings>('quoteSettings', []);
@@ -236,6 +238,7 @@ export class Store {
     this.recycleBin.seed([]);
     this.layoutCategories.seed(data.layoutCategories);
     this.layoutVersions.seed([]);
+    this.approvals.seed([]);
     this.slaConfigs.seed(data.slaConfigs);
     this.slaRules.seed(data.slaRules);
     this.quoteSettings.seed(data.quoteSettings);

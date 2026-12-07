@@ -1,0 +1,144 @@
+/**
+ * Who may see and change which records and fields.
+ *
+ * Roles (Setup › Users & roles) give each module None / Own / Branch / All for view, create,
+ * edit, delete and export. Own = records the person owns; Branch = records owned by anyone
+ * in the person's branch (someone with no branch gets Own). Records with no owner (products)
+ * count as everyone's. Contacts belong to their account's owner.
+ *
+ * Fields made in Setup can be Edit, Read, Masked or Hidden per role. Masked values show the
+ * last four characters only (XXXXXX471M).
+ */
+import { store } from './db.js';
+import { allValues } from './fieldValues.js';
+import { roleIdOf } from './layoutModel.js';
+import {
+  COMPUTED_FIELD_TYPES,
+  CustomFieldDef,
+  FieldAccess,
+  ModuleScopes,
+  Role,
+  RoleDef,
+  ScopeAction,
+  ScopeLevel,
+  User,
+} from './types.js';
+
+/** Modules whose records are guarded. Tasks and meetings follow their owner too. */
+export const GUARDED_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes', 'tasks', 'meetings'] as const;
+export type GuardedModule = (typeof GUARDED_MODULES)[number];
+
+/** Who is asking: enough to decide access. */
+export interface Viewer {
+  id: string;
+  role: Role;
+  roleId: string;
+  branchId: string | null;
+}
+
+export function viewerOf(user: { id: string; role: Role }): Viewer {
+  const u = store.users.get(user.id) as User | undefined;
+  return { id: user.id, role: user.role, roleId: roleIdOf(u ?? user), branchId: u?.branchId ?? null };
+}
+
+const BASE: Record<Role, ModuleScopes> = {
+  admin: { view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'all' },
+  rep: { view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'none' },
+  viewer: { view: 'all', create: 'none', edit: 'none', delete: 'none', export: 'none' },
+};
+
+/** The person's level for one module and action. A role can never give more than its sign-in tier allows. */
+export function levelOf(v: Viewer, module: string, action: ScopeAction): ScopeLevel {
+  const role = store.roleDefs.get(v.roleId) as RoleDef | undefined;
+  const base = BASE[role?.baseRole ?? v.role] ?? BASE[v.role];
+  const set = role?.scopes?.[module]?.[action] ?? base[action];
+  // The tier still decides what is possible at all (e.g. a viewer never edits).
+  return BASE[v.role][action] === 'none' ? 'none' : set;
+}
+
+type Rec = { id: string; ownerId?: string | null; accountId?: string | null } & Record<string, unknown>;
+
+/** The owner a record counts as belonging to; undefined = nobody's (everyone's). */
+export function ownerOf(module: string, r: Rec): string | null | undefined {
+  if (module === 'contacts') return r.accountId ? store.accounts.get(r.accountId)?.ownerId ?? null : null;
+  if (module === 'products') return undefined;
+  return (r.ownerId as string | null | undefined) ?? null;
+}
+
+const branchOfUser = (id: string | null | undefined) => (id ? (store.users.get(id) as User | undefined)?.branchId ?? null : null);
+
+/** Whether the level lets this person reach this record. */
+export function inScope(v: Viewer, module: string, level: ScopeLevel, r: Rec): boolean {
+  if (level === 'all') return true;
+  if (level === 'none') return false;
+  const owner = ownerOf(module, r);
+  if (owner === undefined) return true;
+  if (owner === v.id) return true;
+  if (level === 'own' || !v.branchId) return false;
+  return branchOfUser(owner) === v.branchId;
+}
+
+export const can = (v: Viewer, module: string, action: ScopeAction, r: Rec) => inScope(v, module, levelOf(v, module, action), r);
+
+/** The records of a module this person may see. */
+export function visible<T extends Rec>(v: Viewer, module: string, rows: T[]): T[] {
+  const level = levelOf(v, module, 'view');
+  if (level === 'all') return rows;
+  return rows.filter((r) => inScope(v, module, level, r));
+}
+
+/* ---------- fields ---------- */
+
+export function fieldAccess(v: Viewer, def: CustomFieldDef): FieldAccess {
+  const set = def.access?.[v.roleId];
+  if (set) return set;
+  return COMPUTED_FIELD_TYPES.includes(def.type) ? 'read' : 'edit';
+}
+
+export function mask(value: unknown): string {
+  const s = String(value ?? '');
+  if (!s) return '';
+  const keep = s.length > 4 ? 4 : Math.max(0, s.length - 2);
+  return 'X'.repeat(Math.max(4, s.length - keep)) + s.slice(s.length - keep);
+}
+
+/**
+ * A record as this person may see it: hidden fields left out, masked ones masked, and
+ * formula and roll-up values worked out (they are never stored).
+ */
+export function shapeRecord<T extends Rec>(v: Viewer, module: string, r: T): T {
+  const defs = (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module);
+  if (!defs.length) return r;
+  const computed = defs.some((d) => d.type === 'formula' || d.type === 'rollup') ? allValues(module as never, r) : null;
+  const out: Record<string, unknown> = { ...((r.customFields as Record<string, unknown>) ?? {}) };
+  for (const d of defs) {
+    if (computed && (d.type === 'formula' || d.type === 'rollup')) out[d.key] = computed[d.key] ?? null;
+    const a = fieldAccess(v, d);
+    if (a === 'hidden') delete out[d.key];
+    else if (a === 'masked' && out[d.key] !== undefined && out[d.key] !== null) out[d.key] = mask(out[d.key]);
+  }
+  return { ...r, customFields: out };
+}
+
+/**
+ * Custom field values from a save, keeping only what this person may change: computed kinds
+ * are never stored, and Read / Masked / Hidden fields keep their saved value.
+ */
+export function writableCustomFields(v: Viewer, module: string, incoming: Record<string, unknown> | undefined, existing: Record<string, unknown> | undefined) {
+  if (!incoming && !existing) return incoming;
+  const defs = (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module);
+  const out: Record<string, unknown> = { ...(incoming ?? existing ?? {}) };
+  for (const d of defs) {
+    const keepOld = COMPUTED_FIELD_TYPES.includes(d.type) || fieldAccess(v, d) !== 'edit';
+    if (!keepOld) continue;
+    if (d.type === 'formula' || d.type === 'rollup') delete out[d.key];
+    else if (existing && d.key in existing) out[d.key] = existing[d.key];
+    else delete out[d.key];
+  }
+  return out;
+}
+
+/** Custom fields this person may search in (not hidden or masked). */
+export function searchableDefs(v: Viewer, module: string): CustomFieldDef[] {
+  return (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module && fieldAccess(v, d) !== 'hidden' && fieldAccess(v, d) !== 'masked');
+}

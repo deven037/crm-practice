@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { store } from './db.js';
 import { checkFormula, formulaName, formulaRefs, parseFormula } from './formula.js';
+import { legacyRules } from './ruleEngine.js';
 import {
   CUSTOM_FIELD_MODULES,
   CUSTOM_FIELD_TYPES,
@@ -209,9 +210,13 @@ export function liveSettings(): SetupSnapshot {
     recordTypes: store.recordTypes.all(),
     roleDefs: store.roleDefs.all(),
     orgUnits: store.orgUnits.all(),
-    setupRules: store.setupRules.all(),
+    // Before the first publish the 2.x assignment and dedupe rules are the rules in force:
+    // show them, so publishing carries them over instead of dropping them.
+    setupRules: legacyInForce() ? legacyRules() : store.setupRules.all(),
   };
 }
+
+export const legacyInForce = () => !store.setupVersions.all().length && !store.setupRules.all().length;
 
 /** JSON with keys sorted, so the same settings always give the same text (Postgres JSONB reorders keys). */
 export function stableJson(value: unknown): string {
@@ -401,7 +406,10 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
   // Rules
   for (const r of s.setupRules) {
     const names = new Set(formulaNames(r.module, s.customFieldDefs).map(formulaName));
-    names.add('recordtype');
+    for (const extra of ['recordtype', 'newstage', 'newstatus', 'oldstage']) names.add(extra);
+    if (r.kind === 'approval' && !['stage-enter', 'stage-leave', 'delete'].includes(r.when.event)) {
+      err('Rules', r.id, `${r.name}: approvals are asked when a record moves stage or is deleted.`);
+    }
     for (const c of r.conditions) {
       if (!names.has(formulaName(c.field))) err('Rules', r.id, `${r.name}: there is no field called ${c.field}.`);
       if (!['is empty', 'is not empty'].includes(c.op) && !c.value?.trim()) err('Rules', r.id, `${r.name}: "${c.field} ${c.op}" needs a value.`);
