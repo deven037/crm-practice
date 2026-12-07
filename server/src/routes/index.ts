@@ -29,6 +29,8 @@ import { auditRouter } from './audit.js';
 import { analysisRouter } from './analysis.js';
 import { searchRouter } from './search.js';
 import { setupRouter } from './setup.js';
+import { layoutCategoriesRouter, layoutStudioRouter } from './layoutStudio.js';
+import { recycleBinRouter } from './recycleBin.js';
 import { platformRouter } from './platform.js';
 import { bankRouter, publicRouter } from './bank.js';
 
@@ -59,12 +61,16 @@ apiRouter.use('/statusCodeSets', statusCodeSetsRouter);
 apiRouter.use('/slaConfigs', slaConfigsRouter);
 apiRouter.use('/quoteSettings', quoteSettingsRouter);
 apiRouter.use('/dashboard', dashboardRouter);
+// 3.0 layout routes first: they replace the 2.x DELETE and add pages, versions and Choose a layout.
+apiRouter.use('/pageLayouts', layoutStudioRouter);
 apiRouter.use('/pageLayouts', pageLayoutsRouter);
+apiRouter.use('/layoutCategories', layoutCategoriesRouter);
 apiRouter.use('/autoFlowProcesses', autoFlowProcessesRouter);
 apiRouter.use('/audit', auditRouter);
 apiRouter.use('/analysis', analysisRouter);
 apiRouter.use('/search', searchRouter);
 apiRouter.use('/setup', setupRouter);
+apiRouter.use('/recycleBin', recycleBinRouter);
 apiRouter.use('/platform', platformRouter);
 apiRouter.use('/bank', bankRouter);
 apiRouter.use('/public', publicRouter);

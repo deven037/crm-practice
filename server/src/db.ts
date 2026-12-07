@@ -28,6 +28,12 @@ import {
   StatusCodeSet,
   SetupDraft,
   SetupVersion,
+  RecordType,
+  OrgUnit,
+  SetupRule,
+  BinEntry,
+  LayoutCategory,
+  LayoutVersion,
   TaskItem,
   Ticket,
   User,
@@ -154,7 +160,7 @@ export class Collection<T extends { id: string }> {
 export const COLLECTION_NAMES = [
   'users', 'leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes', 'tasks', 'meetings',
   'activities', 'notifications', 'customFieldDefs', 'layouts', 'pageLayouts', 'roleDefs', 'assignmentRules',
-  'setupDrafts', 'setupVersions',
+  'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
@@ -183,6 +189,12 @@ export class Store {
   statusCodeSets = new Collection<StatusCodeSet>('statusCodeSets', ['name']);
   setupDrafts = new Collection<SetupDraft>('setupDrafts');
   setupVersions = new Collection<SetupVersion>('setupVersions');
+  recordTypes = new Collection<RecordType>('recordTypes', ['name']);
+  orgUnits = new Collection<OrgUnit>('orgUnits', ['name']);
+  setupRules = new Collection<SetupRule>('setupRules', ['name']);
+  recycleBin = new Collection<BinEntry>('recycleBin', ['label']);
+  layoutCategories = new Collection<LayoutCategory>('layoutCategories', ['name']);
+  layoutVersions = new Collection<LayoutVersion>('layoutVersions', []);
   slaConfigs = new Collection<SlaConfig>('slaConfigs', []);
   slaRules = new Collection<SlaRules>('slaRules', []);
   quoteSettings = new Collection<QuoteSettings>('quoteSettings', []);
@@ -218,6 +230,12 @@ export class Store {
     this.statusCodeSets.seed(data.statusCodeSets);
     this.setupDrafts.seed(data.setupDrafts);
     this.setupVersions.seed(data.setupVersions);
+    this.recordTypes.seed(data.recordTypes);
+    this.orgUnits.seed(data.orgUnits);
+    this.setupRules.seed(data.setupRules);
+    this.recycleBin.seed([]);
+    this.layoutCategories.seed(data.layoutCategories);
+    this.layoutVersions.seed([]);
     this.slaConfigs.seed(data.slaConfigs);
     this.slaRules.seed(data.slaRules);
     this.quoteSettings.seed(data.quoteSettings);

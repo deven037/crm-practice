@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -81,6 +82,7 @@ productsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, re
   leads.forEach((l) => store.leads.update(l.id, { productId: null }));
   const affectedQuotes = store.quotes.all().filter((q) => q.lineItems.some((li) => li.productId === product.id));
 
+  toBin('products', product, product.name, req.user!.name, [], leads.map((l) => ({ module: 'leads', id: l.id, field: 'productId' })));
   store.products.remove(product.id);
   store.logAudit(
     req.user!.name,

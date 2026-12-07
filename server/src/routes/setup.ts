@@ -2,61 +2,82 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../db.js';
-import { conflict, notFound } from '../errors.js';
+import { ApiError, conflict, notFound } from '../errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { statusCodeSetSchema } from '../schemas/statusCodeSet.js';
-import type { SetupDraft, SetupSnapshot, SetupVersion } from '../types.js';
+import { formulaName, runFormula } from '../formula.js';
+import { allValues } from '../fieldValues.js';
+import {
+  applySnapshot,
+  checkSnapshot,
+  diffSnapshots,
+  fieldUsage,
+  formulaNames,
+  liveSettings,
+  moduleFields,
+  snapshotSchema,
+  stableJson,
+} from '../setupModel.js';
+import { CUSTOM_FIELD_MODULES, CustomFieldModule, SetupDraft, SetupSnapshot, SetupVersion } from '../types.js';
 
+/**
+ * Setup's draft and publish. Admins change a private draft of the whole setup (picklists,
+ * fields, record types, roles, branches and teams, rules); "Review & publish" runs the checks
+ * and makes it live as a new version. The last 20 versions are kept and any can be restored
+ * into the draft.
+ */
 export const setupRouter = Router();
 setupRouter.use(requireAuth, requireRole('admin'));
 
+const KEEP_VERSIONS = 20;
 const revision = z.object({ revision: z.string().min(1) });
-const statusSet = statusCodeSetSchema.extend({ id: z.string().min(1) });
-const snapshot = z.object({
-  statusCodeSets: z.array(statusSet).refine(
-    rows => new Set(rows.map(row => row.id)).size === rows.length,
-    'Each picklist needs a unique ID.'
-  ),
-}).strict();
 
-function liveSettings(): SetupSnapshot {
-  return { statusCodeSets: store.statusCodeSets.all() };
-}
-
-function liveDigest() {
-  // Parsing gives the keys a stable order after a PostgreSQL JSONB round trip.
-  const canonical = snapshot.parse(liveSettings());
-  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
-}
+const liveDigest = () => createHash('sha256').update(stableJson(liveSettings())).digest('hex');
 
 function currentRevision() {
-  return store.setupDrafts.get('draft')?.revision ??
-    `published-${store.setupVersions.all()[0]?.number ?? 0}-${liveDigest()}`;
+  return store.setupDrafts.get('draft')?.revision ?? `published-${store.setupVersions.all()[0]?.number ?? 0}-${liveDigest()}`;
 }
 
 function checkRevision(expected: string) {
-  if (expected !== currentRevision()) throw conflict('stale_revision', 'Reload Setup before saving changes.');
+  if (expected !== currentRevision()) throw conflict('stale_revision', 'Setup was changed somewhere else. Reload Setup before saving.');
 }
 
-function saveDraft(settings: SetupSnapshot): SetupDraft {
-  const draft: SetupDraft = {
-    id: 'draft', revision: randomUUID(), settings,
-    baseDigest: store.setupDrafts.get('draft')?.baseDigest ?? liveDigest(),
+/** The settings being edited: the draft when there is one, otherwise what is live. */
+export function workingSettings(): SetupSnapshot {
+  return store.setupDrafts.get('draft')?.settings ?? liveSettings();
+}
+
+function saveDraft(settings: SetupSnapshot, by: string): SetupDraft {
+  const old = store.setupDrafts.get('draft');
+  const draft: SetupDraft & { by?: string; at?: string } = {
+    id: 'draft', revision: randomUUID(), settings, baseDigest: old?.baseDigest ?? liveDigest(), by, at: new Date().toISOString(),
   };
   store.setupDrafts.seed([draft]);
   return draft;
 }
 
+function draftState() {
+  const draft = store.setupDrafts.get('draft') as (SetupDraft & { by?: string; at?: string }) | undefined;
+  const settings = draft?.settings ?? liveSettings();
+  return {
+    revision: currentRevision(),
+    dirty: Boolean(draft),
+    by: draft?.by ?? null,
+    at: draft?.at ?? null,
+    changes: draft ? diffSnapshots(liveSettings(), settings) : [],
+    problems: draft ? checkSnapshot(settings) : [],
+    settings,
+  };
+}
+
 setupRouter.get('/draft', (_req, res) => {
-  const draft = store.setupDrafts.get('draft');
-  res.json({ revision: currentRevision(), dirty: Boolean(draft), settings: draft?.settings ?? liveSettings() });
+  res.json(draftState());
 });
 
-setupRouter.put('/draft', validateBody(revision.extend({ settings: snapshot })), (req, res) => {
+setupRouter.put('/draft', validateBody(revision.extend({ settings: snapshotSchema })), (req, res) => {
   checkRevision(req.body.revision);
-  const draft = saveDraft(req.body.settings);
-  res.json({ revision: draft.revision, dirty: true, settings: draft.settings });
+  saveDraft(req.body.settings, req.user!.name);
+  res.json(draftState());
 });
 
 setupRouter.delete('/draft', validateBody(revision), (req, res) => {
@@ -65,32 +86,35 @@ setupRouter.delete('/draft', validateBody(revision), (req, res) => {
   res.sendStatus(204);
 });
 
-function recordVersion(settings: SetupSnapshot, author: string, note: string): SetupVersion {
+function recordVersion(settings: SetupSnapshot, author: string, note: string, changes: SetupVersion['changes']): SetupVersion {
   const number = (store.setupVersions.all()[0]?.number ?? -1) + 1;
   return store.setupVersions.create({
-    id: String(number), number, author, note, settings: structuredClone(settings), createdAt: new Date().toISOString(),
+    id: String(number), number, author, note, changes, settings: structuredClone(settings), createdAt: new Date().toISOString(),
   });
 }
 
-setupRouter.post('/publish', validateBody(revision.extend({ note: z.string().trim().min(1).max(500) })), (req, res) => {
+setupRouter.post('/publish', validateBody(revision.extend({ note: z.string().trim().min(1, 'Say what changed.').max(500) })), (req, res) => {
   checkRevision(req.body.revision);
   const draft = store.setupDrafts.get('draft');
-  if (!draft) throw conflict('no_draft', 'Save a draft before publishing.');
+  if (!draft) throw conflict('no_draft', 'There is nothing to publish.');
   if (draft.baseDigest !== liveDigest()) {
-    throw conflict('published_settings_changed', 'Published settings changed. Discard the draft and review the latest settings.');
+    throw conflict('published_settings_changed', 'The live setup changed after this draft was started. Discard the draft and make the changes again.');
   }
+  const errors = checkSnapshot(draft.settings).filter((p) => p.level === 'error');
+  if (errors.length) throw new ApiError(422, 'setup_problems', `Fix ${errors.length} problem${errors.length === 1 ? '' : 's'} before publishing.`, errors);
 
-  if (!store.setupVersions.all().length) recordVersion(liveSettings(), req.user!.name, 'Before first publish');
-  const version = recordVersion(draft.settings, req.user!.name, req.body.note);
-  store.statusCodeSets.seed(structuredClone(draft.settings.statusCodeSets));
+  const live = liveSettings();
+  if (!store.setupVersions.all().length) recordVersion(live, req.user!.name, 'Before first publish', []);
+  const version = recordVersion(draft.settings, req.user!.name, req.body.note, diffSnapshots(live, draft.settings));
+  applySnapshot(draft.settings);
   store.setupDrafts.remove('draft');
-  store.setupVersions.removeMany(store.setupVersions.all().slice(20).map(row => row.id));
-  store.logAudit(req.user!.name, 'setup.publish', `Published Setup version ${version.number}`);
+  store.setupVersions.removeMany(store.setupVersions.all().slice(KEEP_VERSIONS).map((row) => row.id));
+  store.logAudit(req.user!.name, 'setup.publish', `Published Setup version ${version.number}: ${req.body.note}`);
   res.status(201).json(version);
 });
 
 setupRouter.get('/versions', (_req, res) => {
-  res.json(store.setupVersions.all().map(({ settings, ...metadata }) => metadata));
+  res.json(store.setupVersions.all().map(({ settings: _settings, ...metadata }) => metadata));
 });
 
 setupRouter.get('/versions/:id', (req, res) => {
@@ -99,11 +123,69 @@ setupRouter.get('/versions/:id', (req, res) => {
   res.json(version);
 });
 
-// Restoring opens an editable draft. Ordinary users see the rollback only after publication.
+// Restoring opens an editable draft. Ordinary users see the rollback only after it is published.
 setupRouter.post('/versions/:id/restore', validateBody(revision), (req, res) => {
   checkRevision(req.body.revision);
   const version = store.setupVersions.get(req.params.id);
   if (!version) throw notFound('Setup version');
-  const draft = saveDraft(structuredClone(version.settings));
-  res.json({ revision: draft.revision, dirty: true, settings: draft.settings });
+  // Versions from before fields, roles etc. were part of Setup keep today's values for those parts.
+  saveDraft({ ...liveSettings(), ...structuredClone(version.settings) }, req.user!.name);
+  res.json(draftState());
+});
+
+/* ---------- helpers for the Setup screens (they read the draft) ---------- */
+
+const moduleParam = z.enum(CUSTOM_FIELD_MODULES);
+
+/** A module's fields (its own and those made in Setup), with where each is used. */
+setupRouter.get('/fields/:module', (req, res) => {
+  const module = moduleParam.parse(req.params.module) as CustomFieldModule;
+  const s = workingSettings();
+  res.json(
+    moduleFields(module, s.customFieldDefs).map((f) => ({
+      ...f,
+      def: s.customFieldDefs.find((d) => d.module === module && d.key === f.key) ?? null,
+      usedIn: fieldUsage(module, f, s),
+    }))
+  );
+});
+
+const formulaTest = z.object({
+  module: moduleParam,
+  formula: z.string().min(1).max(2000),
+  /** Try it on a real record... */
+  recordId: z.string().max(80).optional(),
+  /** ...or on values typed into the tester, by field name. */
+  values: z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
+  /** The formula field being edited (it may not read itself). */
+  fieldKey: z.string().max(80).optional(),
+});
+
+/** The formula editor's live tester. Answers 200 either way: { value } or { error, pos }. */
+setupRouter.post('/formula/test', validateBody(formulaTest), (req, res) => {
+  const { module, formula, recordId, values, fieldKey } = req.body as z.infer<typeof formulaTest>;
+  const defs = workingSettings().customFieldDefs.filter((d) => d.key !== fieldKey || d.module !== module);
+  let base: Record<string, string | number | boolean | null> = {};
+  if (recordId) {
+    const record = ((store as any)[module] as { get: (id: string) => any }).get(recordId);
+    if (!record) throw notFound('Record');
+    base = allValues(module as CustomFieldModule, record, defs);
+  } else {
+    for (const name of formulaNames(module as CustomFieldModule, defs)) base[name] = null;
+  }
+  const merged: Record<string, string | number | boolean | null> = {};
+  const fields = moduleFields(module as CustomFieldModule, defs);
+  for (const f of fields) merged[f.key] = base[f.key] ?? null;
+  for (const [k, v] of Object.entries(values ?? {})) {
+    const f = fields.find((x) => formulaName(x.key) === formulaName(k) || formulaName(x.label) === formulaName(k));
+    merged[f?.key ?? k] = v;
+  }
+  // Labels too, so "Loan amount" and loan_amount both work.
+  for (const f of fields) merged[f.label] = merged[f.key];
+  res.json(runFormula(formula, merged));
+});
+
+/** The checks Review & publish shows, on the current draft. */
+setupRouter.get('/checks', (_req, res) => {
+  res.json(checkSnapshot(workingSettings()));
 });

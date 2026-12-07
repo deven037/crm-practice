@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -43,6 +44,7 @@ export const tasksRouter: Router = crudRouter<TaskItem>({
 tasksRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const task = store.tasks.get(req.params.id);
   if (!task) throw notFound('Task');
+  toBin('tasks', task, task.title, req.user!.name);
   store.tasks.remove(task.id);
   res.status(204).end();
 });

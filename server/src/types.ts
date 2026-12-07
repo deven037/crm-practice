@@ -19,6 +19,10 @@ export interface User {
   tokenVersion?: number;
   /** A pending "set your password" link: the hash of its secret, and when it stops working. */
   invite?: { tokenHash: string; expiresAt: string };
+  /** Setup role (RoleDef id); missing = the system role matching `role`. */
+  roleId?: string;
+  branchId?: string | null;
+  teamId?: string | null;
 }
 
 export type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Unqualified' | 'Converted';
@@ -426,8 +430,26 @@ export const CUSTOM_FIELD_MODULES = [
 ] as const;
 export type CustomFieldModule = (typeof CUSTOM_FIELD_MODULES)[number];
 
-export type CustomFieldType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox';
-export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ['text', 'number', 'date', 'dropdown', 'checkbox'];
+/** 'dropdown' is the picklist kind (name kept from 2.x). Formula and roll-up values are worked out when shown, never stored. */
+export type CustomFieldType =
+  | 'text' | 'number' | 'date' | 'dropdown' | 'checkbox'
+  | 'currency' | 'multi' | 'lookup' | 'formula' | 'rollup' | 'auto' | 'file';
+export const CUSTOM_FIELD_TYPES: CustomFieldType[] = [
+  'text', 'number', 'date', 'dropdown', 'checkbox', 'currency', 'multi', 'lookup', 'formula', 'rollup', 'auto', 'file',
+];
+/** Kinds whose value people never type: the server works them out. */
+export const COMPUTED_FIELD_TYPES: CustomFieldType[] = ['formula', 'rollup', 'auto'];
+
+/** What one role may do with one field: Edit, Read, Masked (e.g. XXXXXX471M) or Hidden. */
+export type FieldAccess = 'edit' | 'read' | 'masked' | 'hidden';
+
+export interface RollupDef {
+  /** The child module whose records point at this one (e.g. quotes under a deal). */
+  module: CustomFieldModule;
+  op: 'count' | 'sum' | 'min' | 'max' | 'avg';
+  /** The child field summed etc. (not needed for count). */
+  field?: string;
+}
 
 export interface CustomFieldDef {
   id: string;
@@ -438,6 +460,93 @@ export interface CustomFieldDef {
   options?: string[];
   required: boolean;
   createdAt: string;
+  /** A shared picklist (StatusCodeSet id) instead of own options. */
+  listId?: string;
+  /** Lookup: the module it points at. */
+  target?: CustomFieldModule;
+  /** Formula text in the shared formula language (server/src/formula.ts). */
+  formula?: string;
+  rollup?: RollupDef;
+  /** Auto-number pattern, e.g. {RT}-{YYYY}-{0000}. */
+  autoFormat?: string;
+  help?: string;
+  /** Record type ids this field is on; missing = every record type. */
+  recordTypes?: string[];
+  /** Per role id; missing role = edit (or read for computed kinds). */
+  access?: Record<string, FieldAccess>;
+}
+
+/** e.g. Home Loan, Car Loan, Gold Loan inside Deals. */
+export interface RecordType {
+  id: string;
+  module: CustomFieldModule;
+  name: string;
+  /** Short code used in auto-numbers ({RT}), e.g. HL. */
+  code: string;
+  description: string;
+  active: boolean;
+  order: number;
+}
+
+/** Regions hold branches, branches hold teams. A person's branch defines what "Branch" scope means. */
+export type OrgUnitKind = 'region' | 'branch' | 'team';
+export interface OrgUnit {
+  id: string;
+  kind: OrgUnitKind;
+  name: string;
+  /** Region for a branch, branch for a team, null for a region. */
+  parentId: string | null;
+  code?: string;
+  city?: string;
+  /** Branch manager, region head or team lead. */
+  managerId?: string | null;
+}
+
+export type SetupRuleKind = 'assignment' | 'duplicate' | 'validation' | 'stage' | 'approval';
+export type RuleEvent = 'create' | 'save' | 'stage-enter' | 'stage-leave' | 'delete';
+export type RuleOp = 'is' | 'is not' | 'contains' | 'is over' | 'is under' | 'is empty' | 'is not empty' | 'is one of' | 'is before';
+
+export interface RuleCondition {
+  field: string;
+  op: RuleOp;
+  value?: string;
+}
+
+/** WHEN <event> IF <all conditions> THEN <action>. */
+export interface SetupRule {
+  id: string;
+  kind: SetupRuleKind;
+  module: CustomFieldModule;
+  name: string;
+  active: boolean;
+  when: { event: RuleEvent; stage?: string };
+  /** A formula may replace or add to the conditions (all must hold). */
+  conditions: RuleCondition[];
+  formula?: string;
+  then: {
+    /** Assignment: round robin / least busy over a team or a list of people. */
+    assign?: { method: 'round-robin' | 'least-busy' | 'person'; teamId?: string | null; userIds?: string[] };
+    /** Duplicate check: fields that must match, and what to do. */
+    duplicate?: { fields: string[]; match: 'exact' | 'similar'; action: 'warn' | 'block' };
+    /** Validation and stage rules: the message shown when blocked; who may still do it. */
+    block?: { message: string; exceptRoleIds?: string[] };
+    /** Approval: approvers in order; escalate after so many hours with no answer. */
+    approval?: { approverRoleIds: string[]; escalateRoleId?: string | null; escalateAfterHours?: number };
+  };
+  order: number;
+}
+
+/** A deleted record kept for 30 days, with the records deleted along with it. */
+export interface BinEntry {
+  id: string;
+  module: CustomFieldModule | 'tasks' | 'meetings';
+  label: string;
+  record: { id: string } & Record<string, unknown>;
+  related: { module: string; record: { id: string } & Record<string, unknown> }[];
+  /** Links the delete cleared (e.g. leads' campaignId); put back on restore if still empty. */
+  relink?: { module: string; id: string; field: string }[];
+  deletedBy: string;
+  deletedAt: string;
 }
 
 export type LayoutTarget = 'form' | 'detail';
@@ -461,14 +570,95 @@ export interface RecordCard {
   zone: 'main' | 'side';
 }
 
+/** A field placed on a New/Edit section, with its settings on this layout. */
+export interface LayoutField {
+  key: string;
+  required?: boolean;
+  readOnly?: boolean;
+  help?: string;
+  /** Show only when another field on the page has one of these values. */
+  showWhen?: { field: string; values: string[] } | null;
+}
+
+export interface LayoutSection {
+  id: string;
+  title: string;
+  columns: 1 | 2 | 3;
+  fields: LayoutField[];
+}
+
+/** A card on a record page: 12-column grid, width in columns, height in rows. */
+export interface LayoutCard {
+  id: string;
+  kind: string;
+  w: number;
+  h: number;
+  /** Details cards list the fields they show. */
+  fields?: string[];
+}
+
+export interface LayoutPageTab {
+  id: string;
+  name: string;
+  /** Role ids that see this tab; empty = everyone. */
+  roles: string[];
+  sections?: LayoutSection[];
+  cards?: LayoutCard[];
+}
+
+/** 'form' = New/Edit (one page for both), 'record' = Detail, History and pages the admin adds. */
+export interface LayoutPage {
+  id: string;
+  name: string;
+  kind: 'form' | 'record';
+  tabs: LayoutPageTab[];
+}
+
+export interface LayoutCategory {
+  id: string;
+  module: CustomFieldModule;
+  name: string;
+  description: string;
+  color: string;
+  order: number;
+}
+
+/** One published version of one layout. Up to 20 kept per layout. */
+export interface LayoutVersion {
+  id: string;
+  layoutId: string;
+  number: number;
+  note: string;
+  author: string;
+  createdAt: string;
+  pages: LayoutPage[];
+}
+
 export interface PageLayout {
   id: string;
   module: CustomFieldModule;
   name: string;
   isDefault: boolean;
+  /** 2.x form tabs; kept in step with the published New/Edit page for screens not yet moved to pages. */
   tabs: LayoutTab[];
   /** The cards on the record page and the column each sits in. Missing = the module's standard cards. */
   cards?: RecordCard[];
+  description?: string;
+  categoryId?: string | null;
+  /** Products / record types this layout is for (record type ids). */
+  products?: string[];
+  /** Who may choose it on New: role ids and branch ids; empty = everyone. */
+  roles?: string[];
+  branches?: string[];
+  active?: boolean;
+  /** Position in "Choose a layout". */
+  order?: number;
+  /** Draft pages (admins only) and the published pages (null until first publish). */
+  draft?: LayoutPage[];
+  pages?: LayoutPage[] | null;
+  version?: number;
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 export type RoleOperation = 'view' | 'create' | 'edit' | 'delete';
@@ -542,12 +732,20 @@ export interface RolePermission {
 }
 
 /** Informational Roles-directory entry — distinct from `Role`, the 3-value permission union. See client src/types.ts for full rationale. */
+export type ScopeLevel = 'none' | 'own' | 'branch' | 'all';
+export type ScopeAction = 'view' | 'create' | 'edit' | 'delete' | 'export';
+export type ModuleScopes = Record<ScopeAction, ScopeLevel>;
+
 export interface RoleDef {
   id: string;
   name: string;
   description: string;
   isSystem: boolean;
   permissions?: RolePermission[];
+  /** The sign-in tier people with this role get (Setup access etc.). */
+  baseRole?: Role;
+  /** None / Own / Branch / All per module and action. Missing module = from baseRole. */
+  scopes?: Record<string, ModuleScopes>;
 }
 
 // ---- Setup → ToolBox: 6 curated admin/config features ----
@@ -586,12 +784,26 @@ export interface StatusCodeSet {
   name: string;
   options: string[];
   isSystem: boolean;
+  /** Colour per value (missing = grey). */
+  colors?: Record<string, string>;
+  /** Stages: which values mean won or lost. */
+  meanings?: Record<string, 'won' | 'lost'>;
+  /** Value -> record type ids it is offered on; missing value = every record type. */
+  recordTypes?: Record<string, string[]>;
+  /** Dependent picklist: the parent list and, per parent value, the values allowed here. */
+  dependsOn?: { setId: string; map: Record<string, string[]> } | null;
 }
 
 export type SlaClock = '24x7' | 'working';
 
+/** Everything Setup publishes as one version. */
 export interface SetupSnapshot {
   statusCodeSets: StatusCodeSet[];
+  customFieldDefs: CustomFieldDef[];
+  recordTypes: RecordType[];
+  roleDefs: RoleDef[];
+  orgUnits: OrgUnit[];
+  setupRules: SetupRule[];
 }
 
 export interface SetupDraft {
@@ -599,6 +811,9 @@ export interface SetupDraft {
   revision: string;
   baseDigest: string;
   settings: SetupSnapshot;
+  /** Who last saved the draft, and when. */
+  by?: string;
+  at?: string;
 }
 
 export interface SetupVersion {
@@ -607,6 +822,9 @@ export interface SetupVersion {
   createdAt: string;
   author: string;
   note: string;
+  /** What this version changed compared with the one before. */
+  changes?: { change: 'add' | 'change' | 'remove'; area: string; name: string }[];
+  /** Versions from before 12a hold only statusCodeSets. */
   settings: SetupSnapshot;
 }
 

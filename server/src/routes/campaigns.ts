@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -144,6 +145,10 @@ campaignsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, r
   leads.forEach((l) => store.leads.update(l.id, { campaignId: null }));
   deals.forEach((d) => store.deals.update(d.id, { campaignId: null }));
 
+  toBin('campaigns', campaign, campaign.name, req.user!.name, [], [
+    ...leads.map((l) => ({ module: 'leads', id: l.id, field: 'campaignId' })),
+    ...deals.map((d) => ({ module: 'deals', id: d.id, field: 'campaignId' })),
+  ]);
   store.campaigns.remove(campaign.id);
   store.logAudit(
     req.user!.name,

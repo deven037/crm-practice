@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -39,6 +40,7 @@ export const contactsRouter: Router = crudRouter<Contact>({
 contactsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const contact = store.contacts.get(req.params.id);
   if (!contact) throw notFound('Contact');
+  toBin('contacts', contact, contact.name, req.user!.name);
   store.contacts.remove(req.params.id);
   store.logAudit(
     req.user!.name,
