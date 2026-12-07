@@ -9,6 +9,7 @@ import { useSetup } from './SetupContext';
 import { CommitInput, Dialog, ScreenHead, Switch } from './setupBits';
 import { EVENT_TEXT, MODULES, moduleName, newRule, plural, RULE_KINDS, stagesOf } from './setupLogic';
 import { testRule, type RuleTestResult } from './setupApi';
+import { ApprovalSwitch } from './ApprovalSwitch';
 
 const KW = { WHEN: '#2f6fe0', IF: '#c98a12', THEN: '#1f9d63', BLOCK: '#d33a3a' };
 const OPS: RuleOp[] = ['is', 'is not', 'is one of', 'contains', 'is over', 'is under', 'is empty', 'is not empty', 'is before'];
@@ -40,6 +41,7 @@ export function Rules() {
           <button type="button" className="btn" onClick={() => setMaking(true)} data-testid="setup-new-rule"><Plus size={15} aria-hidden="true" />New rule</button>
         </>}
       />
+      <ApprovalSwitch />
       <div className="rl">
         <nav className="su-card rl-list" aria-label="Rules">
           {RULE_KINDS.map((k) => {

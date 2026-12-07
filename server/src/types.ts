@@ -536,6 +536,17 @@ export interface SetupRule {
   order: number;
 }
 
+/**
+ * Bank-wide switches that take effect at once (not through the Setup draft). One record, id 'policies'.
+ * approvalsOn: false skips every approval rule, e.g. while a lot is being changed at once.
+ */
+export interface BankPolicies {
+  id: 'policies';
+  approvalsOn: boolean;
+  changedBy?: string;
+  changedAt?: string;
+}
+
 /** A change waiting for a second person (maker-checker), raised by an approval rule. */
 export interface ApprovalRequest {
   id: string;

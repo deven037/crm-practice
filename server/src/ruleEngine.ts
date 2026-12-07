@@ -9,7 +9,7 @@ import { store } from './db.js';
 import { allValues } from './fieldValues.js';
 import { FormulaValue, formulaName, runFormula } from './formula.js';
 import { Viewer } from './access.js';
-import { CustomFieldModule, RuleCondition, SetupRule, User } from './types.js';
+import { BankPolicies, CustomFieldModule, RuleCondition, SetupRule, User } from './types.js';
 
 type Rec = { id: string } & Record<string, unknown>;
 
@@ -17,6 +17,11 @@ type Rec = { id: string } & Record<string, unknown>;
 export const STAGE_FIELD: Partial<Record<CustomFieldModule, string>> = {
   deals: 'stage', leads: 'status', tickets: 'status', quotes: 'status', campaigns: 'status',
 };
+
+/** The bank's switches; approvals are on unless an admin switched them off. */
+export function policies(): BankPolicies {
+  return store.policies.get('policies') ?? { id: 'policies', approvalsOn: true };
+}
 
 /** The rules in force: the published ones, or the 2.x rules before Setup is first published. */
 export function rulesInForce(): SetupRule[] {
@@ -172,7 +177,10 @@ export interface Verdict {
 export function judge(ch: Change, who: Viewer): Verdict {
   const out: Verdict = {};
   const extra = extraFor(ch);
+  const approvalsOn = policies().approvalsOn;
   for (const rule of rulesInForce()) {
+    // Approvals switched off bank-wide (Setup › Rules): the change goes straight through.
+    if (rule.kind === 'approval' && !approvalsOn) continue;
     if (!triggered(rule, ch) || !ruleMatches(rule, ch.next, extra)) continue;
     if ((rule.kind === 'validation' || rule.kind === 'stage') && rule.then.block && !out.blocked) {
       if (!rule.then.block.exceptRoleIds?.includes(who.roleId)) out.blocked = { rule, message: rule.then.block.message };

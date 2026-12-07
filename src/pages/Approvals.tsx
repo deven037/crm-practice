@@ -9,6 +9,7 @@ import { Check, Clock, X } from 'lucide-react';
 import { apiFetch } from '../data/apiFetch';
 import { useToast } from '../components/Toast';
 import { moduleName, when } from './setup/setupLogic';
+import { fetchPolicy, type Policy } from './setup/ApprovalSwitch';
 
 export interface ApprovalRow {
   id: string;
@@ -40,6 +41,8 @@ export function Approvals() {
   const [rows, setRows] = useState<ApprovalRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  useEffect(() => { fetchPolicy().then(setPolicy).catch(() => undefined); }, []);
   const load = useCallback(() => {
     setRows(null);
     fetchApprovals(tab === 'mine').then((r) => { setRows(r); setErr(null); }).catch((e) => setErr(e instanceof Error ? e.message : 'Approvals could not be loaded.'));
@@ -59,6 +62,9 @@ export function Approvals() {
   return (
     <div className="ap3" data-testid="approvals-page">
       <div className="page-header"><div><h1>Approvals</h1><p className="muted">Changes the bank&apos;s rules hold until a second person says yes.</p></div></div>
+      {policy && !policy.approvalsOn && (
+        <div className="card ap-off" role="status" data-testid="approvals-off">Approvals are switched off{policy.changedBy ? ` by ${policy.changedBy}` : ''}: changes go straight through and nothing new waits here. Requests below can still be decided.</div>
+      )}
       <div className="ap-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'me'} onClick={() => { sp.delete('tab'); setSp(sp, { replace: true }); }}>For me</button>
         <button type="button" role="tab" aria-selected={tab === 'mine'} onClick={() => { sp.set('tab', 'mine'); setSp(sp, { replace: true }); }}>Asked by me</button>

@@ -238,6 +238,22 @@ describe('rules on save', () => {
     assert.equal((await call('GET', '/recycleBin?q=gone soon')).body.length, 1);
   });
 
+  it('lets an admin switch approvals off for the whole bank, at once, and back on', async () => {
+    assert.equal((await call('GET', '/approvals/policy', undefined, 'riya')).body.approvalsOn, true);
+    assert.equal((await call('PUT', '/approvals/policy', { approvalsOn: false }, 'riya')).status, 403);
+    const off = await call('PUT', '/approvals/policy', { approvalsOn: false });
+    assert.equal(off.status, 200);
+    assert.equal(off.body.changedBy, 'Alex Admin');
+    const deal = (await call('POST', '/deals', { name: 'No wait', amount: 9000000, stage: 'Proposal', ownerId: 'user-2' }, 'riya')).body;
+    assert.equal((await call('PUT', `/deals/${deal.id}`, { ...deal, stage: 'Negotiation' }, 'riya')).status, 200, 'goes straight through');
+    assert.equal((await call('POST', '/deals', { name: 'Straight in too', amount: 9000000, stage: 'Negotiation', ownerId: 'user-2' }, 'riya')).status, 201);
+    assert.equal((await call('GET', '/bootstrap', undefined, 'riya')).body.policies[0].approvalsOn, false);
+    assert.ok((await call('GET', '/audit?pageSize=5')).body.data.some((a: any) => a.action === 'approvals.policy'));
+    await call('PUT', '/approvals/policy', { approvalsOn: true });
+    await call('PUT', `/deals/${deal.id}`, { ...deal, stage: 'Proposal' }, 'riya');
+    assert.equal((await call('PUT', `/deals/${deal.id}`, { ...deal, stage: 'Negotiation' }, 'riya')).status, 409, 'asks again once switched on');
+  });
+
   it('refuses rule set-ups that cannot work', async () => {
     const current = (await call('GET', '/setup/draft')).body;
     const settings = structuredClone(current.settings);

@@ -2,11 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { newId, store } from '../db.js';
 import { conflict, forbidden, notFound } from '../errors.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { viewerOf } from '../access.js';
-import { canDecide } from '../ruleEngine.js';
-import { ApprovalRequest } from '../types.js';
+import { canDecide, policies } from '../ruleEngine.js';
+import { ApprovalRequest, BankPolicies } from '../types.js';
 
 /**
  * Maker-checker: changes an approval rule stopped, waiting for a second person.
@@ -18,6 +18,24 @@ approvalsRouter.use(requireAuth);
 
 const escalated = (a: ApprovalRequest, now = Date.now()) =>
   Boolean(a.escalateRoleId && a.escalateAfterHours && now - Date.parse(a.requestedAt) > a.escalateAfterHours * 3_600_000);
+
+/** Whether approval rules run at all (anyone may read it; the Approvals page and record screens say so). */
+approvalsRouter.get('/policy', (_req, res) => {
+  res.json(policies());
+});
+
+/**
+ * Switch maker-checker approvals on or off for the whole bank, at once (not through the Setup draft).
+ * Off: approval rules are skipped and changes go straight through. Requests already waiting stay and can
+ * still be decided. Admins only; written to the audit log.
+ */
+approvalsRouter.put('/policy', requireRole('admin'), validateBody(z.object({ approvalsOn: z.boolean() })), (req, res) => {
+  const next: BankPolicies = { ...policies(), approvalsOn: req.body.approvalsOn, changedBy: req.user!.name, changedAt: new Date().toISOString() };
+  if (store.policies.get('policies')) store.policies.replace('policies', next);
+  else store.policies.create(next);
+  store.logAudit(req.user!.name, 'approvals.policy', req.body.approvalsOn ? 'Switched approvals on' : 'Switched approvals off: approval rules are skipped');
+  res.json(next);
+});
 
 approvalsRouter.get('/', (req, res) => {
   const v = viewerOf(req.user!);

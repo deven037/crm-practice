@@ -541,6 +541,19 @@ paths:
       summary: 'Maker-checker requests: what I may decide (default), ?mine=1 what I asked for, ?status='
       responses:
         '200': { description: 'Requests with canDecide and escalated.' }
+  /approvals/policy:
+    get:
+      tags: [Setup]
+      summary: Whether maker-checker approvals are on for the bank
+      responses:
+        '200': { description: '{ approvalsOn, changedBy, changedAt }.' }
+    put:
+      tags: [Setup]
+      summary: Switch approvals on or off for the whole bank, at once (admins). Off skips every approval rule; waiting requests stay.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approvalsOn], properties: { approvalsOn: { type: boolean } } } } } }
+      responses:
+        '200': { description: The policy. }
+        '403': { description: Bank administrator access required. }
   /approvals/{id}/approve:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

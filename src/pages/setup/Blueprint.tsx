@@ -26,7 +26,8 @@ export function Blueprint() {
     return { ...m, f, rt, ly, r, warn };
   });
   const total = stats.reduce((s, m) => s + m.f, 0);
-  const health = problems.slice(0, 6);
+  const approvalsOff = getAllSync<{ approvalsOn: boolean }>('policies')[0]?.approvalsOn === false;
+  const health = [...(approvalsOff ? [{ level: 'warning' as const, area: 'Rules', itemId: 'policy', message: 'Maker-checker approvals are switched off: approval rules are skipped' }] : []), ...problems].slice(0, 6);
 
   return (
     <>
