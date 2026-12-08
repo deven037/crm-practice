@@ -268,10 +268,11 @@ async function writeChanges(query: Query, bankId: string, changes: Changes, colu
  * reads them back, and commits only if every record came back with the same data.
  * Otherwise nothing changes and the error names the first record that differs.
  */
-export async function moveBank(bankId: string, columns?: Columns): Promise<{ records: number }> {
+export async function moveBank(bankId: string, columns?: Columns, options: { dryRun?: boolean } = {}): Promise<{ records: number }> {
   const db = await getDb();
   const cols = columns ?? (await columnsOf());
-  return db.tx(async (query) => {
+  let result = { records: 0 };
+  const run = db.tx(async (query) => {
     const lock = await query<{ data_in_tables: boolean }>('SELECT data_in_tables FROM banks WHERE id = $1 FOR UPDATE', [bankId]);
     if (!lock.rows[0] || lock.rows[0].data_in_tables) return { records: 0 };
     const { rows } = await query<{ collection: string; data: unknown }>(
@@ -302,11 +303,20 @@ export async function moveBank(bankId: string, columns?: Columns): Promise<{ rec
       }
       moved += before.length;
     }
+    result = { records: moved };
+    // A dry run checks everything and then rolls the transaction back.
+    if (options.dryRun) throw DRY_RUN;
     await query('UPDATE banks SET data_in_tables = true WHERE id = $1', [bankId]);
     if (moved > 0) console.log(`Moved ${moved} records of ${bankId} into the tables.`);
-    return { records: moved };
+    return result;
+  });
+  return run.catch((error) => {
+    if (error === DRY_RUN) return result;
+    throw error;
   });
 }
+
+const DRY_RUN = new Error('dry run');
 
 const loaded = new Map<string, Promise<BankStore>>();
 
