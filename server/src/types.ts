@@ -946,9 +946,23 @@ export interface DsDataset {
 /** A chart copied from a report onto a person's Dashboard. */
 export interface DsChart {
   title: string;
-  type: 'bar' | 'line';
+  type: 'bar' | 'column' | 'line' | 'area' | 'pie' | 'donut' | 'scatter' | 'histogram' | 'box';
   labels: string[];
-  values: number[];
+  values: (number | null)[];
+  series?: { name: string; values: (number | null)[] }[];
+  stacked?: boolean;
+  format?: 'number' | 'money' | 'percent';
+  x_format?: 'number' | 'money' | 'percent';
+  y_format?: 'number' | 'money' | 'percent';
+  x_label?: string;
+  y_label?: string;
+  subtitle?: string;
+  note?: string;
+  width?: 'full';
+  points?: { x: number; y: number; label?: string; group?: string }[];
+  bins?: number[];
+  boxes?: { label: string; min: number; q1: number; median: number; q3: number; max: number; outliers: number[] }[];
+  /** Pins made before chart types: the figures are money. */
   money?: boolean;
 }
 

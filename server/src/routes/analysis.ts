@@ -547,22 +547,58 @@ analysisRouter.post('/jobs', analysisLimiter, express.json({ limit: '25mb' }), a
 
 /* charts pinned to the Dashboard */
 
+const chartNum = z.number().finite();
+const chartText = z.string().max(200).optional();
+const chartFormat = z.enum(['number', 'money', 'percent']).optional();
+/** A drawn chart as the report sends it (design/v3/data-studio-charts.html). Pictures are not pinned. */
 const chartSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  type: z.enum(['bar', 'line']),
-  labels: z.array(z.string().max(200)).min(1).max(60),
-  values: z.array(z.number().finite()).min(1).max(60),
+  type: z.enum(['bar', 'column', 'line', 'area', 'pie', 'donut', 'scatter', 'histogram', 'box']),
+  labels: z.array(z.string().max(200)).max(60).default([]),
+  values: z.array(chartNum.nullable()).max(60).default([]),
+  series: z.array(z.object({ name: z.string().max(200), values: z.array(chartNum.nullable()).max(60) })).max(8).optional(),
+  stacked: z.boolean().optional(),
+  format: chartFormat,
+  x_format: chartFormat,
+  y_format: chartFormat,
+  x_label: chartText,
+  y_label: chartText,
+  subtitle: chartText,
+  note: chartText,
+  width: z.literal('full').optional(),
+  points: z.array(z.object({ x: chartNum, y: chartNum, label: chartText, group: chartText })).max(2000).optional(),
+  bins: z.array(chartNum).max(61).optional(),
+  boxes: z.array(z.object({ label: z.string().max(200), min: chartNum, q1: chartNum, median: chartNum, q3: chartNum, max: chartNum, outliers: z.array(chartNum).max(200).default([]) })).max(60).optional(),
   money: z.boolean().optional(),
 });
+type PinChart = z.infer<typeof chartSchema>;
+
+/** Why a pinned chart can't be drawn, or null. */
+export function chartProblem(c: PinChart): string | null {
+  if (c.type === 'scatter') return c.points?.length ? null : 'A scatter chart needs points.';
+  if (c.type === 'box') return c.boxes?.length ? null : 'A box chart needs boxes.';
+  if (c.type === 'histogram') {
+    if (!c.values.length || c.values.some((v) => v === null)) return 'A histogram needs a count per bin.';
+    return c.bins?.length === c.values.length + 1 ? null : 'A histogram needs one more bin edge than values.';
+  }
+  if (!c.labels.length) return 'The chart has no labels.';
+  if (c.series?.length && c.type !== 'pie' && c.type !== 'donut') {
+    return c.series.every((s) => s.values.length === c.labels.length) ? null : 'Each label needs one value in every series.';
+  }
+  if (c.labels.length !== c.values.length) return 'Each label needs one value.';
+  if ((c.type === 'bar' || c.type === 'column' || c.type === 'pie' || c.type === 'donut') && c.values.some((v) => v === null)) return 'Only lines can have gaps.';
+  return null;
+}
 
 analysisRouter.get('/pins', (req, res) => {
   res.json(store.dsPins.all().filter((p) => p.userId === req.user!.id).sort((a, b) => b.pinnedAt.localeCompare(a.pinnedAt)));
 });
 
-analysisRouter.post('/pins', smallJson, validateBody(z.object({ runId: z.string().min(1).max(80), chart: chartSchema })), (req, res) => {
+analysisRouter.post('/pins', express.json({ limit: '400kb' }), validateBody(z.object({ runId: z.string().min(1).max(80), chart: chartSchema })), (req, res) => {
   const run = store.dsRuns.get(req.body.runId);
   if (!run || !canSeeRun(req, run)) throw notFound('Run');
-  if (req.body.chart.labels.length !== req.body.chart.values.length) throw new ApiError(400, 'invalid_chart', 'Each label needs one value.');
+  const problem = chartProblem(req.body.chart);
+  if (problem) throw new ApiError(400, 'invalid_chart', problem);
   const mine = store.dsPins.all().filter((p) => p.userId === req.user!.id);
   const same = mine.find((p) => p.runId === run.id && p.chart.title === req.body.chart.title);
   if (same) {
