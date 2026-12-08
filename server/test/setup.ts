@@ -7,3 +7,4 @@ process.env.PLATFORM_ADMIN_EMAIL = 'owner@platform.test';
 process.env.PLATFORM_ADMIN_PASSWORD = 'Owner-test-1';
 process.env.REGISTER_RATE_LIMIT_MAX = '1000';
 process.env.LOGIN_RATE_LIMIT_MAX = '1000';
+process.env.ANALYSIS_RATE_LIMIT_MAX = '1000';

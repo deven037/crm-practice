@@ -19,7 +19,7 @@ export const resetLimiter = rateLimit({
 
 export const analysisLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 10,
+  max: env.analysisRateLimitMax,
   keyGenerator: (req) => req.user?.id ?? req.ip ?? 'unknown',
   standardHeaders: true,
   legacyHeaders: false,

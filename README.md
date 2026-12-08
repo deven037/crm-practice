@@ -70,20 +70,20 @@ See **[server/README.md](server/README.md)** for the full endpoint list and depl
 
 ## Data Studio and Python analysis
 
-Data Studio lets signed-in users choose a CRM dataset, select fields, preview rows,
-and save a CSV extract for analysis. For local analysis, start the loopback Python
-bridge and configure the project folder and interpreter in **Settings → Python
-project bridge**. The bridge writes extracts into the selected project and runs
-its configured script; see **[python_bridge/README.md](python_bridge/README.md)**
-for setup and the starter script contract.
+Data Studio builds a dataset from a CRM module (fields, related fields and
+filters, limited to what the person may see) and sends it to the bank's
+analysis pipeline: the GitHub Actions workflow `analyze.yml` in
+`deven037/crm-data-science-lab`. The runner fetches the CSV once, runs
+`analysis.py` and posts the report back; Data Studio shows the run step by
+step, then the report (overview, statistics, data quality, log). Charts can be
+pinned to the Dashboard. When "keep the cleaned dataset" is ticked, the cleaned
+CSV is saved as an Actions artifact (the ten newest are kept for 90 days) and
+can be analysed again without sending CRM data a second time.
 
-The hosted option dispatches the selected dataset to the trusted GitHub Actions
-workflow in `deven037/crm-data-science-lab`. After consent, the runner creates
-the named CSV, runs `analysis.py`, and saves the cleaned CSV, JSON report, and
-dataset metadata as a GitHub Actions artifact. Data Studio lists the ten newest
-saved processed datasets by CRM category and can analyze one again. Configure
-the API secrets and public URL as described in **[server/README.md](server/README.md)**
-before enabling hosted runs.
+The CRM server needs `ANALYSIS_GITHUB_REPOSITORY`, `ANALYSIS_GITHUB_REF`,
+`ANALYSIS_GITHUB_TOKEN`, `ANALYSIS_WORKFLOW_SECRET` (the same value as the lab
+repo's secret) and `PUBLIC_API_URL` (an address GitHub can reach, so runs do not
+work against `localhost`). See **[server/README.md](server/README.md)**.
 
 ## Modules
 

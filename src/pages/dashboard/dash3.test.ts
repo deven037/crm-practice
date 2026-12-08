@@ -144,8 +144,8 @@ describe('layout', () => {
 
   it('moves a card before or after another', () => {
     const ids = (l: typeof DEFAULT_CARDS) => l.map((c) => c.id).join(',');
-    expect(ids(moveCard(DEFAULT_CARDS, 'feed', 'needs', false))).toBe('feed,needs,month,pulse,day,pipe,team,leads');
-    expect(ids(moveCard(DEFAULT_CARDS, 'needs', 'month', true))).toBe('month,needs,pulse,day,pipe,team,leads,feed');
+    expect(ids(moveCard(DEFAULT_CARDS, 'feed', 'needs', false))).toBe('feed,needs,month,pulse,day,pipe,team,leads,studio');
+    expect(ids(moveCard(DEFAULT_CARDS, 'needs', 'month', true))).toBe('month,needs,pulse,day,pipe,team,leads,feed,studio');
   });
 
   it('resizes from an edge or the corner in whole columns and rows, never below the card’s minimum', () => {

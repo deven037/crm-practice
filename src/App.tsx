@@ -71,7 +71,9 @@ import { TestCases } from './pages/TestCases';
 import SearchPage from './pages/SearchPage';
 import { Forbidden } from './pages/Forbidden';
 import { DataStudio } from './pages/DataStudio';
-import { AnalysisResults } from './pages/AnalysisResults';
+import { DatasetBuilder } from './pages/dataStudio/DatasetBuilder';
+import { RunPage } from './pages/dataStudio/RunPage';
+import { ReportPage } from './pages/dataStudio/ReportPage';
 
 /**
  * Assigns a session-salted `id` to every input/button/textarea that lacks one
@@ -166,7 +168,11 @@ export function App() {
             <Route path="/tickets/:id" element={<Protected><TicketDetail /></Protected>} />
             <Route path="/tickets/:id/edit" element={<Protected roles={['admin', 'rep']}><TicketEdit /></Protected>} />
             <Route path="/data-studio" element={<Protected><DataStudio /></Protected>} />
-            <Route path="/data-studio/analysis" element={<Protected><AnalysisResults /></Protected>} />
+            <Route path="/data-studio/new" element={<Protected><DatasetBuilder /></Protected>} />
+            <Route path="/data-studio/datasets/:id" element={<Protected><DatasetBuilder /></Protected>} />
+            <Route path="/data-studio/runs/:id" element={<Protected><RunPage /></Protected>} />
+            <Route path="/data-studio/runs/:id/report" element={<Protected><ReportPage /></Protected>} />
+            <Route path="/data-studio/analysis" element={<Navigate to="/data-studio" replace />} />
             <Route path="/admin" element={<Protected roles={['admin', 'rep']}><Navigate to="/setup" replace /></Protected>} />
             <Route path="/admin/objects/:module" element={<ModuleFieldsRedirect />} />
             <Route path="/setup" element={<Protected roles={['admin']}><SetupShell /></Protected>}>

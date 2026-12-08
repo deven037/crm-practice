@@ -15,6 +15,8 @@ import { money, moneyShort, plural, quoteSettingsNow } from './quotes/quoteLogic
 import { bankStages } from './deals/dealBits';
 import { stageKind } from './deals/dealLogic';
 import { isOpenTicket } from './tickets/ticketLogic';
+import { dsApi, Pin } from './dataStudio/dsApi';
+import { PinnedCharts } from './dataStudio/PinnedCharts';
 import {
   bandRows, buckets, CARD_MIN, CARD_TITLES, CardId, cleanLayout, dayAgenda, DAY, defaultScope, inScope, monthOutcome, monthSeries, moveCard, nearBreach,
   NeedItem, needsFor, notSnoozed, periodPair, RANGES, resized, rowsForHeight, Scope, SNOOZE_MS, stageRiver, startOfDay, teamRows, waffle,
@@ -66,6 +68,7 @@ export function Dashboard() {
   const toast = useToast();
   const canWrite = user?.role === 'admin' || user?.role === 'rep';
   const [loading, setLoading] = useState(true);
+  const [pins, setPins] = useState<Pin[]>([]);
   const [failed, setFailed] = useState<DataKey[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -113,6 +116,13 @@ export function Dashboard() {
     setFailed((prev) => [...prev.filter((k) => !keys.includes(k)), ...stillFailed]);
     setNow(Date.now());
     setLoading(false);
+  }, []);
+
+  // Charts pinned from Data Studio reports (module 13).
+  useEffect(() => {
+    let live = true;
+    dsApi.pins().then((p) => live && setPins(p)).catch(() => undefined);
+    return () => { live = false; };
   }, []);
 
   useEffect(() => {
@@ -434,6 +444,16 @@ export function Dashboard() {
             </div>
           </>
         );
+      case 'studio':
+        return (
+          <>
+            <CardHead title="From Data Studio" sub="Charts you pinned from reports">
+              <Link to="/data-studio" className="db-link">Data Studio</Link>
+              {controls(c)}
+            </CardHead>
+            <PinnedCharts pins={pins} onUnpin={(p) => { setPins(pins.filter((x) => x.id !== p.id)); dsApi.unpin(p.id).catch(() => { setPins((now) => [p, ...now]); toast.push('error', 'The chart could not be taken off.'); }); }} />
+          </>
+        );
       case 'feed':
         return (
           <>
@@ -449,7 +469,9 @@ export function Dashboard() {
     }
   };
 
-  const hidden = cards.filter((c) => c.hidden);
+  // The Data Studio card shows only when the person has pinned a chart.
+  const offered = (c: DashboardCard) => c.id !== 'studio' || pins.length > 0;
+  const hidden = cards.filter((c) => c.hidden && offered(c));
   return (
     <div className="db3" data-testid="dashboard-page">
       <div className="db-brief">
@@ -504,7 +526,7 @@ export function Dashboard() {
             <div className="dash-unavailable-row">{failed.map((k) => <Unavailable key={k} what={k} onRetry={retryOne(k)} />)}</div>
           )}
           <div className={classNames('db-grid', edit && 'editing')} ref={gridRef}>
-            {cards.filter((c) => !c.hidden).map((c, i) => (
+            {cards.filter((c) => !c.hidden && offered(c)).map((c, i) => (
               <CardFrame key={c.id} card={c} rows={rowsOf(c)} index={i} edit={edit} lifted={dragId === c.id} bare={c.id === 'pulse'} onAuto={onAuto}
                 onPointerDown={startMove(c)} onSize={(dir) => startSize(c, dir)} onFit={() => setCard(c.id, { rows: null })} onSizeKeys={sizeKeys(c)}>
                 {body(c)}
