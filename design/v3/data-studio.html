@@ -1,0 +1,954 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Harbor Data Studio 3.0</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+<style>
+/* Data Studio: build a dataset in the CRM, the bank's pipeline repo (GitHub Actions, analysis.py) cleans and analyses it, the report comes back here. No Python in the browser. Tokens and shared pieces are copied from setup.html. */
+:root {
+  --bank-primary: #1d3a6e; --bank-on: #ffffff; --bank-ink-light: #1d3a6e; --bank-ink-dark: #9db8ee;
+  --bank-ink: var(--bank-ink-light);
+  --bg: color-mix(in srgb, var(--bank-primary) 4%, #f5f6f8);
+  --surface: #ffffff;
+  --surface-2: color-mix(in srgb, var(--bank-primary) 4%, #f3f4f6);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 7%, #e8eaee);
+  --border: color-mix(in srgb, var(--bank-primary) 8%, #e2e5ea);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 10%, #cfd4dc);
+  --text: #171b26; --text-muted: #5a6272;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 10%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 26%, var(--surface));
+  --chrome-bg: color-mix(in srgb, var(--bank-primary) 26%, #0a0d15);
+  --chrome-hover: color-mix(in srgb, var(--bank-primary) 34%, #151a26);
+  --chrome-line: color-mix(in srgb, var(--bank-primary) 30%, #1c2331);
+  --chrome-active: color-mix(in srgb, var(--bank-primary) 55%, #1a2030);
+  --chrome-text: #cfd5e3; --chrome-muted: #98a1b6; --chrome-strong: #ffffff;
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 9%, transparent);
+  --scrim: color-mix(in srgb, var(--bank-primary) 18%, rgba(9, 12, 20, 0.5));
+  --warn-bg: #fdf0d5; --warn-text: #8a5300; --danger-bg: #fde7e7; --danger-text: #a12626; --ok-bg: #dcf5ea; --ok-text: #0c6b47;
+  --shadow: 0 1px 2px rgba(16, 22, 38, 0.05), 0 4px 12px -2px rgba(16, 22, 38, 0.07);
+  --shadow-lg: 0 4px 8px rgba(16, 22, 38, 0.05), 0 24px 48px -12px rgba(16, 22, 38, 0.24);
+  --shadow-dock: 0 18px 40px -16px color-mix(in srgb, var(--bank-primary) 70%, rgba(0, 0, 0, 0.6));
+  --shadow-bank: 0 6px 18px -6px color-mix(in srgb, var(--bank-primary) 60%, transparent);
+  --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --fast: 150ms; --base: 220ms; --slow: 350ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.45;
+  padding-block: 16px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-font-smoothing: antialiased;
+}
+body.dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--bank-ink); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+h2, h3 { font-family: var(--font-display); margin: 0; letter-spacing: -0.01em; }
+i { font-style: normal; }
+
+.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: 1280px; margin: 0 auto 14px; }
+.deck h1 { font-family: var(--font-display); font-size: 20px; font-weight: 650; margin: 0; flex: 1 1 200px; }
+.deck h1 small { display: block; font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.pick { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+.seg { display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; background: var(--surface-3); border-radius: 999px; }
+.seg button { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--text-muted); display: flex; align-items: center; gap: 6px; transition: background var(--fast), color var(--fast); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.sw { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+
+.stage { container-type: inline-size; max-width: 1280px; margin: 0 auto; }
+.app { position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr); height: clamp(640px, 86vh, 840px); border-radius: 20px; border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+  background: radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--bank-primary) 13%, transparent), transparent 70%), radial-gradient(50% 50% at 0% 100%, color-mix(in srgb, var(--bank-primary) 8%, transparent), transparent 70%), var(--bg); }
+.rail { width: 60px; margin: 10px 0 10px 10px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; color: var(--chrome-muted); border: 1px solid var(--chrome-line); box-shadow: var(--shadow-dock);
+  background: radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--bank-primary) 62%, transparent), transparent 72%), var(--chrome-bg); }
+.rail .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 8px; background: var(--bank-primary); color: var(--bank-on); font-family: var(--font-display); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.rail span { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.rail span.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.main { position: relative; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.tb { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 10px 12px 0; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.crumb { display: flex; gap: 7px; color: var(--text-muted); font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; }
+.crumb b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.chip-me { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--bank-primary); color: var(--bank-on); }
+.av.sm { width: 24px; height: 24px; font-size: 9.5px; }
+.av.soft { background: var(--bank-soft); color: var(--bank-ink); box-shadow: inset 0 0 0 1px var(--bank-soft-line); }
+.page { flex: 1; padding: 22px 24px 90px; animation: enter var(--slow) var(--ease-out); }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.9) translateY(8px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes grow { from { transform: scaleX(0); } }
+
+/* shared pieces */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 12px; font-weight: 550; white-space: nowrap; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
+  transition: transform var(--fast) var(--ease-spring), border-color var(--fast), filter var(--fast), background var(--fast), color var(--fast); }
+.btn:hover { transform: translateY(-1px); border-color: var(--bank-soft-line); }
+.btn:active { transform: scale(.97); }
+.btn.pri { color: var(--bank-on); border-color: transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--bank-primary) 90%, #fff), var(--bank-primary)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--shadow-bank); }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--text-muted); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn.danger { color: var(--danger-text); }
+.btn.sq { width: 38px; padding: 0; }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: color-mix(in srgb, var(--c) 62%, var(--text)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 26%, transparent); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.ph { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
+.ph h2 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.ph p { margin: 2px 0 0; color: var(--text-muted); }
+.ph .acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.lab { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.muted { color: var(--text-muted); }
+.num { font-variant-numeric: tabular-nums; }
+.link { color: var(--bank-ink); font-weight: 550; } .link:hover { text-decoration: underline; }
+.tg { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 500; white-space: nowrap; background: var(--surface-2); color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--border); }
+.tg.add { border: 1px dashed var(--border-strong); background: none; box-shadow: none; }
+.tg.add:hover { color: var(--bank-ink); border-color: var(--bank-soft-line); background: var(--bank-soft); }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; flex: 1 1 220px; max-width: 320px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-muted); transition: box-shadow var(--fast), border-color var(--fast); }
+.search:focus-within { border-color: var(--bank-ink); box-shadow: 0 0 0 4px var(--bank-soft); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); }
+.fchip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px dashed var(--border-strong); color: var(--text-muted); font-weight: 500; white-space: nowrap; transition: background var(--fast), border-color var(--fast), color var(--fast); }
+.fchip:hover { background: var(--surface); color: var(--text); }
+.fchip.set { border-style: solid; border-color: var(--bank-soft-line); background: var(--bank-soft); color: var(--bank-ink); }
+.pop-wrap { position: relative; }
+.pop { position: absolute; z-index: 9; top: 44px; left: 0; width: 250px; padding: 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); transform-origin: top left; animation: pop var(--base) var(--ease-spring); }
+.pop.right { left: auto; right: 0; transform-origin: top right; }
+.pop input { width: 100%; height: 34px; padding: 0 10px; margin-bottom: 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); outline: 0; }
+.pop input:focus { border-color: var(--bank-ink); }
+.pop .opt { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: left; font-weight: 500; }
+.pop .opt:hover { background: var(--bank-soft); }
+.pop .opt i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.pop .opt .tick { margin-left: auto; color: var(--bank-ink); opacity: 0; }
+.pop .opt[aria-checked="true"] .tick { opacity: 1; }
+.pop .opt small { margin-left: auto; color: var(--text-muted); font-size: 12px; }
+.pop .none { padding: 10px; color: var(--text-muted); font-size: 12.5px; }
+.empty { padding: 44px 20px; text-align: center; color: var(--text-muted); }
+.empty b { display: block; font-family: var(--font-display); font-size: 17px; color: var(--text); }
+.back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-weight: 500; margin-bottom: 12px; }
+.back:hover { color: var(--bank-ink); }
+.box { padding: 18px 20px; }
+.box h3 { font-size: 16px; font-weight: 650; margin-bottom: 12px; }
+.box-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .box-h h3 { margin: 0; flex: 1; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.stack { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.kv { display: grid; gap: 10px; margin: 0; }
+.kv div { display: flex; gap: 10px; align-items: center; }
+.kv dt { width: 96px; flex: none; font-size: 12.5px; color: var(--text-muted); } .kv dd { margin: 0; min-width: 0; flex: 1; overflow-wrap: anywhere; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+/* dialogs, sheet, form basics (shared with Contacts and Accounts) */
+.scrim { position: absolute; inset: 0; z-index: 10; background: var(--scrim); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); display: grid; place-items: center; padding: 14px; animation: fade var(--base); }
+.dlg { width: min(460px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 22px; background: var(--surface); border: 1px solid var(--glass-line); box-shadow: var(--shadow-lg); animation: pop var(--slow) var(--ease-spring); overflow: hidden; }
+.dlg-head { padding: 18px 22px 0; display: flex; align-items: center; gap: 10px; }
+.dlg-head h3 { font-size: 19px; font-weight: 650; flex: 1; overflow-wrap: anywhere; }
+.dlg-body { padding: 14px 22px 18px; overflow-y: auto; color: var(--text-muted); }
+.dlg-foot { display: flex; gap: 8px; padding: 14px 22px; background: var(--surface-2); border-top: 1px solid var(--border); }
+.dlg-foot .sp { flex: 1; }
+.scrim.edge { place-items: stretch end; padding: 10px; }
+.sheet { width: min(400px, 100%); display: flex; flex-direction: column; border-radius: 20px; background: var(--surface); border: 1px solid var(--glass-line); box-shadow: var(--shadow-lg); overflow: hidden; animation: slide var(--slow) var(--ease-out); }
+@keyframes slide { from { transform: translateX(40px); opacity: 0; } }
+.sheet-body { flex: 1; overflow-y: auto; padding: 16px 22px 20px; display: grid; gap: 14px; align-content: start; }
+.pick-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 14px; text-align: left; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); transition: transform var(--fast) var(--ease-spring), border-color var(--fast), background var(--fast), box-shadow var(--fast); }
+.pick-item:hover { transform: translateX(-3px); border-color: var(--bank-ink); background: var(--bank-soft); box-shadow: 0 0 0 3px var(--bank-soft); color: var(--bank-ink); }
+.pick-item .ext { width: 38px; height: 38px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--bank-soft); color: var(--bank-ink); box-shadow: inset 0 0 0 1px var(--bank-soft-line); }
+.pick-item div { flex: 1; min-width: 0; } .pick-item b { display: block; font-weight: 600; color: var(--text); } .pick-item small { font-size: 12.5px; }
+.ltabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; }
+.ltabs button { position: relative; padding: 10px 12px 12px; font-weight: 550; color: var(--text-muted); white-space: nowrap; transition: color var(--fast); }
+.ltabs button:hover { color: var(--text); }
+.ltabs button::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--bank-primary); transform: scaleX(0); transition: transform var(--base) var(--ease-out); }
+.ltabs button[aria-selected="true"] { color: var(--bank-ink); } .ltabs button[aria-selected="true"]::after { transform: scaleX(1); }
+.sect { padding: 20px 22px; animation: enter var(--base) var(--ease-out); }
+.fg { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.fg .full { grid-column: 1 / -1; }
+.f label, .f .flab { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; font-weight: 500; margin-bottom: 5px; }
+.f label .tg { font-size: 10.5px; padding: 0 6px; }
+.f input, .f select, .f .fake { width: 100%; height: 40px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--border-strong); background: var(--surface); outline: 0; transition: border-color var(--fast), box-shadow var(--fast); display: flex; align-items: center; gap: 8px; text-align: left; }
+.f input:focus, .f select:focus, .f .fake:focus-visible { border-color: var(--bank-ink); box-shadow: 0 0 0 4px var(--bank-soft); }
+.f .fake .dn { margin-left: auto; color: var(--text-muted); }
+.f .fake i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.f input[type="range"] { height: 28px; padding: 0; border: 0; box-shadow: none; background: none; accent-color: var(--bank-primary); }
+.f label b { color: var(--bank-ink); font-variant-numeric: tabular-nums; }
+.f.bad input, .f.bad .fake { border-color: var(--danger-text); }
+.f .err { color: var(--danger-text); font-size: 12px; margin-top: 4px; }
+.fpop { width: 100%; min-width: 240px; max-height: 300px; overflow-y: auto; }
+.savebar { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; background: var(--surface-2); border-top: 1px solid var(--border); border-radius: 0 0 18px 18px; }
+.toast { position: absolute; z-index: 12; left: 50%; bottom: 18px; transform: translate(-50%, 80px); padding: 10px 16px; border-radius: 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; color: var(--chrome-strong); background: var(--chrome-bg); border: 1px solid var(--chrome-line); box-shadow: var(--shadow-lg); transition: transform var(--slow) var(--ease-spring); }
+.toast.on { transform: translate(-50%, 0); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 12px 6px 2px 46px; font-size: 12.5px; color: var(--text-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; } .legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.legend em { margin-left: auto; font-style: normal; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; } }
+:root { --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace; --grid: color-mix(in srgb, var(--bank-primary) 7%, transparent); --amber: #e0a020; }
+:root[data-theme="dark"] { --grid: color-mix(in srgb, #9db8ee 7%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --grid: color-mix(in srgb, #9db8ee 7%, transparent); } }
+.mono { font-family: var(--mono); font-size: .92em; letter-spacing: -.01em; }
+
+
+/* ---- Data Studio 3.0: build a dataset in the CRM, the bank's pipeline repo analyses it, read the report here ---- */
+body.phone .stage, body.phone .deck { max-width: 400px; }
+body.phone .app { height: 820px; }
+.toast:not(.on) { visibility: hidden; transition: transform var(--slow) var(--ease-spring), visibility 0s var(--slow); }
+select.sel { height: 32px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); padding: 0 8px; }
+.crumb a { color: var(--text-muted); cursor: pointer; } .crumb a:hover { color: var(--bank-ink); }
+.eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--bank-ink); font-weight: 600; }
+.sec-t { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 10px; }
+.sec-t h3 { font-size: 17px; font-weight: 650; } .sec-t .muted { font-size: 12.5px; } .sec-t .link { margin-left: auto; font-size: 13px; }
+.pill.ok { --c: #1f9d63; } .pill.run { --c: #2f6fe0; } .pill.bad { --c: #d33a3a; } .pill.wait { --c: #8a93a6; } .pill.warn { --c: #c98a12; }
+.pill.run i { animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.ds-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: 0 6px 14px -6px var(--c); flex: none; }
+.ds-ic.sm { width: 28px; height: 28px; border-radius: 9px; }
+
+/* pipeline card */
+.pipe { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px 18px; position: relative; overflow: hidden; }
+.pipe::before { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--bank-primary) 12%, transparent), transparent 70%); pointer-events: none; }
+.pipe .gh { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--chrome-bg); color: #fff; }
+.pipe h3 { font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pipe .repo { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pipe .repo b { color: var(--text); font-weight: 600; }
+.pipe .flow { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+.pipe .flow span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); white-space: nowrap; }
+.pipe .flow i { color: var(--text-muted); opacity: .6; }
+.limits { display: grid; gap: 6px; font-size: 12px; color: var(--text-muted); text-align: right; }
+.limits b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+.pipe.off { border-color: color-mix(in srgb, var(--amber) 50%, var(--border)); }
+.setup-note { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; display: flex; gap: 8px; align-items: flex-start; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.kpi { padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); }
+.kpi span { font-size: 12px; color: var(--text-muted); } .kpi b { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.kpi small { font-size: 11.5px; color: var(--text-muted); }
+
+/* dataset cards */
+.dsets { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.dset { display: grid; gap: 12px; padding: 14px 16px; text-align: left; animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); transition: transform var(--fast) var(--ease-spring), border-color var(--fast); }
+.dset:hover { transform: translateY(-2px); border-color: var(--bank-soft-line); }
+.dset .top { display: flex; align-items: center; gap: 10px; } .dset .top div { flex: 1; min-width: 0; }
+.dset .nm { font-family: var(--mono); font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dset .sub { font-size: 12px; color: var(--text-muted); }
+.dset .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dset .foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 12.5px; color: var(--text-muted); }
+.dset .foot .btn { height: 32px; margin-left: auto; }
+.dset.new { place-items: center; text-align: center; border: 1.5px dashed var(--border-strong); background: none; box-shadow: none; color: var(--text-muted); min-height: 160px; }
+.dset.new:hover { color: var(--bank-ink); border-color: var(--bank-ink); background: var(--bank-soft); }
+.dset.new b { display: block; color: inherit; font-family: var(--font-display); font-size: 15px; }
+
+/* tables */
+.tw { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th, .tbl td { padding: 10px 12px; border-top: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
+.tbl thead th { border-top: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 500; color: var(--text-muted); background: var(--surface-2); }
+.tbl thead th:first-child { border-radius: 18px 0 0 0; } .tbl thead th:last-child { border-radius: 0 18px 0 0; }
+.tbl td.n, .tbl th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl tbody tr { animation: enter var(--base) var(--ease-out) backwards; animation-delay: var(--d); transition: background var(--fast); }
+.tbl tbody tr:hover { background: var(--surface-2); }
+.tbl .file { font-family: var(--mono); font-weight: 600; font-size: 12.5px; }
+.keep { display: grid; gap: 4px; min-width: 110px; font-size: 12px; color: var(--text-muted); }
+.keep i { display: block; height: 5px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.keep i::after { content: ''; display: block; height: 100%; width: var(--w); background: var(--c, var(--ok-text)); border-radius: 5px; transform-origin: left; animation: grow var(--slow) var(--ease-out) backwards; }
+.runs { display: grid; gap: 6px; }
+.runrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); text-align: left; animation: enter var(--base) var(--ease-out) backwards; animation-delay: var(--d); transition: border-color var(--fast); }
+.runrow:hover { border-color: var(--bank-soft-line); }
+.runrow b { font-family: var(--mono); font-size: 13px; font-weight: 600; } .runrow small { display: block; color: var(--text-muted); font-size: 12px; }
+.runrow .t { font-size: 12px; color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* builder */
+.bld { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.recipe { display: grid; gap: 12px; }
+.step { padding: 16px 18px; animation: enter var(--base) var(--ease-out) backwards; animation-delay: var(--d); }
+.step-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.step-h .n { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--bank-on); background: var(--bank-primary); flex: none; }
+.step-h h3 { font-size: 15px; font-weight: 650; flex: 1; } .step-h .muted { font-size: 12px; }
+.mods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mod { display: grid; justify-items: center; gap: 5px; padding: 10px 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; font-weight: 550; color: var(--text-muted); transition: border-color var(--fast), background var(--fast), transform var(--fast) var(--ease-spring); }
+.mod:hover { transform: translateY(-1px); border-color: var(--bank-soft-line); }
+.mod .ds-ic { width: 30px; height: 30px; border-radius: 9px; box-shadow: none; }
+.mod[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--surface)); color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 16%, transparent); }
+.fsearch { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-strong); color: var(--text-muted); margin-bottom: 8px; }
+.fsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); }
+.fgroup { margin-top: 8px; } .fgroup .gl { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-muted); padding: 4px 2px; }
+.fgroup .gl button { margin-left: auto; font-family: var(--font-sans); text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--bank-ink); font-weight: 550; }
+.fl { display: grid; gap: 2px; }
+.fi { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 9px; text-align: left; font-size: 13px; transition: background var(--fast); }
+.fi:hover { background: var(--surface-2); }
+.fi .bx { width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 2px var(--border-strong); flex: none; transition: background var(--fast), box-shadow var(--fast); }
+.fi[aria-checked="true"] .bx { background: var(--bank-ink); color: var(--surface); box-shadow: none; }
+.fi .ty { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--text-muted); padding: 1px 6px; border-radius: 6px; background: var(--surface-2); }
+.fi .via { color: var(--text-muted); font-size: 12px; }
+.filters { display: grid; gap: 6px; }
+.frow { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1fr) 30px; gap: 6px; align-items: center; animation: enter var(--base) var(--ease-out); }
+.frow select, .frow input { width: 100%; height: 34px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); outline: 0; min-width: 0; font-size: 13px; }
+.frow select:focus, .frow input:focus { border-color: var(--bank-ink); box-shadow: 0 0 0 3px var(--bank-soft); }
+.frow .btn { width: 30px; height: 30px; padding: 0; }
+.addf { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-top: 8px; border-radius: 9px; border: 1px dashed var(--border-strong); color: var(--text-muted); font-size: 12.5px; font-weight: 500; }
+.addf:hover { color: var(--bank-ink); border-color: var(--bank-soft-line); background: var(--bank-soft); }
+.scope { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+.nm-in { width: 100%; height: 38px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--border-strong); background: var(--surface); font-family: var(--mono); font-size: 13.5px; outline: 0; }
+.nm-in:focus { border-color: var(--bank-ink); box-shadow: 0 0 0 4px var(--bank-soft); }
+.nm-in.bad { border-color: var(--danger-text); }
+.hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; } .hint.bad { color: var(--danger-text); }
+
+.prev { display: grid; gap: 12px; position: sticky; top: 76px; min-width: 0; }
+.prev > .card { min-width: 0; overflow: hidden; } .recipe { min-width: 0; }
+.meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 16px; }
+.meter span { font-size: 12px; color: var(--text-muted); } .meter b { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.meter i { display: block; height: 5px; border-radius: 5px; margin-top: 6px; background: var(--surface-3); overflow: hidden; }
+.meter i::after { content: ''; display: block; height: 100%; width: var(--w); border-radius: 5px; background: var(--c, var(--bank-primary)); transition: width var(--slow) var(--ease-out); }
+.meter small { font-size: 11px; color: var(--text-muted); }
+.qual { padding: 14px 16px; }
+.qual-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .qual-h h3 { font-size: 15px; flex: 1; }
+.ql { display: grid; gap: 6px; }
+.q { display: flex; gap: 9px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; font-size: 13px; background: var(--surface-2); animation: enter var(--base) var(--ease-out) backwards; animation-delay: var(--d); }
+.q .s { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; flex: none; }
+.q.ok .s { background: var(--ok-bg); color: var(--ok-text); } .q.warn .s { background: var(--warn-bg); color: var(--warn-text); } .q.bad .s { background: var(--danger-bg); color: var(--danger-text); }
+.q small { display: block; color: var(--text-muted); font-size: 12px; }
+.ptbl th .ct { display: flex; align-items: center; gap: 6px; }
+.ptbl th .fill { display: block; height: 3px; border-radius: 3px; margin-top: 5px; background: var(--surface-3); overflow: hidden; }
+.ptbl th .fill::after { content: ''; display: block; height: 100%; width: var(--w); background: var(--c); }
+.ptbl td.miss { color: var(--danger-text); font-style: italic; font-size: 12px; }
+.ptbl td { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.prev-h { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; } .prev-h h3 { font-size: 15px; flex: 1; }
+.actbar { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 8px; align-items: center; padding: 12px 14px; margin-top: 14px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.actbar .sp { flex: 1; } .actbar .note { font-size: 12.5px; color: var(--text-muted); }
+.empty-prev { padding: 40px 18px; text-align: center; color: var(--text-muted); }
+.empty-prev b { display: block; color: var(--text); font-family: var(--font-display); font-size: 16px; margin-bottom: 4px; }
+
+/* send dialog */
+.send-list { display: grid; gap: 8px; margin: 4px 0 12px; }
+.send-list div { display: flex; gap: 10px; align-items: flex-start; color: var(--text); }
+.send-list div > span:first-child { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--bank-soft); color: var(--bank-ink); flex: none; }
+.send-list small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.tick { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-weight: 500; text-align: left; width: 100%; margin-top: 6px; }
+.tick .bx { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 2px var(--border-strong); flex: none; }
+.tick[aria-checked="true"] .bx { background: var(--bank-ink); color: var(--surface); box-shadow: none; }
+
+/* run tracker */
+.runv { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.track { padding: 20px 22px; }
+.track-h { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; } .track-h h3 { font-size: 18px; flex: 1; }
+.clock { font-family: var(--mono); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl { position: relative; display: grid; gap: 0; }
+.ts { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; padding-bottom: 18px; }
+.ts::before { content: ''; position: absolute; left: 16px; top: 32px; bottom: 2px; width: 2px; border-radius: 2px; background: var(--border); }
+.ts:last-child::before { display: none; }
+.ts.done::before { background: var(--ok-text); }
+.ts .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-muted); box-shadow: inset 0 0 0 2px var(--border); position: relative; z-index: 1; transition: background var(--base), color var(--base), box-shadow var(--base); }
+.ts.done .dot { background: var(--ok-text); color: var(--surface); box-shadow: none; animation: pop var(--slow) var(--ease-spring); }
+.ts.now .dot { background: var(--bank-soft); color: var(--bank-ink); box-shadow: inset 0 0 0 2px var(--bank-ink); }
+.ts.now .dot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--bank-ink); opacity: .4; animation: ring 1.4s var(--ease-out) infinite; }
+@keyframes ring { from { transform: scale(.8); opacity: .6; } to { transform: scale(1.35); opacity: 0; } }
+.ts.fail .dot { background: var(--danger-text); color: var(--surface); box-shadow: none; }
+.ts b { display: block; font-weight: 600; padding-top: 6px; } .ts small { display: block; color: var(--text-muted); font-size: 12.5px; margin-top: 2px; }
+.ts.wait b { color: var(--text-muted); font-weight: 500; }
+.ts .when { padding-top: 7px; font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+.fail-box { margin-top: 4px; padding: 12px 14px; border-radius: 12px; background: var(--danger-bg); color: var(--danger-text); font-size: 13px; }
+.fail-box code { display: block; margin-top: 6px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
+.side { display: grid; gap: 12px; }
+.side .card { padding: 16px 18px; }
+.kv2 { display: grid; gap: 8px; margin: 10px 0 0; font-size: 13px; }
+.kv2 div { display: flex; gap: 10px; } .kv2 dt { width: 92px; flex: none; color: var(--text-muted); } .kv2 dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.kv2 dd.mono { font-size: 12.5px; }
+
+/* report */
+.rp-h { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.rp-h > div:first-child { flex: 1 1 300px; min-width: 0; }
+.rp-h h2 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.rp-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12.5px; color: var(--text-muted); }
+.rp-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.rp-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.rtabs button { position: relative; padding: 9px 12px 11px; font-weight: 550; color: var(--text-muted); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.rtabs button b { font-family: var(--mono); font-size: 11px; padding: 0 6px; border-radius: 6px; background: var(--surface-2); font-weight: 600; }
+.rtabs button::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--bank-primary); transform: scaleX(0); transition: transform var(--base) var(--ease-out); }
+.rtabs button[aria-selected="true"] { color: var(--bank-ink); } .rtabs button[aria-selected="true"]::after { transform: scaleX(1); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.tile { padding: 13px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); }
+.tile span { font-size: 12px; color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile b { display: block; font-family: var(--font-display); font-size: 23px; font-weight: 700; margin: 2px 0 3px; font-variant-numeric: tabular-nums; }
+.delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 7px; }
+.delta.up { background: var(--ok-bg); color: var(--ok-text); } .delta.dn { background: var(--danger-bg); color: var(--danger-text); } .delta.eq { background: var(--surface-2); color: var(--text-muted); }
+.delta.good-dn { background: var(--ok-bg); color: var(--ok-text); } .delta.bad-up { background: var(--danger-bg); color: var(--danger-text); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; margin-top: 14px; }
+.chart { padding: 16px 18px; animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); }
+.chart-h { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; } .chart-h h3 { font-size: 15px; flex: 1; min-width: 0; }
+.mini-seg { display: flex; padding: 2px; gap: 2px; background: var(--surface-3); border-radius: 9px; }
+.mini-seg button { padding: 3px 9px; border-radius: 7px; font-size: 12px; font-weight: 550; color: var(--text-muted); }
+.mini-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.hb { display: grid; gap: 8px; }
+.hb-r { display: grid; grid-template-columns: minmax(70px, 120px) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.hb-r .l { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-r .b { height: 22px; border-radius: 7px; background: var(--surface-2); overflow: hidden; }
+.hb-r .b i { display: block; height: 100%; width: var(--w); border-radius: 7px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 75%, #fff), var(--c)); transform-origin: left; animation: grow var(--slow) var(--ease-out) backwards; animation-delay: var(--d); }
+.hb-r .v { font-family: var(--mono); font-size: 12px; font-weight: 600; min-width: 58px; text-align: right; }
+.hb-r:hover .b i { filter: brightness(1.08); } .hb-r:hover .l { color: var(--text); }
+.line-svg { width: 100%; height: auto; display: block; }
+.line-svg .ax { stroke: var(--border-strong); } .line-svg polyline { fill: none; stroke: var(--bank-primary); stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 1.2s var(--ease-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.line-svg circle { fill: var(--surface); stroke: var(--bank-primary); stroke-width: 2; } .line-svg text { fill: var(--text-muted); font-size: 11px; font-family: var(--font-sans); }
+.box { position: relative; height: 18px; min-width: 150px; }
+.box .w { position: absolute; top: 8px; height: 2px; background: var(--border-strong); }
+.box .q { position: absolute; top: 3px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--bank-primary) 25%, var(--surface)); box-shadow: inset 0 0 0 1px var(--bank-soft-line); padding: 0; }
+.box .m { position: absolute; top: 1px; width: 2px; height: 16px; background: var(--bank-ink); border-radius: 2px; }
+.out { display: inline-flex; min-width: 24px; justify-content: center; padding: 1px 7px; border-radius: 7px; font-weight: 600; font-size: 12px; }
+.out.y { background: var(--warn-bg); color: var(--warn-text); } .out.n { background: var(--surface-2); color: var(--text-muted); }
+.st-card { padding: 0; overflow: hidden; margin-bottom: 12px; animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); }
+.st-card .card-h { display: flex; align-items: center; gap: 8px; padding: 14px 16px; } .st-card .card-h h3 { font-size: 15px; flex: 1; }
+.st-card .tbl thead th:first-child, .st-card .tbl thead th:last-child { border-radius: 0; }
+.st-card .tbl td:first-child { font-weight: 600; position: sticky; left: 0; background: var(--surface); }
+.clean { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.cstep { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); animation: enter var(--slow) var(--ease-out) backwards; animation-delay: var(--d); }
+.cstep .s { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok-text); flex: none; }
+.cstep.warn .s { background: var(--warn-bg); color: var(--warn-text); }
+.cstep b { display: block; font-family: var(--font-display); font-size: 20px; } .cstep small { color: var(--text-muted); font-size: 12px; }
+.mbar { display: flex; align-items: center; gap: 8px; min-width: 160px; }
+.mbar i { flex: 1; height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.mbar i::after { content: ''; display: block; height: 100%; width: var(--w); background: var(--c); border-radius: 6px; transform-origin: left; animation: grow var(--slow) var(--ease-out) backwards; }
+.logs { padding: 6px; background: var(--chrome-bg); color: var(--chrome-text); border-radius: 16px; border: 1px solid var(--chrome-line); font-family: var(--mono); font-size: 12.5px; }
+.logs div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 6px 10px; border-radius: 8px; animation: enter var(--base) var(--ease-out) backwards; animation-delay: var(--d); }
+.logs div:hover { background: var(--chrome-hover); } .logs span { color: var(--chrome-muted); }
+.rp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.cleaned { padding: 16px 18px; display: grid; gap: 10px; position: sticky; top: 76px; }
+.cleaned .file { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-family: var(--mono); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cleaned .file > span:first-child { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok-text); flex: none; }
+.cleaned .btn { width: 100%; }
+.pinned { color: var(--ok-text) !important; }
+
+@container (max-width: 1000px) {
+  .bld, .runv, .rp-grid { grid-template-columns: minmax(0, 1fr); }
+  .prev, .cleaned { position: static; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 760px) {
+  .pipe { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .limits { grid-column: 1 / -1; text-align: left; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tbl .hide-s { display: none; }
+  .runrow { grid-template-columns: auto minmax(0, 1fr) auto; } .runrow .t { display: none; }
+  .meters { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px; } .meter b { font-size: 18px; }
+}
+@container (max-width: 640px) {
+  .rail { display: none; } .app { grid-template-columns: minmax(0, 1fr); }
+  .page { padding: 14px 10px 110px; }
+  .ph h2, .rp-h h2 { font-size: 22px; line-height: 28px; }
+  .ph .acts { width: 100%; } .ph .acts .btn { flex: 1; }
+  .mods { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .frow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px; } .frow .v { grid-column: 1 / 3; }
+  .actbar .note { display: none; } .actbar .sp { display: none; } .actbar .btn { flex: 1; }
+  .rp-acts { width: 100%; } .rp-acts .btn { flex: 1; }
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .hb-r { grid-template-columns: 80px minmax(0, 1fr) auto; }
+  .ts { grid-template-columns: 34px minmax(0, 1fr); } .ts .when { grid-column: 2; padding-top: 0; }
+}
+</style>
+<div class="deck">
+  <h1>Data Studio <small>Harbor CRM 3.0, design for your review. Build a dataset here; your pipeline repo (<b>crm-data-science-lab</b>) cleans and analyses it on GitHub Actions; the report comes back here. No Python in the browser. Try: <b>New dataset</b> › Deals › pick fields › <b>Send to pipeline</b>, watch the run, then open the report.</small></h1>
+  <div class="pick">Screen <div class="seg" id="screens"></div></div>
+  <div class="pick">Pipeline <select class="sel" id="pipePick"><option value="ready">Ready</option><option value="off">Not set up yet</option></select></div>
+  <div class="pick">Next run <select class="sel" id="outPick"><option value="ok">Succeeds</option><option value="fail">Fails</option></select></div>
+  <div class="pick"><div class="seg"><button id="phoneBtn" aria-pressed="false">Phone</button><button id="themeBtn" aria-pressed="false">Light / dark</button></div></div>
+</div>
+
+<div class="stage">
+  <div class="app" id="app">
+    <aside class="rail" aria-hidden="true" id="rail"></aside>
+    <div class="main" id="main">
+      <header class="tb">
+        <div class="crumb" id="crumb"></div>
+        <div class="chip-me"><i class="av">PN</i><span>Priya Nair</span></div>
+      </header>
+      <main class="page" id="page"></main>
+    </div>
+    <div id="ovl"></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div>
+
+<script>
+const I = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01"/>',
+  deal: '<path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+  mega: '<path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  studio: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/>',
+  github: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
+  csv: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h2M8 17h2M14 13h2M14 17h2"/>',
+  play: '<path d="M6 4l14 8-14 8z"/>',
+  redo: '<path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', left: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>', check: '<path d="M20 6L9 17l-5-5"/>', plus: '<path d="M5 12h14M12 5v14"/>',
+  warn: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  pin: '<path d="M12 17v5M9 10.8V5h6v5.8l2.5 3.2h-11z"/><path d="M8 2h8"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  cloud: '<path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>', cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+  filter: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>', link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+};
+const ic = (n, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.box}</svg>`;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const plural = (n, w) => n.toLocaleString('en-IN') + ' ' + w + (n === 1 ? '' : 's');
+const inr = (n) => '₹' + (n >= 1e7 ? (n / 1e7).toFixed(2).replace(/\.?0+$/, '') + ' Cr' : n >= 1e5 ? (n / 1e5).toFixed(1).replace(/\.0$/, '') + ' L' : Math.round(n).toLocaleString('en-IN'));
+const num = (n) => typeof n === 'number' ? n.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : n;
+
+/* ---------- demo data: the bank's modules and fields ---------- */
+// type: t text, p picklist, m money, n number, d date. miss = share of records left empty.
+const MODS = {
+  leads: { name: 'Leads', icon: 'target', c: '#2f6fe0', rows: 555, col: 'Status',
+    fields: [['Name', 't'], ['Mobile', 't', 0, .12], ['City', 'p', ['Pune', 'Mumbai', 'Nagpur', 'Nashik']], ['Product', 'p', ['Home loan', 'Car loan', 'Gold loan', 'Business loan']], ['Lead source', 'p', ['Branch walk-in', 'Website', 'Referral', 'DSA partner', 'Campaign']], ['Expected amount', 'm', [300000, 30000000], .06], ['Status', 'p', ['New', 'Contacted', 'Qualified', 'Converted', 'Lost']], ['Created', 'd']],
+    related: [['Owner', [['Owner name', 'p', ['Riya Rep', 'Sam Sales', 'Vik Viewer']], ['Owner branch', 'p', ['Baner', 'Kothrud', 'Andheri']]]], ['Campaign', [['Campaign channel', 'p', ['Social', 'Email', 'Event']]]]] },
+  contacts: { name: 'Contacts', icon: 'user', c: '#0f97a8', rows: 2060, col: 'Company',
+    fields: [['Name', 't'], ['Mobile', 't', 0, .03], ['Email', 't', 0, .18], ['KYC status', 'p', ['Pending', 'Verified', 'Expired', 'Re-KYC due']], ['Company', 'p', ['Shree Auto Parts', 'Joshi Traders', 'Nair Foods', 'Self']], ['Date of birth', 'd', 0, .09]],
+    related: [['Account', [['Account industry', 'p', ['Manufacturing', 'Retail', 'IT services']], ['Account branch', 'p', ['Baner', 'Kothrud', 'Andheri']]]]] },
+  accounts: { name: 'Accounts', icon: 'building', c: '#6d4fd6', rows: 1550, col: 'Industry',
+    fields: [['Account name', 't'], ['Industry', 'p', ['Manufacturing', 'Retail', 'IT services', 'Agriculture']], ['Annual turnover', 'm', [2000000, 900000000], .14], ['Branch', 'p', ['Baner', 'Kothrud', 'Andheri', 'Dadar']], ['Relationship value', 'm', [50000, 50000000]]],
+    related: [['Owner', [['Owner name', 'p', ['Riya Rep', 'Sam Sales']]]]] },
+  deals: { name: 'Deals', icon: 'deal', c: '#1f9d63', rows: 483, col: 'Stage',
+    fields: [['Deal name', 't'], ['Loan amount', 'm', [200000, 25000000]], ['LTV %', 'n', [40, 92], .04], ['Interest rate (%)', 'n', [7.9, 14.5]], ['Tenure (months)', 'n', [12, 360]], ['City', 'p', ['Pune', 'Mumbai', 'Nagpur', 'Nashik']], ['Stage', 'p', ['Enquiry', 'Documents', 'Credit check', 'Sanctioned', 'Disbursed', 'Rejected']], ['Layout', 'p', ['Home loan', 'Car loan', 'Gold loan', 'Business loan']], ['Close date', 'd', 0, .21]],
+    related: [['Account', [['Account industry', 'p', ['Manufacturing', 'Retail', 'IT services', 'Agriculture']], ['Account branch', 'p', ['Baner', 'Kothrud', 'Andheri', 'Dadar']]]], ['Owner', [['Owner name', 'p', ['Riya Rep', 'Sam Sales', 'Alex Admin']]]]] },
+  tickets: { name: 'Tickets', icon: 'ticket', c: '#d33a3a', rows: 895, col: 'Status',
+    fields: [['Subject', 't'], ['Priority', 'p', ['Low', 'Medium', 'High', 'Urgent']], ['Category', 'p', ['Cards', 'Net banking', 'Payments', 'Loans', 'Branch service']], ['Status', 'p', ['Open', 'In progress', 'Waiting on customer', 'Resolved', 'Closed']], ['Hours to resolve', 'n', [1, 96], .31], ['Opened', 'd']],
+    related: [['Account', [['Account branch', 'p', ['Baner', 'Kothrud', 'Andheri']]]]] },
+  campaigns: { name: 'Campaigns', icon: 'mega', c: '#d9467a', rows: 20, col: 'Status',
+    fields: [['Campaign name', 't'], ['Channel', 'p', ['Email', 'SMS', 'Social', 'Branch', 'Event']], ['Budget', 'm', [50000, 1500000]], ['Target leads', 'n', [20, 900]], ['Status', 'p', ['Planned', 'Active', 'Paused', 'Completed']]], related: [] },
+  products: { name: 'Products', icon: 'box', c: '#b8860b', rows: 39, col: 'Category',
+    fields: [['Product name', 't'], ['Category', 'p', ['Accounts', 'Cards', 'Payments', 'Lending', 'Wealth']], ['Price', 'm', [0, 25000]], ['Active', 'p', ['Yes', 'No']]], related: [] },
+  quotes: { name: 'Quotes', icon: 'file', c: '#7a4fd6', rows: 234, col: 'Status',
+    fields: [['Quote number', 't'], ['Quote total', 'm', [20000, 15000000]], ['Discount %', 'n', [0, 15], .02], ['Status', 'p', ['Draft', 'Sent', 'Accepted', 'Rejected', 'Expired']], ['Valid until', 'd']],
+    related: [['Deal', [['Deal stage', 'p', ['Documents', 'Credit check', 'Sanctioned']]]]] },
+};
+const TYPE = { t: 'text', p: 'pick', m: '₹', n: '123', d: 'date' };
+const NAMES = { deals: ['Kapoor home purchase', 'Qureshi new car', 'Patil jewellery pledge', 'Shree Auto expansion', 'Joshi flat Baner', 'Nair bakery unit', 'Mehta second home', 'Rao tractor loan'], leads: ['Rhea Kapoor', 'Imran Qureshi', 'Sneha Patil', 'Arjun Mehta', 'Kavya Rao', 'Dev Shah', 'Neha Kulkarni', 'Omkar Pawar'], contacts: ['Anil Deshmukh', 'Farah Khan', 'Meera Joshi', 'Rohit Nair', 'Isha Gupta', 'Kunal Bhat', 'Pooja Iyer', 'Sahil Jain'] };
+
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function sampleRows(modKey, cols, n = 8) {
+  const r = rng(modKey.length * 977 + 13); const m = MODS[modKey];
+  return Array.from({ length: n }, (_, i) => cols.map((f) => {
+    const [label, t, o, miss] = f;
+    if (miss && r() < miss * 2.2) return null;
+    if (t === 't') return label === 'Quote number' ? `Q-2026-0${140 + i}` : (NAMES[modKey] || NAMES.deals)[i % 8];
+    if (t === 'p') return o[Math.floor(r() * o.length)];
+    if (t === 'm') return Math.round((o[0] + r() * r() * (o[1] - o[0])) / 1000) * 1000;
+    if (t === 'n') { const v = o[0] + r() * (o[1] - o[0]); return o[1] > 50 ? Math.round(v) : Math.round(v * 10) / 10; }
+    if (t === 'd') return `2026-${String(1 + Math.floor(r() * 11)).padStart(2, '0')}-${String(1 + Math.floor(r() * 27)).padStart(2, '0')}`;
+    return '';
+  }).map((v, j) => (cols[j][0] === 'Mobile' && v ? '98' + String(Math.floor(r() * 1e8)).padStart(8, '0') : cols[j][0] === 'Email' && v ? (NAMES.contacts[i % 8].split(' ')[0].toLowerCase() + '@mail.in') : v)));
+}
+
+/* ---------- app state ---------- */
+const S = {
+  screen: 'home', pipe: 'ready', outcome: 'ok', tab: 'overview', chartView: {}, pinned: new Set(),
+  draft: null, run: null, dlg: null, fsearch: '',
+  saved: [
+    { id: 'd1', name: 'home-loan-pipeline', mod: 'deals', fields: ['Deal name', 'Loan amount', 'LTV %', 'Interest rate (%)', 'Stage', 'Layout', 'Account branch'], filters: [['Layout', 'is', 'Home loan']], last: ['ok', '2 hours ago', '46s'] },
+    { id: 'd2', name: 'leads-by-source', mod: 'leads', fields: ['Name', 'Lead source', 'Expected amount', 'Status', 'City', 'Owner branch'], filters: [['Created', 'after', '2026-10-01']], last: ['ok', 'yesterday', '52s'] },
+    { id: 'd3', name: 'ticket-sla-q4', mod: 'tickets', fields: ['Subject', 'Priority', 'Category', 'Status', 'Hours to resolve'], filters: [], last: ['bad', '3 days ago', '19s'] },
+  ],
+  artifacts: [
+    ['home-loan-pipeline', 'deals', 214, 7, 2, 1.1], ['leads-by-source', 'leads', 498, 6, 23, 0.4], ['kyc-due-contacts', 'contacts', 377, 5, 9, 0.3],
+    ['ticket-sla-q3', 'tickets', 812, 5, 61, 0.9], ['branch-accounts', 'accounts', 1550, 5, 77, 2.4],
+  ],
+  runs: [['home-loan-pipeline', 'deals', 'ok', 'Today 11:42', '46s'], ['leads-by-source', 'leads', 'ok', 'Yesterday 17:05', '52s'], ['ticket-sla-q4', 'tickets', 'bad', '5 Dec 10:20', '19s'], ['kyc-due-contacts', 'contacts', 'ok', '29 Nov 15:48', '41s']],
+};
+const M = (k) => MODS[k];
+const allFields = (k) => [...M(k).fields.map((f) => ({ f, via: '' })), ...M(k).related.flatMap(([via, fs]) => fs.map((f) => ({ f, via })))];
+const fieldBy = (k, label) => allFields(k).find((x) => x.f[0] === label)?.f;
+
+function toast(msg) { const t = $('toast'); t.innerHTML = ic('check', 16) + esc(msg); t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400); }
+function go(screen, extra = {}) { Object.assign(S, extra, { screen }); render(); $('main').scrollTop = 0; }
+
+/* ---------- home ---------- */
+function pipeCard() {
+  const on = S.pipe === 'ready';
+  return `<section class="card pipe${on ? '' : ' off'}" aria-label="Analysis pipeline">
+    <span class="gh">${ic('github', 24)}</span>
+    <div style="min-width:0">
+      <h3>Analysis pipeline ${on ? '<span class="pill ok"><i></i>Ready</span>' : '<span class="pill warn"><i></i>Not set up yet</span>'}</h3>
+      <div class="repo"><span>Repo <b>deven037/crm-data-science-lab</b></span><span>Branch <b>main</b></span><span>Script <b>analysis.py</b></span></div>
+      <div class="flow"><span>${ic('csv', 13)}Dataset from the CRM</span><i>${ic('arrow', 12)}</i><span>${ic('cloud', 13)}GitHub Actions runner</span><i>${ic('arrow', 12)}</i><span>${ic('cpu', 13)}Clean + analyse</span><i>${ic('arrow', 12)}</i><span>${ic('inbox', 13)}Report back here</span></div>
+      ${on ? '' : `<div class="setup-note">${ic('warn', 15)}<span>Runs are switched off until a platform admin adds the pipeline settings on the CRM server (repository, access token, shared secret, public API address). Datasets can still be built and saved.</span></div>`}
+    </div>
+    <div class="limits"><span>Up to <b>50,000</b> rows</span><span>Up to <b>20 MB</b></span><span><b>10</b> runs an hour</span><span>Cleaned data kept <b>90 days</b></span></div>
+  </section>`;
+}
+function home() {
+  const kp = [['Runs this month', '14', '13 finished, 1 failed'], ['Average run', '47s', 'queue to report'], ['Cleaned datasets', `${S.artifacts.length} / 10`, 'oldest goes first'], ['Rows analysed', '9,412', 'this month']];
+  return `<div class="ph"><div><span class="eyebrow">Insights</span><h2>Data Studio</h2><p>Pick the data here. Your pipeline cleans and analyses it, and the report comes back to this page.</p></div>
+    <div class="acts"><button class="btn pri" data-a="new" data-testid="ds-new">${ic('plus', 15)}New dataset</button></div></div>
+    ${pipeCard()}
+    <div class="kpis">${kp.map(([l, v, s], i) => `<div class="kpi" style="--d:${i * 50}ms"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join('')}</div>
+    <div class="sec-t"><h3>Your datasets</h3><span class="muted">Saved recipes: module, fields and filters. Each run takes today's records.</span></div>
+    <div class="dsets">${S.saved.map((d, i) => { const m = M(d.mod); const [st, when, dur] = d.last || []; return `<div class="card dset" style="--d:${i * 50}ms">
+      <div class="top"><span class="ds-ic sm" style="--c:${m.c}">${ic(m.icon, 15)}</span><div><div class="nm">${esc(d.name)}</div><div class="sub">${m.name} · ${plural(d.fields.length, 'field')}</div></div><button class="btn ghost sq" style="width:32px;height:32px" aria-label="Edit ${esc(d.name)}" data-a="edit" data-id="${d.id}">${ic('edit', 15)}</button></div>
+      <div class="chips">${d.filters.length ? d.filters.map((f) => `<span class="tg">${ic('filter', 11)}${esc(f.join(' '))}</span>`).join('') : '<span class="tg">All records you can see</span>'}</div>
+      <div class="foot">${st ? `<span class="pill ${st}"><i></i>${st === 'ok' ? 'Analysed' : 'Failed'}</span><span>${when}</span>` : '<span>Not run yet</span>'}
+        <button class="btn" data-a="runSaved" data-id="${d.id}" ${S.pipe === 'ready' ? '' : 'disabled'}>${ic('play', 13)}Run</button></div>
+    </div>`; }).join('')}
+      <button class="card dset new" data-a="new"><span>${ic('plus', 22)}<b>New dataset</b>Choose a module, fields and filters</span></button></div>
+    <div class="sec-t"><h3>Cleaned datasets</h3><span class="muted">Saved by the pipeline after each run. The 10 newest are kept, each for 90 days.</span></div>
+    <div class="card tw"><table class="tbl"><thead><tr><th>File</th><th class="hide-s">Module</th><th class="n">Rows</th><th class="n hide-s">Columns</th><th class="hide-s">Keeps for</th><th></th></tr></thead><tbody>
+      ${S.artifacts.map(([n, mod, rows, cols, age, mb], i) => { const left = 90 - age; return `<tr style="--d:${i * 40}ms"><td><span class="file">${esc(n)}-cleaned.csv</span><div class="muted" style="font-size:12px">${mb} MB · made ${age === 2 ? 'today' : age + ' days ago'}</div></td>
+        <td class="hide-s"><span class="pill" style="--c:${M(mod).c}"><i></i>${M(mod).name}</span></td><td class="n">${rows.toLocaleString('en-IN')}</td><td class="n hide-s">${cols}</td>
+        <td class="hide-s"><div class="keep" style="--w:${(left / 90) * 100}%;--c:${left < 30 ? 'var(--amber)' : 'var(--ok-text)'}">${left} days<i></i></div></td>
+        <td style="text-align:right"><button class="btn" data-a="again" data-n="${n}" data-m="${mod}" ${S.pipe === 'ready' ? '' : 'disabled'}>${ic('redo', 13)}Analyse again</button></td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div class="sec-t"><h3>Recent runs</h3><a class="link" data-a="noop">All runs</a></div>
+    <div class="runs">${S.runs.map(([n, mod, st, when, dur], i) => `<button class="runrow" style="--d:${i * 40}ms" data-a="${st === 'ok' ? 'report' : 'failedRun'}" data-n="${n}" data-m="${mod}">
+      <span class="ds-ic sm" style="--c:${M(mod).c}">${ic(M(mod).icon, 14)}</span><span><b>${esc(n)}</b><small>${M(mod).name} · ${when}</small></span><span class="t">${dur}</span><span class="pill ${st}"><i></i>${st === 'ok' ? 'Report ready' : 'Failed'}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- build a dataset ---------- */
+function newDraft(mod = 'deals', from) {
+  return from ? { ...structuredClone(from), filters: from.filters.map((f) => [...f]) } : { id: null, name: '', mod, fields: M(mod).fields.slice(0, 5).map((f) => f[0]), filters: [] };
+}
+const nameOk = (n) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(n);
+function profile(d) {
+  const cols = d.fields.map((l) => fieldBy(d.mod, l)).filter(Boolean);
+  const share = d.filters.length ? Math.max(.08, .6 - d.filters.length * .17) : 1;
+  const rows = Math.max(1, Math.round(M(d.mod).rows * share));
+  const bytes = rows * cols.reduce((a, f) => a + (f[1] === 't' ? 22 : f[1] === 'd' ? 11 : 9), 2);
+  const issues = [];
+  cols.forEach((f) => { if (f[3]) issues.push(['warn', `${f[0]} is empty in ${Math.round(f[3] * 100)}% of rows`, 'The pipeline reports it in Missing values; rows are kept.']); });
+  const dup = d.mod === 'leads' ? 7 : d.mod === 'contacts' ? 12 : 0;
+  if (dup && cols.length) issues.push(['warn', `${dup} rows look the same`, 'The pipeline removes exact duplicates while cleaning.']);
+  if (!cols.some((f) => f[1] === 'm' || f[1] === 'n')) issues.push(['info', 'No number or amount fields', 'Add one to get averages, spread and outliers in the report.']);
+  if (!cols.some((f) => f[1] === 'p')) issues.push(['info', 'No picklist field', `Add ${M(d.mod).col} to get counts by category.`]);
+  return { cols, rows, bytes, issues };
+}
+function filterRow(d, f, i) {
+  const fl = allFields(d.mod); const field = fieldBy(d.mod, f[0]) || fl[0].f;
+  const ops = field[1] === 'p' ? ['is', 'is not'] : field[1] === 'd' ? ['after', 'before'] : field[1] === 't' ? ['contains', 'is empty', 'is not empty'] : ['over', 'under'];
+  const val = ['is empty', 'is not empty'].includes(f[1]) ? '<span class="muted v" style="font-size:12px">No value</span>'
+    : field[1] === 'p' ? `<select class="v" data-f="${i}" data-k="2" aria-label="Filter ${i + 1} value">${field[2].map((o) => `<option${o === f[2] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input class="v" data-f="${i}" data-k="2" aria-label="Filter ${i + 1} value" type="${field[1] === 'd' ? 'date' : 'text'}" value="${esc(f[2])}" placeholder="${field[1] === 'm' ? 'e.g. 50 lakh' : 'Value'}">`;
+  return `<div class="frow"><select data-f="${i}" data-k="0" aria-label="Filter ${i + 1} field">${fl.map(({ f: x, via }) => `<option value="${esc(x[0])}"${x[0] === f[0] ? ' selected' : ''}>${esc(x[0])}${via ? ' (' + via + ')' : ''}</option>`).join('')}</select>
+    <select data-f="${i}" data-k="1" aria-label="Filter ${i + 1} test">${ops.map((o) => `<option${o === f[1] ? ' selected' : ''}>${o}</option>`).join('')}</select>${val}
+    <button class="btn ghost" aria-label="Remove filter ${i + 1}" data-a="rmf" data-i="${i}">${ic('x', 14)}</button></div>`;
+}
+function build() {
+  const d = S.draft; const m = M(d.mod); const p = profile(d);
+  const q = S.fsearch.trim().toLowerCase();
+  const fi = (f, via) => { const on = d.fields.includes(f[0]); return `<button class="fi" role="checkbox" aria-checked="${on}" data-a="tf" data-l="${esc(f[0])}"><span class="bx">${ic('check', 11)}</span>${esc(f[0])}${via ? `<span class="via">via ${via}</span>` : ''}<span class="ty">${TYPE[f[1]]}</span></button>`; };
+  const own = m.fields.filter((f) => !q || f[0].toLowerCase().includes(q));
+  const rel = m.related.map(([via, fs]) => [via, fs.filter((f) => !q || f[0].toLowerCase().includes(q))]).filter(([, fs]) => fs.length);
+  const nameBad = d.name && !nameOk(d.name);
+  const rowsPct = Math.min(100, (p.rows / 50000) * 100), mbPct = Math.min(100, (p.bytes / (20 * 1048576)) * 100);
+  const rows = sampleRows(d.mod, p.cols);
+  return `<button class="back" data-a="home">${ic('left', 15)}Data Studio</button>
+  <div class="ph"><div><span class="eyebrow">${d.id ? 'Edit dataset' : 'New dataset'}</span><h2>${esc(d.name || 'Untitled dataset')}</h2><p>Choose what goes to the pipeline. Only records you are allowed to see are included.</p></div></div>
+  <div class="bld">
+    <div class="recipe">
+      <section class="card step" style="--d:0ms"><div class="step-h"><span class="n">1</span><h3>Module</h3></div>
+        <div class="mods" role="radiogroup" aria-label="Module">${Object.entries(MODS).map(([k, x]) => `<button class="mod" role="radio" aria-pressed="${k === d.mod}" aria-checked="${k === d.mod}" style="--c:${x.c}" data-a="mod" data-k="${k}"><span class="ds-ic" style="--c:${x.c}">${ic(x.icon, 15)}</span>${x.name}</button>`).join('')}</div></section>
+      <section class="card step" style="--d:40ms"><div class="step-h"><span class="n">2</span><h3>Fields</h3><span class="muted">${d.fields.length} chosen</span></div>
+        <label class="fsearch">${ic('search', 14)}<input id="fsearch" placeholder="Find a field" aria-label="Find a field" value="${esc(S.fsearch)}"></label>
+        <div class="fgroup"><div class="gl">${m.name}<button data-a="allf">${own.every((f) => d.fields.includes(f[0])) ? 'Clear' : 'Select all'}</button></div><div class="fl">${own.map((f) => fi(f)).join('') || '<span class="muted" style="font-size:12.5px;padding:4px">No field matches.</span>'}</div></div>
+        ${rel.map(([via, fs]) => `<div class="fgroup"><div class="gl">${ic('link', 11)}From the ${via.toLowerCase()}</div><div class="fl">${fs.map((f) => fi(f, via)).join('')}</div></div>`).join('')}
+      </section>
+      <section class="card step" style="--d:80ms"><div class="step-h"><span class="n">3</span><h3>Which records</h3><span class="muted">${d.filters.length ? plural(d.filters.length, 'filter') : 'All'}</span></div>
+        <div class="filters">${d.filters.map((f, i) => filterRow(d, f, i)).join('')}</div>
+        <button class="addf" data-a="addf">${ic('plus', 13)}Add a filter</button>
+        <div class="scope">${ic('shield', 14)}<span>Your role decides which records you can see; the dataset never includes more than that, and masked fields stay masked.</span></div>
+      </section>
+      <section class="card step" style="--d:120ms"><div class="step-h"><span class="n">4</span><h3>Name</h3></div>
+        <input class="nm-in${nameBad || (S.tried && !d.name) ? ' bad' : ''}" id="dsname" value="${esc(d.name)}" placeholder="e.g. home-loan-pipeline" aria-label="Dataset name" data-testid="ds-name">
+        <div class="hint${nameBad || (S.tried && !d.name) ? ' bad' : ''}">${nameBad ? 'Use letters, numbers, - and _ only, starting with a letter or number.' : S.tried && !d.name ? 'Give the dataset a name.' : `The pipeline saves it as <span class="mono">${esc(d.name || 'name')}-cleaned.csv</span>.`}</div>
+      </section>
+    </div>
+    <div class="prev">
+      <div class="card meters">
+        <div class="meter"><span>Rows</span><b>${p.rows.toLocaleString('en-IN')}</b><i style="--w:${rowsPct}%"></i><small>of 50,000</small></div>
+        <div class="meter"><span>Columns</span><b>${p.cols.length}</b><i style="--w:${Math.min(100, p.cols.length / 2)}%"></i><small>of 200</small></div>
+        <div class="meter"><span>Size</span><b>${p.bytes > 1048576 ? (p.bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(p.bytes / 1024)) + ' KB'}</b><i style="--w:${Math.max(1, mbPct)}%"></i><small>of 20 MB</small></div>
+      </div>
+      <div class="card qual"><div class="qual-h">${ic('shield', 16)}<h3>Before you send</h3><span class="muted" style="font-size:12px">Checked in the CRM</span></div>
+        <div class="ql">${p.issues.length ? p.issues.map(([lv, t, s], i) => `<div class="q ${lv === 'info' ? 'warn' : lv}" style="--d:${i * 50}ms"><span class="s">${ic(lv === 'info' ? 'info' : 'warn', 12)}</span><span>${esc(t)}<small>${esc(s)}</small></span></div>`).join('') : `<div class="q ok"><span class="s">${ic('check', 12)}</span><span>Looks ready<small>No empty fields or duplicates found.</small></span></div>`}</div></div>
+      <div class="card"><div class="prev-h"><h3>Preview</h3><span class="muted" style="font-size:12px">First 8 of ${p.rows.toLocaleString('en-IN')} rows</span></div>
+        ${p.cols.length ? `<div class="tw"><table class="tbl ptbl"><thead><tr>${p.cols.map((f) => `<th${f[1] === 'm' || f[1] === 'n' ? ' class="n"' : ''}><span class="ct">${esc(f[0])}</span><span class="fill" style="--w:${100 - Math.round((f[3] || 0) * 100)}%;--c:${f[3] ? 'var(--amber)' : 'var(--ok-text)'}" title="${100 - Math.round((f[3] || 0) * 100)}% filled"></span></th>`).join('')}</tr></thead>
+          <tbody>${rows.map((r, i) => `<tr style="--d:${i * 25}ms">${r.map((v, j) => v == null ? '<td class="miss">empty</td>' : `<td${p.cols[j][1] === 'm' || p.cols[j][1] === 'n' ? ' class="n"' : ''}>${p.cols[j][1] === 'm' ? inr(v) : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+          : '<div class="empty-prev"><b>No fields yet</b>Choose fields on the left to see the rows.</div>'}
+      </div>
+    </div>
+  </div>
+  <div class="actbar"><button class="btn ghost" data-a="home">Cancel</button><span class="sp"></span><span class="note">${S.pipe === 'ready' ? 'Saving keeps the recipe; sending runs it now.' : 'The pipeline is not set up yet: you can save, not send.'}</span>
+    <button class="btn" data-a="save" data-testid="ds-save">${ic('save', 15)}Save</button>
+    <button class="btn pri" data-a="send" data-testid="ds-send" ${S.pipe === 'ready' ? '' : 'disabled'}>${ic('play', 14)}Send to pipeline</button></div>`;
+}
+function validDraft() { const d = S.draft; if (!d.name || !nameOk(d.name)) { S.tried = true; render(); $('dsname')?.focus(); return false; } if (!d.fields.length) { toast('Choose at least one field.'); return false; } return true; }
+function saveDraft() {
+  const d = S.draft; const ix = S.saved.findIndex((x) => x.id === d.id);
+  const rec = { ...d, id: d.id || 'd' + Date.now(), last: ix >= 0 ? S.saved[ix].last : null };
+  if (ix >= 0) S.saved[ix] = rec; else S.saved.unshift(rec);
+  S.draft.id = rec.id; return rec;
+}
+
+/* ---------- send + run ---------- */
+function sendDialog() {
+  const d = S.draft; const p = profile(d);
+  return `<div class="scrim" data-a="closeDlg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sdh" style="width:min(500px,100%)">
+    <div class="dlg-head"><h3 id="sdh">Send ${esc(d.name)} to the pipeline?</h3><button class="btn ghost sq" aria-label="Close" data-a="closeDlg">${ic('x', 16)}</button></div>
+    <div class="dlg-body"><div class="send-list">
+      <div><span>${ic('csv', 14)}</span><span>${plural(p.rows, 'row')} and ${plural(p.cols.length, 'column')} leave the CRM<small>Fetched once over HTTPS by the GitHub Actions runner in <b>deven037/crm-data-science-lab</b>; the CRM deletes its copy straight after.</small></span></div>
+      <div><span>${ic('cpu', 14)}</span><span>analysis.py cleans and analyses it<small>Trims text, removes duplicates, then counts, averages, spread, outliers and missing values. At most 2 minutes.</small></span></div>
+      <div><span>${ic('inbox', 14)}</span><span>The report comes back to you<small>Only you see it until you share or pin a chart.</small></span></div>
+    </div>
+    <button class="tick" role="checkbox" aria-checked="${S.keep !== false}" data-a="keep"><span class="bx">${ic('check', 12)}</span><span>Keep the cleaned dataset in the repo for 90 days<small class="muted" style="display:block;font-weight:400;font-size:12px">So it can be analysed again without sending CRM data a second time.</small></span></button></div>
+    <div class="dlg-foot"><button class="btn ghost" data-a="closeDlg">Cancel</button><span class="sp"></span><button class="btn pri" data-a="go" data-testid="ds-go">${ic('play', 14)}Send and run</button></div>
+  </div></div>`;
+}
+const STEPS = [
+  ['Queued in the CRM', 'Dataset packed: {rows} rows, {cols} columns.', 'inbox'],
+  ['Runner started', 'GitHub Actions picked up "CRM dataset analysis" on main.', 'cloud'],
+  ['Dataset fetched', 'The runner downloaded the CSV; the CRM deleted its copy.', 'down'],
+  ['Running analysis.py', 'Cleaning, statistics and charts.', 'cpu'],
+  ['Report received', 'Summary, charts, tables and log are here.', 'check'],
+  ['Cleaned dataset saved', '{name}-cleaned.csv kept for 90 days.', 'save'],
+];
+function startRun(name, mod, again) {
+  clearInterval(S.timer);
+  const art = S.artifacts.find((a) => a[0] === name) || [name, mod, 214, 7];
+  const p = again ? { rows: art[2], cols: { length: art[3] } } : profile(S.draft);
+  S.run = { name, mod, again, step: 0, t: 0, fail: S.outcome === 'fail', rows: p.rows, cols: p.cols.length, keep: again ? false : S.keep !== false, done: false };
+  go('run');
+  const at = [2, 9, 12, 33, 41, 45];
+  S.timer = setInterval(() => {
+    const r = S.run; r.t += 1;
+    while (r.step < 6 && r.t >= at[r.step]) {
+      if (r.fail && r.step === 3) { r.failed = true; clearInterval(S.timer); break; }
+      if (r.step === 5 && !r.keep) { r.step = 6; break; }
+      r.step += 1;
+    }
+    if (r.step >= 5 && !r.keep) r.step = 6;
+    if (r.step >= 6) { r.done = true; clearInterval(S.timer); S.runs.unshift([r.name, r.mod, 'ok', 'Just now', r.t + 's']); }
+    if (r.failed) S.runs.unshift([r.name, r.mod, 'bad', 'Just now', r.t + 's']);
+    if (S.screen === 'run') render();
+  }, 260);
+}
+function runView() {
+  const r = S.run; const m = M(r.mod);
+  const st = (i) => r.failed && i === 3 ? 'fail' : i < r.step ? 'done' : i === r.step && !r.done && !r.failed ? 'now' : 'wait';
+  const steps = STEPS.map((s, i) => !r.again ? s : i === 0 ? [s[0], 'Nothing is sent from the CRM: the saved cleaned file is used.', s[2]] : i === 2 ? ['Saved file opened', 'The runner loaded {name}-cleaned.csv ({rows} rows) from the repo.', s[2]] : s).filter((s, i) => i < 5 || r.keep);
+  const clock = `${String(Math.floor(r.t / 60)).padStart(2, '0')}:${String(r.t % 60).padStart(2, '0')}`;
+  return `<button class="back" data-a="home">${ic('left', 15)}Data Studio</button>
+  <div class="runv">
+    <section class="card track" aria-live="polite">
+      <div class="track-h"><span class="ds-ic" style="--c:${m.c}">${ic(m.icon, 17)}</span><h3>${esc(r.name)}${r.again ? ' <span class="tg">analysed again</span>' : ''}</h3>
+        ${r.failed ? '<span class="pill bad"><i></i>Failed</span>' : r.done ? '<span class="pill ok"><i></i>Done</span>' : '<span class="pill run"><i></i>Running</span>'}<span class="clock">${clock}</span></div>
+      <div class="tl">${steps.map((s, i) => { const k = st(i); return `<div class="ts ${k}"><span class="dot">${ic(k === 'fail' ? 'x' : k === 'done' ? 'check' : s[2], 15)}</span>
+        <span><b>${s[0]}</b><small>${s[1].replace('{rows}', r.rows.toLocaleString('en-IN')).replace('{cols}', r.cols).replace('{name}', esc(r.name))}</small>
+        ${k === 'fail' ? `<div class="fail-box"><b>analysis.py stopped with an error</b>The runner sent back the error below. Nothing was saved${r.again ? '' : '; the CRM copy of the data is already deleted'}.<code>KeyError: 'Loan amount'\n  File "methods/methods.py", line 147, in analyze_module</code></div>` : ''}</span>
+        <span class="when">${k === 'done' || k === 'fail' ? '+' + [2, 9, 12, 33, 41, 45][i] + 's' : k === 'now' ? 'now' : ''}</span></div>`; }).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        ${r.done ? `<button class="btn pri" data-a="report" data-n="${esc(r.name)}" data-m="${r.mod}" ${r.again ? 'data-g="1"' : ''} data-testid="ds-open-report">${ic('studio', 15)}Open the report</button>` : ''}
+        ${r.failed ? `<button class="btn pri" data-a="retry">${ic('redo', 14)}Try again</button><a class="btn" data-a="noop">${ic('github', 15)}See the run on GitHub</a>` : ''}
+        ${!r.done && !r.failed ? '<span class="muted" style="font-size:12.5px">You can leave this page; the run carries on and shows under Recent runs.</span>' : ''}
+      </div>
+    </section>
+    <div class="side">
+      <div class="card"><span class="eyebrow">This run</span><dl class="kv2">
+        <div><dt>Dataset</dt><dd class="mono">${esc(r.name)}${r.again ? '-cleaned.csv' : '.csv'}</dd></div><div><dt>Module</dt><dd>${m.name}</dd></div>
+        <div><dt>Rows</dt><dd>${r.rows.toLocaleString('en-IN')}</dd></div><div><dt>Repo</dt><dd class="mono">crm-data-science-lab @ main</dd></div>
+        <div><dt>Workflow</dt><dd class="mono">analyze.yml</dd></div><div><dt>Keep cleaned</dt><dd>${r.again ? 'Already saved' : r.keep ? 'Yes, 90 days' : 'No'}</dd></div>
+        <div><dt>Started by</dt><dd>Priya Nair</dd></div></dl></div>
+      <div class="card"><span class="eyebrow">Limits</span><dl class="kv2"><div><dt>Time</dt><dd>2 minutes for the script</dd></div><div><dt>Your runs</dt><dd>2 at once, 10 an hour</dd></div><div><dt>Report</dt><dd>Up to 2 MB</dd></div></dl></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- report (the JSON analysis.py returns) ---------- */
+function reportData(name, mod, again) {
+  const m = M(mod); const col = mod === 'deals' ? 'Stage' : m.col;
+  const cats = (m.fields.find((f) => f[0] === col) || [0, 0, ['A', 'B', 'C']])[2];
+  const r = rng(name.length * 31 + 7);
+  const counts = cats.map(() => 8 + Math.round(r() * 70));
+  const money = m.fields.find((f) => f[1] === 'm') || m.fields.find((f) => f[1] === 'n');
+  const avgs = cats.map(() => Math.round((money ? money[2][0] + r() * (money[2][1] - money[2][0]) * .5 : 10)));
+  const art = (S.artifacts || []).find((a) => a[0] === name);
+  if (art) { const d = art[2] - 9 - counts.reduce((a, b) => a + b, 0); const i = counts.indexOf(Math.max(...counts)); counts[i] = Math.max(1, counts[i] + d); }
+  const rows = counts.reduce((a, b) => a + b, 0) + 9; const dup = again ? 0 : 3;
+  const nums = m.fields.filter((f) => f[1] === 'm' || f[1] === 'n');
+  const stat = nums.map((f) => { const [lo, hi] = f[2]; const sp = hi - lo; const q = (x) => Math.round((lo + sp * x) * 100) / 100;
+    return { col: f[0], count: rows - Math.round((f[3] || 0) * rows), mean: q(.38), median: q(.31), mode: q(.25), p10: q(.08), q1: q(.18), q3: q(.52), p90: q(.78), min: lo, max: hi, out: Math.round(r() * 9), money: f[1] === 'm' }; });
+  const missing = m.fields.map((f) => [f[0], Math.round((f[3] || 0) * rows)]).filter(([, n]) => n > 0);
+  return {
+    title: `${m.name} dataset analysis`, col, money: money?.[0],
+    summary: [['Input rows', rows + dup, rows - 3], ['Missing values', missing.reduce((a, [, n]) => a + n, 0), missing.reduce((a, [, n]) => a + n, 0) + 11, 'lower'], ['Duplicate rows', dup, again ? 3 : 5, 'lower'], ['Total columns', m.fields.length, m.fields.length],
+      ...(money ? [[`${money[0]} total`, avgs.reduce((a, b, i) => a + b * counts[i], 0), avgs.reduce((a, b, i) => a + b * counts[i], 0) * .93, '', money[1] === 'm'], [`${money[0]} average`, Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length), Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length * 1.04), '', money[1] === 'm']] : []),
+      [`${col} categories`, cats.length, cats.length]],
+    charts: [{ title: `Record count by ${col}`, type: 'bar', labels: cats, values: counts }, ...(money ? [{ title: `Average ${money[0]} by ${col}`, type: 'bar', labels: cats, values: avgs, money: money[1] === 'm' }] : []),
+      { title: 'Records created by month', type: 'line', labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], values: [31, 44, 39, 58, 72, 66] }],
+    dist: cats.map((c, i) => [c, counts[i], Math.round(counts[i] / rows * 1000) / 10]),
+    stat, missing, rowsBefore: rows + dup, cleaned: rows,
+    clean: [['Text trimmed', m.fields.filter((f) => f[1] === 't' || f[1] === 'p').length + ' columns', 'Spaces removed at both ends', 'ok'], ['Duplicates removed', dup + ' rows', 'Exact copies dropped', 'ok'], ['Negative values', '0 rows', 'Checked in Value columns', 'ok'], ['Missing values', missing.reduce((a, [, n]) => a + n, 0) + ' cells', 'Kept; listed below', missing.length ? 'warn' : 'ok']],
+    logs: [`Analyzed ${rows + dup} rows across ${m.fields.length} columns.`, dup ? `Removed ${dup} duplicate rows.` : 'No duplicate rows found.', ...missing.map(([c, n]) => `Column '${c}' has ${n} missing values.`), ...(again ? [] : [`Saved cleaned dataset to ${name}-cleaned.csv.`]), 'Report sent to the CRM (14 KB).'],
+  };
+}
+function chartView(c, i) {
+  const key = c.title; const view = S.chartView[key] || 'chart'; const max = Math.max(...c.values); const pinned = S.pinned.has(key);
+  const body = view === 'table'
+    ? `<div class="tw"><table class="tbl"><thead><tr><th>${c.type === 'line' ? 'Month' : 'Value'}</th><th class="n">${c.money ? 'Amount' : 'Count'}</th></tr></thead><tbody>${c.labels.map((l, j) => `<tr><td>${esc(l)}</td><td class="n">${c.money ? inr(c.values[j]) : num(c.values[j])}</td></tr>`).join('')}</tbody></table></div>`
+    : c.type === 'line' ? lineSvg(c)
+    : `<div class="hb">${c.labels.map((l, j) => `<div class="hb-r" title="${esc(l)}: ${c.money ? inr(c.values[j]) : c.values[j]}"><span class="l">${esc(l)}</span><span class="b"><i style="--w:${(c.values[j] / max) * 100}%;--c:${['#2f6fe0', '#1f9d63', '#c98a12', '#6d4fd6', '#0f97a8', '#d33a3a', '#d9467a'][j % 7]};--d:${j * 50}ms"></i></span><span class="v">${c.money ? inr(c.values[j]) : num(c.values[j])}</span></div>`).join('')}</div>`;
+  return `<section class="card chart" style="--d:${i * 60}ms"><div class="chart-h"><h3>${esc(c.title)}</h3>
+    <div class="mini-seg"><button aria-pressed="${view === 'chart'}" data-a="cv" data-k="${esc(key)}" data-v="chart">Chart</button><button aria-pressed="${view === 'table'}" data-a="cv" data-k="${esc(key)}" data-v="table">Table</button></div>
+    <button class="btn ghost sq ${pinned ? 'pinned' : ''}" style="width:32px;height:32px" aria-label="${pinned ? 'Pinned to Dashboard' : 'Pin to Dashboard'}" title="${pinned ? 'Pinned to Dashboard' : 'Pin to Dashboard'}" data-a="pin" data-k="${esc(key)}">${ic(pinned ? 'check' : 'pin', 15)}</button></div>${body}</section>`;
+}
+function lineSvg(c) {
+  const w = 560, h = 190, l = 30, r = 12, t = 12, b = 28; const max = Math.max(...c.values) * 1.1;
+  const pts = c.values.map((v, i) => [l + (i * (w - l - r)) / (c.values.length - 1), t + (h - t - b) * (1 - v / max)]);
+  return `<svg class="line-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(c.title)}"><line class="ax" x1="${l}" x2="${w - r}" y1="${h - b}" y2="${h - b}"/>
+    <polyline points="${pts.map((p) => p.join(',')).join(' ')}"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4"><title>${c.labels[i]}: ${c.values[i]}</title></circle><text x="${p[0]}" y="${h - 9}" text-anchor="middle">${c.labels[i]}</text>`).join('')}</svg>`;
+}
+function delta(now, before, better) {
+  if (before == null || before === now) return '<span class="delta eq">same as last run</span>';
+  const up = now > before; const pct = Math.abs(Math.round(((now - before) / (before || 1)) * 1000) / 10);
+  const cls = better === 'lower' ? (up ? 'bad-up' : 'good-dn') : up ? 'up' : 'dn';
+  return `<span class="delta ${cls}">${up ? '▲' : '▼'} ${pct}% vs last run</span>`;
+}
+function report() {
+  const { name, mod, again } = S.rep; const R = reportData(name, mod, again); const m = M(mod);
+  const tabs = [['overview', 'Overview'], ['stats', 'Statistics', R.stat.length + 1], ['quality', 'Data quality', R.missing.length], ['log', 'Log', R.logs.length]];
+  let body = '';
+  if (S.tab === 'overview') body = `<div class="tiles">${R.summary.map(([l, v, b, better, money], i) => `<div class="tile" style="--d:${i * 40}ms"><span title="${esc(l)}">${esc(l)}</span><b>${money ? inr(v) : num(v)}</b>${delta(v, b, better)}</div>`).join('')}</div>
+    <div class="charts">${R.charts.map(chartView).join('')}</div>`;
+  if (S.tab === 'stats') {
+    const lo = (s) => s.min, sp = (s) => (s.max - s.min) || 1, pc = (s, x) => ((x - lo(s)) / sp(s)) * 100;
+    const fmt = (s, v) => s.money ? inr(v) : num(v);
+    body = `<section class="card st-card" style="--d:0ms"><div class="card-h"><h3>Count by ${esc(R.col)}</h3><span class="muted" style="font-size:12px">category distribution</span></div><div class="tw"><table class="tbl"><thead><tr><th>${esc(R.col)}</th><th class="n">Count</th><th class="n">Share</th><th></th></tr></thead><tbody>
+      ${R.dist.map(([c, n, s], i) => `<tr style="--d:${i * 30}ms"><td>${esc(c)}</td><td class="n">${n}</td><td class="n">${s}%</td><td><div class="mbar" style="--w:${s * 3}%;--c:var(--bank-primary)"><i></i></div></td></tr>`).join('')}</tbody></table></div></section>
+    ${R.stat.length ? `<section class="card st-card" style="--d:60ms"><div class="card-h"><h3>Central tendency and position</h3></div><div class="tw"><table class="tbl"><thead><tr><th>Column</th><th class="n">Count</th><th class="n">Mean</th><th class="n">Median</th><th class="n">Mode</th><th class="n">P10</th><th class="n">Q1</th><th class="n">Q3</th><th class="n">P90</th></tr></thead><tbody>
+      ${R.stat.map((s, i) => `<tr style="--d:${i * 30}ms"><td>${esc(s.col)}</td><td class="n">${s.count}</td>${[s.mean, s.median, s.mode, s.p10, s.q1, s.q3, s.p90].map((v) => `<td class="n">${fmt(s, v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+    <section class="card st-card" style="--d:120ms"><div class="card-h"><h3>Spread and outliers</h3><span class="muted" style="font-size:12px">outliers are outside 1.5 × IQR</span></div><div class="tw"><table class="tbl"><thead><tr><th>Column</th><th>Shape</th><th class="n">Min</th><th class="n">Max</th><th class="n">Std dev</th><th class="n">IQR</th><th class="n">Outliers</th></tr></thead><tbody>
+      ${R.stat.map((s, i) => `<tr style="--d:${i * 30}ms"><td>${esc(s.col)}</td><td><div class="box" title="Min ${fmt(s, s.min)} · Q1 ${fmt(s, s.q1)} · median ${fmt(s, s.median)} · Q3 ${fmt(s, s.q3)} · max ${fmt(s, s.max)}"><span class="w" style="left:0;width:100%"></span><span class="q" style="left:${pc(s, s.q1)}%;width:${pc(s, s.q3) - pc(s, s.q1)}%"></span><span class="m" style="left:${pc(s, s.median)}%"></span></div></td>
+        <td class="n">${fmt(s, s.min)}</td><td class="n">${fmt(s, s.max)}</td><td class="n">${fmt(s, Math.round(sp(s) * .21 * 100) / 100)}</td><td class="n">${fmt(s, Math.round((s.q3 - s.q1) * 100) / 100)}</td><td class="n"><span class="out ${s.out ? 'y' : 'n'}">${s.out}</span></td></tr>`).join('')}</tbody></table></div></section>` : `<div class="card empty">No number fields in this dataset, so there are no averages or spread.</div>`}`;
+  }
+  if (S.tab === 'quality') body = `<div class="clean">${R.clean.map(([t, v, s, k], i) => `<div class="cstep ${k}" style="--d:${i * 50}ms"><span class="s">${ic(k === 'ok' ? 'check' : 'warn', 15)}</span><span><small>${t}</small><b>${v}</b><small>${s}</small></span></div>`).join('')}</div>
+    <section class="card st-card"><div class="card-h"><h3>Missing values</h3><span class="muted" style="font-size:12px">${R.cleaned} rows after cleaning</span></div>
+      ${R.missing.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Column</th><th class="n">Empty</th><th>Share of rows</th></tr></thead><tbody>${R.missing.map(([c, n], i) => { const pct = Math.round(n / R.cleaned * 1000) / 10; return `<tr style="--d:${i * 30}ms"><td>${esc(c)}</td><td class="n">${n}</td><td><div class="mbar" style="--w:${pct * 2.5}%;--c:${pct > 15 ? 'var(--danger-text)' : 'var(--amber)'}"><i></i><span class="mono" style="font-size:12px">${pct}%</span></div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty"><b>Nothing missing</b>Every column is filled in every row.</div>'}</section>`;
+  if (S.tab === 'log') body = `<div class="logs">${R.logs.map((l, i) => `<div style="--d:${i * 40}ms"><span>${String(i + 1).padStart(2, '0')}</span>${esc(l)}</div>`).join('')}</div>`;
+  return `<button class="back" data-a="home">${ic('left', 15)}Data Studio</button>
+  <div class="rp-h"><div><span class="eyebrow">Report from analysis.py</span><h2>${esc(R.title)}</h2>
+    <div class="rp-meta"><span>${ic('csv', 13)}<span class="mono">${esc(name)}</span></span><span>${ic('clock', 13)}Today 11:42 · 46s</span><span>${ic('github', 13)}crm-data-science-lab @ main</span></div></div>
+    <div class="rp-acts"><button class="btn" data-a="noop">${ic('github', 15)}Run on GitHub</button><button class="btn pri" data-a="again" data-n="${esc(name)}" data-m="${mod}" ${S.pipe === 'ready' ? '' : 'disabled'}>${ic('redo', 14)}Analyse again</button></div></div>
+  <div class="rtabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" aria-selected="${S.tab === k}" data-a="tab" data-k="${k}">${l}${n != null ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>
+  <div class="rp-grid"><div style="min-width:0">${body}</div>
+    <aside class="card cleaned"><span class="eyebrow">Cleaned dataset</span><div class="file"><span>${ic('csv', 16)}</span>${esc(name)}-cleaned.csv</div>
+      <dl class="kv2"><div><dt>Rows</dt><dd>${R.rowsBefore} → ${R.cleaned}</dd></div><div><dt>Columns</dt><dd>${m.fields.length}</dd></div><div><dt>Kept until</dt><dd>8 Mar 2027</dd></div><div><dt>Where</dt><dd>Actions artifact in the repo</dd></div></dl>
+      <button class="btn" data-a="again" data-n="${esc(name)}" data-m="${mod}" ${S.pipe === 'ready' ? '' : 'disabled'}>${ic('redo', 14)}Analyse it again</button>
+      <span class="muted" style="font-size:12px">Analysing again uses the saved file, so no CRM data is sent a second time.</span></aside></div>`;
+}
+
+/* ---------- shell ---------- */
+const SCREENS = [['home', 'Home'], ['build', 'New dataset'], ['run', 'Run'], ['report', 'Report']];
+function render() {
+  $('screens').innerHTML = SCREENS.map(([k, l]) => `<button aria-pressed="${S.screen === k}" data-s="${k}">${l}</button>`).join('');
+  $('rail').innerHTML = `<div class="logo">H</div>${['dashboard', 'target', 'user', 'building', 'deal', 'file', 'box', 'mega', 'ticket', 'calendar'].map((n) => `<span>${ic(n, 18)}</span>`).join('')}<span class="on">${ic('studio', 18)}</span><span style="margin-top:auto">${ic('gear', 18)}</span>`;
+  const crumbs = { home: [], build: [S.draft?.id ? 'Edit dataset' : 'New dataset'], run: ['Run'], report: ['Report'] }[S.screen];
+  $('crumb').innerHTML = `<span>Insights</span><span>›</span>${crumbs.length ? `<a data-a="home">Data Studio</a><span>›</span><b>${crumbs[0]}</b>` : '<b>Data Studio</b>'}`;
+  $('page').innerHTML = S.screen === 'home' ? home() : S.screen === 'build' ? build() : S.screen === 'run' ? runView() : report();
+  $('ovl').innerHTML = S.dlg === 'send' ? sendDialog() : '';
+}
+document.addEventListener('click', (e) => {
+  const s = e.target.closest('[data-s]');
+  if (s) {
+    const k = s.dataset.s;
+    if (k === 'build' && !S.draft) S.draft = newDraft();
+    if (k === 'run') { if (!S.draft) S.draft = newDraft(); if (!S.draft.name) S.draft.name = 'home-loan-pipeline'; startRun(S.draft.name, S.draft.mod); return; }
+    if (k === 'report') { S.rep = S.rep || { name: 'home-loan-pipeline', mod: 'deals' }; S.tab = 'overview'; }
+    go(k); return;
+  }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a; const d = S.draft;
+  if (a === 'closeDlg') { if (e.target === b || b.tagName === 'BUTTON') { S.dlg = null; render(); } return; }
+  if (a === 'noop') { toast('Opens GitHub in a new tab in the app.'); return; }
+  if (a === 'home') { S.dlg = null; go('home'); return; }
+  if (a === 'new') { S.draft = newDraft(); S.tried = false; S.fsearch = ''; go('build'); return; }
+  if (a === 'edit') { S.draft = newDraft(null, S.saved.find((x) => x.id === b.dataset.id)); S.tried = false; S.fsearch = ''; go('build'); return; }
+  if (a === 'runSaved') { const x = S.saved.find((y) => y.id === b.dataset.id); S.draft = newDraft(null, x); S.keep = true; S.dlg = 'send'; render(); return; }
+  if (a === 'mod') { if (d.mod !== b.dataset.k) { d.mod = b.dataset.k; d.fields = M(d.mod).fields.slice(0, 5).map((f) => f[0]); d.filters = []; S.fsearch = ''; render(); } return; }
+  if (a === 'tf') { const l = b.dataset.l; d.fields = d.fields.includes(l) ? d.fields.filter((x) => x !== l) : [...d.fields, l]; render(); return; }
+  if (a === 'allf') { const own = M(d.mod).fields.map((f) => f[0]); const all = own.every((x) => d.fields.includes(x)); d.fields = all ? d.fields.filter((x) => !own.includes(x)) : [...new Set([...d.fields, ...own])]; render(); return; }
+  if (a === 'addf') { const f = M(d.mod).fields.find((x) => x[1] === 'p') || M(d.mod).fields[0]; d.filters.push([f[0], f[1] === 'p' ? 'is' : 'contains', f[1] === 'p' ? f[2][0] : '']); render(); return; }
+  if (a === 'rmf') { d.filters.splice(+b.dataset.i, 1); render(); return; }
+  if (a === 'save') { if (!validDraft()) return; saveDraft(); toast(`${d.name} saved.`); go('home'); return; }
+  if (a === 'send') { if (!validDraft()) return; S.keep = true; S.dlg = 'send'; render(); return; }
+  if (a === 'keep') { S.keep = S.keep === false; render(); return; }
+  if (a === 'go') { saveDraft(); const x = S.saved.find((y) => y.id === d.id); S.dlg = null; startRun(d.name, d.mod); x.last = ['ok', 'just now', '45s']; return; }
+  if (a === 'again') { startRun(b.dataset.n, b.dataset.m, true); return; }
+  if (a === 'retry') { const r = S.run; S.outcome = 'ok'; $('outPick').value = 'ok'; if (r.again) startRun(r.name, r.mod, true); else { S.draft = S.draft || newDraft(r.mod); startRun(r.name, r.mod); } return; }
+  if (a === 'report') { S.rep = { name: b.dataset.n, mod: b.dataset.m, again: !!b.dataset.g }; S.tab = 'overview'; go('report'); return; }
+  if (a === 'failedRun') { S.run = { name: b.dataset.n, mod: b.dataset.m, step: 3, t: 19, failed: true, rows: 812, cols: 5, keep: true }; go('run'); return; }
+  if (a === 'tab') { S.tab = b.dataset.k; render(); return; }
+  if (a === 'cv') { S.chartView[b.dataset.k] = b.dataset.v; render(); return; }
+  if (a === 'pin') { const k = b.dataset.k; if (S.pinned.has(k)) { S.pinned.delete(k); toast('Taken off the Dashboard.'); } else { S.pinned.add(k); toast('Pinned to the Dashboard. It updates each time this dataset is analysed.'); } render(); return; }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target; const d = S.draft;
+  if (t.id === 'dsname') { d.name = t.value.trim(); const ok = !d.name || nameOk(d.name); t.classList.toggle('bad', !ok); const h = t.nextElementSibling; h.classList.toggle('bad', !ok); h.innerHTML = ok ? `The pipeline saves it as <span class="mono">${esc(d.name || 'name')}-cleaned.csv</span>.` : 'Use letters, numbers, - and _ only, starting with a letter or number.'; document.querySelector('.ph h2').textContent = d.name || 'Untitled dataset'; return; }
+  if (t.id === 'fsearch') { S.fsearch = t.value; render(); const f = $('fsearch'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); return; }
+  if (t.dataset.f != null && t.tagName === 'INPUT') { d.filters[+t.dataset.f][+t.dataset.k] = t.value; }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target; const d = S.draft;
+  if (t.dataset.f != null) {
+    const f = d.filters[+t.dataset.f]; f[+t.dataset.k] = t.value;
+    if (+t.dataset.k === 0) { const fd = fieldBy(d.mod, t.value); f[1] = fd[1] === 'p' ? 'is' : fd[1] === 'd' ? 'after' : fd[1] === 't' ? 'contains' : 'over'; f[2] = fd[1] === 'p' ? fd[2][0] : ''; }
+    render();
+  }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.dlg) { S.dlg = null; render(); } });
+$('pipePick').onchange = (e) => { S.pipe = e.target.value; render(); };
+$('outPick').onchange = (e) => { S.outcome = e.target.value; };
+$('themeBtn').onclick = () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; $('themeBtn').setAttribute('aria-pressed', dark); };
+$('phoneBtn').onclick = () => { const on = !document.body.classList.contains('phone'); document.body.classList.toggle('phone', on); $('phoneBtn').setAttribute('aria-pressed', on); };
+render();
+</script>
