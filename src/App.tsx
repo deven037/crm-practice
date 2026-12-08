@@ -74,6 +74,7 @@ import { DataStudio } from './pages/DataStudio';
 import { DatasetBuilder } from './pages/dataStudio/DatasetBuilder';
 import { RunPage } from './pages/dataStudio/RunPage';
 import { ReportPage } from './pages/dataStudio/ReportPage';
+import { ChartContract } from './pages/dataStudio/ChartContract';
 
 /**
  * Assigns a session-salted `id` to every input/button/textarea that lacks one
@@ -172,6 +173,7 @@ export function App() {
             <Route path="/data-studio/datasets/:id" element={<Protected><DatasetBuilder /></Protected>} />
             <Route path="/data-studio/runs/:id" element={<Protected><RunPage /></Protected>} />
             <Route path="/data-studio/runs/:id/report" element={<Protected><ReportPage /></Protected>} />
+            <Route path="/data-studio/charts" element={<Protected><ChartContract /></Protected>} />
             <Route path="/data-studio/analysis" element={<Navigate to="/data-studio" replace />} />
             <Route path="/admin" element={<Protected roles={['admin', 'rep']}><Navigate to="/setup" replace /></Protected>} />
             <Route path="/admin/objects/:module" element={<ModuleFieldsRedirect />} />

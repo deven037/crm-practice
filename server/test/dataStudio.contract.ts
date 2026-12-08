@@ -257,4 +257,33 @@ describe('charts pinned to the Dashboard', () => {
     assert.equal((await call('DELETE', `/analysis/pins/${pin.body.id}`, undefined, 'rep')).status, 404);
     assert.equal((await call('DELETE', `/analysis/pins/${pin.body.id}`)).status, 204);
   });
+
+  it('pins every drawn chart type and refuses ones it cannot draw', async () => {
+    const id = (await send()).body.id;
+    const charts = [
+      { title: 'Won and lost', type: 'column', labels: ['Pune', 'Delhi'], series: [{ name: 'Won', values: [1, 2] }, { name: 'Lost', values: [3, 4] }], stacked: true, format: 'money' },
+      { title: 'Trend', type: 'line', labels: ['Jan', 'Feb'], values: [1, null], width: 'full' },
+      { title: 'Share', type: 'donut', labels: ['a', 'b'], values: [1, 2] },
+      { title: 'Points', type: 'scatter', points: Array.from({ length: 2000 }, (_, i) => ({ x: i * 1000, y: i % 100, label: `Deal ${i}`, group: 'Negotiation' })), x_format: 'money' },
+      { title: 'Spread', type: 'histogram', bins: [0, 10, 20], values: [3, 4] },
+      { title: 'Quartiles', type: 'box', boxes: [{ label: 'All', min: 1, q1: 2, median: 3, q3: 4, max: 5, outliers: [9] }] },
+    ];
+    for (const chart of charts) {
+      const res = await call('POST', '/analysis/pins', { runId: id, chart });
+      assert.equal(res.status, 201, `${chart.type}: ${JSON.stringify(res.body).slice(0, 200)}`);
+      assert.equal(res.body.chart.type, chart.type);
+    }
+    const refused: [unknown, number][] = [
+      [{ title: 'Pic', type: 'image', image: { format: 'png', data: 'AAAA', alt: 'x' } }, 422],
+      [{ title: 'Funnel', type: 'funnel', labels: ['a'], values: [1] }, 422],
+      [{ title: 'Series', type: 'bar', labels: ['a', 'b'], series: [{ name: 's', values: [1] }] }, 400],
+      [{ title: 'Gap', type: 'bar', labels: ['a'], values: [null] }, 400],
+      [{ title: 'Hist', type: 'histogram', bins: [0, 10], values: [1, 2] }, 400],
+      [{ title: 'Scatter', type: 'scatter' }, 400],
+      [{ title: 'Box', type: 'box', boxes: [] }, 400],
+    ];
+    for (const [chart, status] of refused) {
+      assert.equal((await call('POST', '/analysis/pins', { runId: id, chart })).status, status, JSON.stringify(chart));
+    }
+  });
 });

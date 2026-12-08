@@ -4,7 +4,9 @@
  * part is optional and unknown tables are still shown as they are.
  */
 
-export interface ReportChart { title: string; type: 'bar' | 'line'; labels: string[]; values: number[] }
+import { readCharts, ReportChart } from './dsCharts';
+
+export type { ReportChart };
 export interface ReportTable { title: string; columns: string[]; rows: (string | number | null)[][] }
 export interface Report {
   title?: string;
@@ -20,14 +22,15 @@ const toNum = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string'
 /** A report made safe to draw: anything malformed is dropped. */
 export function readReport(raw: unknown): Report {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const { charts, dropped } = readCharts(r.charts);
   return {
     title: typeof r.title === 'string' ? r.title : undefined,
     summary: arr<any>(r.summary).filter((s) => s && typeof s.label === 'string').map((s) => ({ label: s.label, value: s.value })),
-    charts: arr<any>(r.charts).filter((c) => c && Array.isArray(c.labels) && Array.isArray(c.values) && c.labels.length && c.labels.length === c.values.length)
-      .map((c) => ({ title: String(c.title ?? 'Chart'), type: c.type === 'line' ? 'line' : 'bar', labels: c.labels.map(String), values: c.values.map((v: unknown) => toNum(v) ?? 0) })),
+    charts,
     tables: arr<any>(r.tables).filter((t) => t && Array.isArray(t.columns) && Array.isArray(t.rows))
       .map((t) => ({ title: String(t.title ?? 'Table'), columns: t.columns.map(String), rows: t.rows.filter(Array.isArray) })),
-    logs: arr<unknown>(r.logs).map(String),
+    // A chart the CRM can't read is left out and named here, so one bad chart never breaks the report.
+    logs: [...arr<unknown>(r.logs).map(String), ...dropped],
   };
 }
 

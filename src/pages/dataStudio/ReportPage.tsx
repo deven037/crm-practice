@@ -1,55 +1,17 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Clock, FileSpreadsheet, Pin, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Clock, Copy, FileSpreadsheet, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { money } from '../quotes/quoteLogic';
 import { dsApi, errorText, Pin as PinRow, PipelineConfig, RunDetail } from './dsApi';
 import { took, whenText } from './dsLogic';
 import { at, boxFor, isMoney, lowerIsBetter, numText, partsOf, percent, readReport, ReportChart, ReportTable, rowsBeforeAfter, tiles } from './dsReport';
-import { cssVars, GitHubIcon } from './dsUi';
+import { cssVars, Dialog, GitHubIcon } from './dsUi';
+import { ChartCard } from './ChartView';
+import { chartJson, pythonFor } from './dsCharts';
 import '../../styles/data-studio.css';
 
 type Tab = 'overview' | 'stats' | 'quality' | 'log';
-const HUES = ['#2f6fe0', '#1f9d63', '#c98a12', '#6d4fd6', '#0f97a8', '#d33a3a', '#d9467a'];
-
-/** A line chart drawn as SVG. */
-export function LineChart({ chart }: { chart: ReportChart }) {
-  const w = 560, h = 190, l = 30, r = 12, t = 12, b = 28;
-  const max = Math.max(1, ...chart.values) * 1.1;
-  const n = chart.values.length;
-  const pts = chart.values.map((v, i) => [n <= 1 ? (l + w - r) / 2 : l + (i * (w - l - r)) / (n - 1), t + (h - t - b) * (1 - v / max)]);
-  const every = Math.ceil(n / 12);
-  return (
-    <svg className="line-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
-      <line className="ax" x1={l} x2={w - r} y1={h - b} y2={h - b} />
-      <polyline points={pts.map((p) => p.join(',')).join(' ')} />
-      {pts.map((p, i) => (
-        <g key={i}>
-          <circle cx={p[0]} cy={p[1]} r={4}><title>{`${chart.labels[i]}: ${chart.values[i]}`}</title></circle>
-          {i % every === 0 && <text x={p[0]} y={h - 9} textAnchor="middle">{chart.labels[i]}</text>}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/** Horizontal bars, one per label. */
-export function BarRows({ chart, isMoney: asMoney }: { chart: ReportChart; isMoney: boolean }) {
-  const max = Math.max(...chart.values.map(Math.abs), 1);
-  const fmt = (v: number) => (asMoney ? money(v) : numText(v));
-  return (
-    <div className="hb">
-      {chart.labels.map((label, j) => (
-        <div key={j} className="hb-r" title={`${label}: ${fmt(chart.values[j])}`}>
-          <span className="l">{label}</span>
-          <span className="b"><i style={cssVars({ '--w': `${(Math.abs(chart.values[j]) / max) * 100}%`, '--c': HUES[j % HUES.length], '--d': `${j * 50}ms` })} /></span>
-          <span className="v">{fmt(chart.values[j])}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The report analysis.py sent back for one run (module 13). */
 export function ReportPage() {
   const { id = '' } = useParams();
@@ -59,7 +21,7 @@ export function ReportPage() {
   const [config, setConfig] = useState<PipelineConfig | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
-  const [views, setViews] = useState<Record<string, 'chart' | 'table'>>({});
+  const [code, setCode] = useState<ReportChart | null>(null);
   const [pins, setPins] = useState<PinRow[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -71,7 +33,13 @@ export function ReportPage() {
     return () => { live = false; };
   }, [id]);
 
-  const report = useMemo(() => readReport(run?.report), [run]);
+  const report = useMemo(() => {
+    const read = readReport(run?.report);
+    // Older reports (bar and line only) say nothing about money: one named after a currency field is shown as money.
+    const moneyCols = run?.moneyColumns ?? [];
+    const legacy = (c: ReportChart) => (c.type === 'bar' || c.type === 'line') && !c.format && !c.series && isMoney(c.title, moneyCols);
+    return { ...read, charts: read.charts?.map((c) => (legacy(c) ? { ...c, format: 'money' as const } : c)) };
+  }, [run]);
   const parts = useMemo(() => partsOf(report), [report]);
 
   if (error) {
@@ -105,7 +73,7 @@ export function ReportPage() {
         setPins(pins.filter((p) => p.id !== pinned.id));
         toast.push('success', 'Taken off your Dashboard.');
       } else {
-        const made = await dsApi.pin(run.id, { ...c, money: isMoney(c.title, moneyCols) });
+        const made = await dsApi.pin(run.id, c);
         setPins([made, ...pins]);
         toast.push('success', 'Pinned to your Dashboard.');
       }
@@ -126,29 +94,9 @@ export function ReportPage() {
     }
   };
 
-  const chartCard = (c: ReportChart, i: number) => {
-    const view = views[c.title] ?? 'chart';
-    const asMoney = isMoney(c.title, moneyCols);
-    const pinned = Boolean(pinOf(c));
-    return (
-      <section key={`${c.title}-${i}`} className="ds-card chart" style={cssVars({ '--d': `${i * 60}ms` })} data-testid={`ds-chart-${i}`}>
-        <div className="chart-h">
-          <h3>{c.title}</h3>
-          <div className="mini-seg">
-            <button type="button" aria-pressed={view === 'chart'} onClick={() => setViews({ ...views, [c.title]: 'chart' })}>Chart</button>
-            <button type="button" aria-pressed={view === 'table'} onClick={() => setViews({ ...views, [c.title]: 'table' })}>Table</button>
-          </div>
-          <button type="button" className={`btn btn-ghost sq${pinned ? ' pinned' : ''}`} style={{ width: 32, height: 32, minHeight: 32 }} aria-label={pinned ? 'Pinned to Dashboard: take it off' : 'Pin to Dashboard'} title={pinned ? 'Pinned to Dashboard' : 'Pin to Dashboard'} onClick={() => togglePin(c)} data-testid={`ds-pin-${i}`}>
-            {pinned ? <Check size={15} aria-hidden="true" /> : <Pin size={15} aria-hidden="true" />}
-          </button>
-        </div>
-        {view === 'table' ? (
-          <div className="tw"><table className="tbl"><thead><tr><th>{c.type === 'line' ? 'Point' : 'Value'}</th><th className="n">{asMoney ? 'Amount' : 'Count'}</th></tr></thead>
-            <tbody>{c.labels.map((l, j) => <tr key={j}><td>{l}</td><td className="n">{asMoney ? money(c.values[j]) : numText(c.values[j])}</td></tr>)}</tbody></table></div>
-        ) : c.type === 'line' ? <LineChart chart={c} /> : <BarRows chart={c} isMoney={asMoney} />}
-      </section>
-    );
-  };
+  const chartCard = (c: ReportChart, i: number) => (
+    <ChartCard key={c.title} chart={c} index={i} pinned={Boolean(pinOf(c))} onPin={() => togglePin(c)} onCode={() => setCode(c)} />
+  );
 
   /** A table as analysis.py sent it; money columns' figures shown as money. */
   const tableCard = (t: ReportTable, i: number, extra?: { shape?: boolean }) => {
@@ -315,6 +263,7 @@ export function ReportPage() {
           </div>
         </div>
         <div className="rp-acts">
+          <Link className="btn" to="/data-studio/charts" data-testid="ds-contract-link"><BookOpen size={15} aria-hidden="true" />Chart types</Link>
           <a className="btn" href={run.workflow_url} target="_blank" rel="noreferrer"><GitHubIcon size={15} />Run on GitHub</a>
           {run.artifactId && <button type="button" className="btn btn-primary" onClick={again} disabled={busy} data-testid="ds-again"><RefreshCw size={14} aria-hidden="true" />Analyse again</button>}
         </div>
@@ -343,6 +292,31 @@ export function ReportPage() {
           ) : <span className="muted" style={{ fontSize: 12 }}>“Keep the cleaned dataset” was not ticked when this run was sent.</span>}
         </aside>
       </div>
+      {code && <ChartCode chart={code} onClose={() => setCode(null)} />}
     </div>
+  );
+}
+
+/** How analysis.py sends one chart: the item in the report, and the methods.py call that makes it. */
+export function ChartCode({ chart, onClose }: { chart: ReportChart; onClose: () => void }) {
+  const toast = useToast();
+  const [tab, setTab] = useState<'json' | 'py'>('json');
+  const text = tab === 'json' ? chartJson(chart) : pythonFor(chart);
+  const copy = () => {
+    navigator.clipboard?.writeText(text).then(() => toast.push('success', 'Copied.'), () => toast.push('error', 'Could not copy.'));
+  };
+  return (
+    <Dialog title={chart.title} onClose={onClose} width={640} testId="ds-code-dialog" foot={<><span className="sp" style={{ flex: 1 }} /><button type="button" className="btn" onClick={copy}><Copy size={14} aria-hidden="true" />Copy</button></>}>
+      <div className="code-tabs mini-seg" style={{ width: 'max-content' }}>
+        <button type="button" aria-pressed={tab === 'json'} onClick={() => setTab('json')}>In the report (JSON)</button>
+        <button type="button" aria-pressed={tab === 'py'} onClick={() => setTab('py')}>In analysis.py</button>
+      </div>
+      <pre className="code" data-testid="ds-code">{text}</pre>
+      <p style={{ fontSize: 12.5, marginTop: 10 }}>
+        {tab === 'py'
+          ? <>The helpers live in <b>methods/methods.py</b>; each one builds the JSON in the other tab and checks it before it is sent. Names like <span className="mono">labels</span> stand for your own data.</>
+          : <>This is one item of <b>charts</b> in the report analysis.py prints. See <Link className="link" to="/data-studio/charts" onClick={onClose}>Chart types</Link> for every field.</>}
+      </p>
+    </Dialog>
   );
 }
