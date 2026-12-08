@@ -51,6 +51,10 @@
 .su3 .lye .pi .nm2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .su3 .lye .pal .glab { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); padding: 4px 2px 0; }
 .su3 .lye .pal .hint { font-size: 11.5px; color: var(--text-muted); }
+.su3 .lye .pal.over { border-color: var(--danger-text); box-shadow: 0 0 0 3px var(--danger-bg), var(--shadow); }
+.su3 .lye .pal-drop { padding: 8px 10px; border-radius: 10px; border: 1.5px dashed var(--danger-text); background: var(--danger-bg); color: var(--danger-text); font-size: 12.5px; font-weight: 600; text-align: center; }
+.su3 .lye .fld .fl .tabx { margin: 0 -2px 0 2px; flex: none; }
+.su3 .lye .rc-h .tabx { margin: 0 -4px 0 4px; }
 
 /* the page being designed */
 .su3 .lye .canvas { border-radius: 18px; border: 1px solid var(--border); padding: 14px; min-height: 520px; background-color: var(--surface-2); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 20px 20px; }

@@ -33,7 +33,7 @@ interface VersionMeta { id: string; number: number; note: string; author: string
 type Sel = { k: 'field' | 'card' | 'tab' | 'sec'; id: string } | null;
 type DragKind = 'newfld' | 'fld' | 'newcard' | 'card' | 'tab' | 'rzx' | 'rzy' | 'rzxy';
 interface Drag { k: DragKind; key?: string; cardId?: string; kind?: string; tabId?: string; label: string; x: number; y: number; moved: boolean; w0: number; h0: number; col: number; undone: boolean }
-type Hint = { t: 'fld' | 'sec' | 'card' | 'cardin' | 'grid'; id: string } | null;
+type Hint = { t: 'fld' | 'sec' | 'card' | 'cardin' | 'grid' | 'pal'; id: string } | null;
 
 const isModule = (m?: string): m is CustomFieldModule => !!m && (CUSTOM_FIELD_MODULES as readonly string[]).includes(m);
 const json = (method: string, body?: unknown) => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -175,8 +175,24 @@ export function LayoutEditor() {
   const comparison = useMemo(() => M.compare(pages, layout?.pages, label, cardLabel), [pages, layout?.pages, label, cardLabel]);
   const changed = !layout?.pages || comparison.changes.length > 0;
   const errors = checks.filter((c) => c.level === 'error');
-  const live = useRef({ page, tab, isForm });
-  live.current = { page, tab, isForm };
+  const live = useRef({ page, tab, isForm, sel });
+  live.current = { page, tab, isForm, sel };
+
+  /** Fields every record needs cannot leave New/Edit. */
+  const lockedOn = (p: LPage | undefined, key: string) => p?.kind === 'form' && !!fmap.get(key)?.required;
+  /** Takes a field or card off the page: the × on it, Delete, or a drag back to the list. */
+  const takeOff = (what: Sel) => {
+    const p = live.current.page;
+    if (!what || !p) return;
+    if (what.k === 'field') {
+      if (lockedOn(p, what.id)) { push('error', `${label(what.id)} is required: New/Edit must have it.`); return; }
+      commit(M.removeField(pagesRef.current, p.id, what.id));
+    } else if (what.k === 'card') commit(M.removeCard(pagesRef.current, p.id, what.id));
+    else return;
+    setSel(null);
+  };
+  const takeOffRef = useRef(takeOff);
+  takeOffRef.current = takeOff;
 
   const go = (p: LPage) => { setPageId(p.id); setSel(null); setPal(p.kind === 'form' ? 'fields' : 'cards'); setAdding(null); };
   const showTab = (tid: string) => page && setTabOf((s) => ({ ...s, [page.id]: tid }));
@@ -257,6 +273,8 @@ export function LayoutEditor() {
       }
       // Dragging over another tab opens it, so things can move between tabs.
       if (overTab && overTab.dataset.itab !== tb.id) { setTabOf((s) => ({ ...s, [pg.id]: overTab.dataset.itab! })); setHintBoth(null); return; }
+      // Dropping a placed field or card back on the list takes it off the page.
+      if ((d.k === 'fld' || d.k === 'card') && el?.closest('[data-pal]')) return setHintBoth({ t: 'pal', id: '' });
       if (d.k === 'newfld' || d.k === 'fld') {
         if (form) {
           const fl = el?.closest<HTMLElement>('[data-fld]');
@@ -287,6 +305,11 @@ export function LayoutEditor() {
       const { page: pg, tab: tb, isForm: form } = live.current;
       if (!pg || !tb || !h || d.k === 'tab' || d.k.startsWith('rz')) return;
       const cur = pagesRef.current;
+      if (h.t === 'pal') {
+        if (d.k === 'fld' && d.key) takeOffRef.current({ k: 'field', id: d.key });
+        else if (d.k === 'card' && d.cardId) takeOffRef.current({ k: 'card', id: d.cardId });
+        return;
+      }
       if ((d.k === 'newfld' || d.k === 'fld') && d.key) {
         if (form) {
           const secId = h.t === 'sec' ? h.id : h.t === 'fld' ? M.findField(pg, h.id)?.section.id : undefined;
@@ -322,7 +345,13 @@ export function LayoutEditor() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || !(e.ctrlKey || e.metaKey)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable || document.querySelector('[role=dialog]')) return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const s = live.current.sel;
+        if (s?.k === 'field' || s?.k === 'card') { e.preventDefault(); takeOffRef.current(s); }
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
       if (k === 'z') { e.preventDefault(); stepRef.current(!e.shiftKey); }
       else if (k === 'y') { e.preventDefault(); stepRef.current(false); }
@@ -456,7 +485,8 @@ export function LayoutEditor() {
     const showFields = isForm || pal === 'fields';
     const usedCards = new Set(page!.tabs.flatMap((t) => (t.cards ?? []).map((c) => c.kind)));
     return (
-      <aside className="su-card pal" aria-label="Fields and cards">
+      <aside className={`su-card pal${hint?.t === 'pal' ? ' over' : ''}`} aria-label="Fields and cards" data-pal="1">
+        {(drag?.k === 'fld' || drag?.k === 'card') && <div className="pal-drop" role="status">Drop here to take it off the page</div>}
         {!isForm && (
           <div className="seg">
             <button type="button" aria-pressed={pal === 'fields'} onClick={() => setPal('fields')}>Fields</button>
@@ -478,7 +508,7 @@ export function LayoutEditor() {
               );
             })}
           </div>
-          <span className="hint">Drag a field onto the page, or click it to add it{isForm ? ' to the last section' : ' to a Details card'}.</span>
+          <span className="hint">Drag a field onto the page, or click it to add it{isForm ? ' to the last section' : ' to a Details card'}. To take one off, pick it and press its ×, press Delete, or drag it back here.</span>
           <Link className="link" style={{ fontSize: 12.5 }} to={`/setup/fields/${module}`} target="_blank" rel="noreferrer"><ExternalLink size={12} aria-hidden="true" /> Make a new field in Setup</Link>
         </>) : (<>
           <div className="glab">Card library</div>
@@ -523,6 +553,7 @@ export function LayoutEditor() {
           <span className="grab" data-drag="fld" data-key={f.key} data-label={label(f.key)} aria-label={`Move ${label(f.key)}`}><GripVertical size={12} /></span>
           <span className="lbl">{label(f.key)}</span>{req && <span className="req">*</span>}
           <span className="flags">{f.showWhen && <i className="if">IF</i>}{f.readOnly && <i>RO</i>}{!info && <i className="if">GONE</i>}<i style={{ color: k.color }}>{k.glyph}</i></span>
+          {picked && !lockedOn(page, f.key) && <button type="button" className="tabx" aria-label={`Take ${label(f.key)} off the page`} title="Take off the page (Delete)" onClick={(e) => { e.stopPropagation(); takeOff({ k: 'field', id: f.key }); }} data-testid="layout-field-x"><X size={12} /></button>}
         </div>
         <div className={`fi${ro ? ' ro' : ''}`}><span>{v.text || <span className="muted">{ro ? '—' : 'Empty'}</span>}</span>{['dropdown', 'multi', 'lookup'].includes(info?.type ?? '') && <span className="dn">▾</span>}</div>
         {f.help && <div className="help">{f.help}</div>}
@@ -567,7 +598,8 @@ export function LayoutEditor() {
       <div key={c.id} className={cls} style={{ ['--w' as string]: c.w, ['--h' as string]: c.h }} data-cardbox={c.id} role="button" tabIndex={0} aria-label={`${name} card, ${c.w} by ${c.h}`}
         onClick={() => setSel({ k: 'card', id: c.id })} onKeyDown={(e) => e.key === 'Enter' && setSel({ k: 'card', id: c.id })} data-testid={`layout-card-${c.id}`}>
         {state === 'new' ? <span className="cmpb">NEW</span> : state === 'changed' ? <span className="cmpb chg">CHANGED</span> : null}
-        <div className="rc-h"><span className="grab" data-drag="card" data-card={c.id} data-label={name} aria-label={`Move ${name}`}><GripVertical size={13} /></span>{name}<span className="mono">{c.w}×{c.h}</span></div>
+        <div className="rc-h"><span className="grab" data-drag="card" data-card={c.id} data-label={name} aria-label={`Move ${name}`}><GripVertical size={13} /></span>{name}<span className="mono">{c.w}×{c.h}</span>
+          {picked && <button type="button" className="tabx" aria-label={`Take ${name} off the page`} title="Take off the page (Delete)" onClick={(e) => { e.stopPropagation(); takeOff({ k: 'card', id: c.id }); }} data-testid="layout-card-x"><X size={12} /></button>}</div>
         {cardBody(c)}
         <span className="rz-x" data-drag="rzx" data-card={c.id} aria-hidden="true" />
         <span className="rz-y" data-drag="rzy" data-card={c.id} aria-hidden="true" />
