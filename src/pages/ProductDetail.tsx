@@ -14,6 +14,7 @@ import { chargeOf, CHARGE_LABEL, familyHue, historyOf, productStats } from './pr
 import { PriceChart, ProductCard } from './products/productBits';
 import { canWriteQuotes, dayText, money, moneyShort, plural, quoteSettingsNow, shortDay } from './quotes/quoteLogic';
 import { QuoteStatusPill } from './quotes/quoteBits';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 /**
  * A product's page: the card, the figures that matter when quoting it (price, quoted value, how often it wins,
@@ -124,6 +125,64 @@ export function ProductDetail() {
   const dpct = Math.min(100, (st.avgDiscount / 30) * 100);
   const lim = Math.min(100, (settings.discountLimit / 30) * 100);
 
+  const figuresCard = (
+    <div className="pq-figs">
+      <div className="pq-card-box pq-fig" style={{ animationDelay: '0ms' }}>
+        <span className="pq-lab">List price</span>
+        <b data-testid="product-price-figure">{money(product.price)}</b>
+        <small>{CHARGE_LABEL[chargeOf(product)].toLowerCase()}{previous ? ` · was ${money(previous.price)} until ${shortDay(since.at).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ''}</small>
+      </div>
+      <div className="pq-card-box pq-fig" style={{ animationDelay: '60ms' }}>
+        <span className="pq-lab">Quoted</span>
+        <b>{moneyShort(st.value)}</b>
+        <small>on {plural(st.quotes.length, 'quote')}, {st.open} still open</small>
+      </div>
+      <div className="pq-card-box pq-fig ring" style={{ animationDelay: '120ms' }}>
+        <svg className="pq-ringsvg" viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="15.9" stroke="var(--surface-3)" />
+          {st.win !== null && <circle className="arc" cx="18" cy="18" r="15.9" pathLength={100} style={{ '--v': st.win } as CSSProperties} />}
+        </svg>
+        <div><span className="pq-lab">Won</span><b>{st.win === null ? '—' : `${st.win}%`}</b><small>of decided quotes</small></div>
+      </div>
+      <div className="pq-card-box pq-fig" style={{ animationDelay: '180ms' }}>
+        <span className="pq-lab">Average discount</span>
+        <b>{st.avgDiscount.toFixed(1)}%</b>
+        <div className="pq-lim" aria-hidden="true"><i className={classNames(st.avgDiscount > settings.discountLimit && 'over')} style={{ width: `${dpct}%` }} /><em style={{ left: `${lim}%` }} /></div>
+        <small>approval needed above {settings.discountLimit}%</small>
+      </div>
+    </div>
+  );
+  const quotesCard = (
+    <section className="pq-card-box pq-box" data-testid="product-quotes">
+      <div className="pq-box-h"><h2>On quotes</h2><span className="pq-muted">{onQuotes.length}</span></div>
+      {onQuotes.length === 0 && <p className="pq-muted">Not on any quote yet.</p>}
+      {onQuotes.map((q) => {
+        const l = q.lineItems.find((x) => x.productId === product.id)!;
+        return (
+          <Link key={q.id} to={`/quotes/${q.id}`} className="pq-uq">
+            <b>{q.quoteNumber}</b>
+            <span className="pq-uq-a">{accountNameOf(q.accountId)}<small>{shortDay(q.createdAt)}</small></span>
+            <span className="r">{l.quantity} × {money(l.unitPrice)} <span className={classNames('pq-dz', l.discountPct > settings.discountLimit && 'over')}>{l.discountPct ? `−${l.discountPct}%` : 'list'}</span></span>
+            <QuoteStatusPill status={q.status} />
+          </Link>
+        );
+      })}
+    </section>
+  );
+  const leadsCard = (
+    <section className="pq-card-box pq-box" data-testid="product-leads">
+      <div className="pq-box-h"><h2>Leads for this product</h2><span className="pq-muted">{leads.length}</span></div>
+      {leads.length === 0 && <p className="pq-muted">No leads yet.</p>}
+      {leads.slice(0, 5).map((l) => (
+        <Link key={l.id} to={`/leads/${l.id}`} className="pq-lead">
+          <i className="tk-cav sm">{l.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</i>
+          <span><b>{l.name}</b><small>{l.company} · {l.status}</small></span>
+        </Link>
+      ))}
+      {leads.length > 5 && <p className="pq-note-s">and {leads.length - 5} more</p>}
+    </section>
+  );
+
   return (
     <div className="pq3" data-testid="product-detail-page">
       <Link to="/products" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All products</Link>
@@ -166,80 +225,34 @@ export function ProductDetail() {
         </div>
       </div>
 
-      <div className="pq-figs">
-        <div className="pq-card-box pq-fig" style={{ animationDelay: '0ms' }}>
-          <span className="pq-lab">List price</span>
-          <b data-testid="product-price-figure">{money(product.price)}</b>
-          <small>{CHARGE_LABEL[chargeOf(product)].toLowerCase()}{previous ? ` · was ${money(previous.price)} until ${shortDay(since.at).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ''}</small>
-        </div>
-        <div className="pq-card-box pq-fig" style={{ animationDelay: '60ms' }}>
-          <span className="pq-lab">Quoted</span>
-          <b>{moneyShort(st.value)}</b>
-          <small>on {plural(st.quotes.length, 'quote')}, {st.open} still open</small>
-        </div>
-        <div className="pq-card-box pq-fig ring" style={{ animationDelay: '120ms' }}>
-          <svg className="pq-ringsvg" viewBox="0 0 36 36" aria-hidden="true">
-            <circle cx="18" cy="18" r="15.9" stroke="var(--surface-3)" />
-            {st.win !== null && <circle className="arc" cx="18" cy="18" r="15.9" pathLength={100} style={{ '--v': st.win } as CSSProperties} />}
-          </svg>
-          <div><span className="pq-lab">Won</span><b>{st.win === null ? '—' : `${st.win}%`}</b><small>of decided quotes</small></div>
-        </div>
-        <div className="pq-card-box pq-fig" style={{ animationDelay: '180ms' }}>
-          <span className="pq-lab">Average discount</span>
-          <b>{st.avgDiscount.toFixed(1)}%</b>
-          <div className="pq-lim" aria-hidden="true"><i className={classNames(st.avgDiscount > settings.discountLimit && 'over')} style={{ width: `${dpct}%` }} /><em style={{ left: `${lim}%` }} /></div>
-          <small>approval needed above {settings.discountLimit}%</small>
-        </div>
-      </div>
+      <LayoutRecordPages slots={{ 'figures': () => figuresCard, 'related:quotes': () => quotesCard, 'related:leads': () => leadsCard }} module="products" record={product as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('products', product.layoutName)} user={user}>
+        {figuresCard}
 
-      <div className="pq-cols">
-        <div className="pq-stack">
-          <section className="pq-card-box pq-box">
-            <div className="pq-box-h"><h2>Price history</h2><span className="pq-muted">last two years</span></div>
-            <PriceChart history={history} />
-            <p className="pq-note-s">Quotes keep the price they were made with, so changing the price never changes a quote already made.</p>
-          </section>
-          <section className="pq-card-box pq-box" data-testid="product-quotes">
-            <div className="pq-box-h"><h2>On quotes</h2><span className="pq-muted">{onQuotes.length}</span></div>
-            {onQuotes.length === 0 && <p className="pq-muted">Not on any quote yet.</p>}
-            {onQuotes.map((q) => {
-              const l = q.lineItems.find((x) => x.productId === product.id)!;
-              return (
-                <Link key={q.id} to={`/quotes/${q.id}`} className="pq-uq">
-                  <b>{q.quoteNumber}</b>
-                  <span className="pq-uq-a">{accountNameOf(q.accountId)}<small>{shortDay(q.createdAt)}</small></span>
-                  <span className="r">{l.quantity} × {money(l.unitPrice)} <span className={classNames('pq-dz', l.discountPct > settings.discountLimit && 'over')}>{l.discountPct ? `−${l.discountPct}%` : 'list'}</span></span>
-                  <QuoteStatusPill status={q.status} />
-                </Link>
-              );
-            })}
-          </section>
+        <div className="pq-cols">
+          <div className="pq-stack">
+            <section className="pq-card-box pq-box">
+              <div className="pq-box-h"><h2>Price history</h2><span className="pq-muted">last two years</span></div>
+              <PriceChart history={history} />
+              <p className="pq-note-s">Quotes keep the price they were made with, so changing the price never changes a quote already made.</p>
+            </section>
+            {quotesCard}
+          </div>
+          <div className="pq-stack">
+            <section className="pq-card-box pq-box">
+              <h2>Details</h2>
+              <dl className="pq-kv">
+                <div><dt>SKU</dt><dd><code>{product.sku}</code></dd></div>
+                <div><dt>Family</dt><dd><span className="pq-pill" style={{ '--c': familyHue(product.category) } as CSSProperties}><i />{product.category}</span></dd></div>
+                <div><dt>Charged</dt><dd>{chargeOf(product)}</dd></div>
+                <div><dt>Price</dt><dd>{money(product.price)}</dd></div>
+                <div><dt>Added</dt><dd>{dayText(product.createdAt)}</dd></div>
+              </dl>
+              <CustomFieldsSection module="products" target="detail" mode="view" values={product.customFields ?? {}} />
+            </section>
+            {leadsCard}
+          </div>
         </div>
-        <div className="pq-stack">
-          <section className="pq-card-box pq-box">
-            <h2>Details</h2>
-            <dl className="pq-kv">
-              <div><dt>SKU</dt><dd><code>{product.sku}</code></dd></div>
-              <div><dt>Family</dt><dd><span className="pq-pill" style={{ '--c': familyHue(product.category) } as CSSProperties}><i />{product.category}</span></dd></div>
-              <div><dt>Charged</dt><dd>{chargeOf(product)}</dd></div>
-              <div><dt>Price</dt><dd>{money(product.price)}</dd></div>
-              <div><dt>Added</dt><dd>{dayText(product.createdAt)}</dd></div>
-            </dl>
-            <CustomFieldsSection module="products" target="detail" mode="view" values={product.customFields ?? {}} />
-          </section>
-          <section className="pq-card-box pq-box" data-testid="product-leads">
-            <div className="pq-box-h"><h2>Leads for this product</h2><span className="pq-muted">{leads.length}</span></div>
-            {leads.length === 0 && <p className="pq-muted">No leads yet.</p>}
-            {leads.slice(0, 5).map((l) => (
-              <Link key={l.id} to={`/leads/${l.id}`} className="pq-lead">
-                <i className="tk-cav sm">{l.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</i>
-                <span><b>{l.name}</b><small>{l.company} · {l.status}</small></span>
-              </Link>
-            ))}
-            {leads.length > 5 && <p className="pq-note-s">and {leads.length - 5} more</p>}
-          </section>
-        </div>
-      </div>
+      </LayoutRecordPages>
 
       {deleting && (
         <Modal

@@ -15,6 +15,7 @@ import { runRecoverable } from './accountRecovery';
 import { formatCurrency, formatDate } from '../utils';
 import { ContactFace } from './contacts/contactBits';
 import { AccountCrest, CountUp, industryStyle, isOpenDeal, openPipeline, shortMoney } from './accounts/accountBits';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 const STAGE_TONE: Record<string, string> = {
   Qualification: '#2f6fe0',
@@ -128,6 +129,73 @@ export function AccountDetail() {
     navigate('/accounts');
   };
 
+  const figuresCard = (
+    <section className="card acct-figs" aria-label="Key figures">
+      <div className="acct-fig"><b title={formatCurrency(account.revenue)}><CountUp value={account.revenue} format={shortMoney} /></b><small>Annual revenue</small></div>
+      <div className="acct-fig"><b><CountUp value={account.employees} format={(n) => Math.round(n).toLocaleString()} /></b><small>Employees</small></div>
+      <div className="acct-fig"><b><CountUp value={openPipeline(deals)} format={shortMoney} /></b><small>Open pipeline · {openDeals.length} {openDeals.length === 1 ? 'deal' : 'deals'}</small></div>
+      <div className="acct-fig"><b><CountUp value={won} format={shortMoney} /></b><small>Won to date</small></div>
+    </section>
+  );
+  const dealsCard = (
+    <section className="card acct-box" data-testid="account-deals">
+      <div className="acct-box-h"><h2>Deals</h2><span className="muted">{deals.length}</span></div>
+      {deals.length === 0 ? <p className="muted acct-none">No deals for this account.</p> : (
+        <div className="acct-track">
+          {DEAL_STAGES.map((stage) => {
+            const inStage = deals.filter((d) => d.stage === stage);
+            return (
+              <div className="acct-lane" key={stage}>
+                <div className="acct-lane-h">
+                  <i style={{ background: STAGE_TONE[stage] }} />{stage}
+                  {inStage.length > 0 && <span>{shortMoney(inStage.reduce((sum, d) => sum + d.amount, 0))}</span>}
+                </div>
+                {inStage.length === 0 ? <div className="acct-lane-none">None</div> : inStage.map((deal, index) => (
+                  <Link key={deal.id} className="acct-deal" to={`/deals/${deal.id}`} style={{ animationDelay: `${index * 70 + 120}ms` }}>
+                    <b>{deal.name}</b>
+                    <span>{formatCurrency(deal.amount)}</span>
+                    <small>{isOpenDeal(deal) ? `${deal.probability}% · closes ${formatDate(deal.closeDate)}` : `Closed ${formatDate(deal.closeDate)}`}</small>
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+  const quotesCard = (
+    <section className="card acct-box acct-fit" data-testid="account-quotes">
+      <div className="acct-box-h"><h2>Quotes</h2><span className="muted">{quotes.length}</span></div>
+      {quotes.length === 0 ? <p className="muted acct-none">No quotes for this account.</p> : (
+        <div className="acct-scroll" tabIndex={0} role="group" aria-label="Quotes">
+        {quotes.map((q) => (
+        <div className="acct-qrow" key={q.id}>
+          <Link className="acct-link" to={`/quotes/${q.id}`}>{q.quoteNumber}</Link>
+          <span className={`pill ${QUOTE_STATUS_PILL[q.status]}`}>{q.status}</span>
+          <b>{formatCurrency(computeQuoteTotals(q.lineItems).total)}</b>
+        </div>
+        ))}
+        </div>
+      )}
+    </section>
+  );
+  const peopleCard = (
+    <section className="card acct-box acct-fit" data-testid="account-people">
+      <div className="acct-box-h"><h2>People</h2><span className="muted">{contacts.length}</span></div>
+      {contacts.length === 0 ? <p className="muted acct-none">No contacts linked to this account.</p> : (
+        <div className="acct-people acct-scroll" tabIndex={0} role="group" aria-label="People">
+          {contacts.map((c) => (
+            <Link key={c.id} className="acct-person" to={`/contacts/${c.id}`}>
+              <ContactFace contact={c} size="small" />
+              <div><b>{c.name}</b><small>{c.title || 'No title'}</small></div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div className="acct3 acct-page" data-testid="account-detail-page" style={industryStyle(account.industry)}>
       <Link to="/accounts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Accounts</Link>
@@ -162,99 +230,47 @@ export function AccountDetail() {
         </div>
       </section>
 
-      <section className="card acct-figs" aria-label="Key figures">
-        <div className="acct-fig"><b title={formatCurrency(account.revenue)}><CountUp value={account.revenue} format={shortMoney} /></b><small>Annual revenue</small></div>
-        <div className="acct-fig"><b><CountUp value={account.employees} format={(n) => Math.round(n).toLocaleString()} /></b><small>Employees</small></div>
-        <div className="acct-fig"><b><CountUp value={openPipeline(deals)} format={shortMoney} /></b><small>Open pipeline · {openDeals.length} {openDeals.length === 1 ? 'deal' : 'deals'}</small></div>
-        <div className="acct-fig"><b><CountUp value={won} format={shortMoney} /></b><small>Won to date</small></div>
-      </section>
+      <LayoutRecordPages slots={{ 'figures': () => figuresCard, 'related:deals': () => dealsCard, 'related:quotes': () => quotesCard, 'related:contacts': () => peopleCard }} module="accounts" record={account as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('accounts', account.layoutName)} user={user}>
+        {figuresCard}
 
-      <div className="acct-stack">
-          <section className="card acct-box" data-testid="account-deals">
-            <div className="acct-box-h"><h2>Deals</h2><span className="muted">{deals.length}</span></div>
-            {deals.length === 0 ? <p className="muted acct-none">No deals for this account.</p> : (
-              <div className="acct-track">
-                {DEAL_STAGES.map((stage) => {
-                  const inStage = deals.filter((d) => d.stage === stage);
-                  return (
-                    <div className="acct-lane" key={stage}>
-                      <div className="acct-lane-h">
-                        <i style={{ background: STAGE_TONE[stage] }} />{stage}
-                        {inStage.length > 0 && <span>{shortMoney(inStage.reduce((sum, d) => sum + d.amount, 0))}</span>}
-                      </div>
-                      {inStage.length === 0 ? <div className="acct-lane-none">None</div> : inStage.map((deal, index) => (
-                        <Link key={deal.id} className="acct-deal" to={`/deals/${deal.id}`} style={{ animationDelay: `${index * 70 + 120}ms` }}>
-                          <b>{deal.name}</b>
-                          <span>{formatCurrency(deal.amount)}</span>
-                          <small>{isOpenDeal(deal) ? `${deal.probability}% · closes ${formatDate(deal.closeDate)}` : `Closed ${formatDate(deal.closeDate)}`}</small>
-                        </Link>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+        <div className="acct-stack">
+            {dealsCard}
 
-        <div className="acct-trio">
-          <section className="card acct-box acct-fit" data-testid="account-quotes">
-            <div className="acct-box-h"><h2>Quotes</h2><span className="muted">{quotes.length}</span></div>
-            {quotes.length === 0 ? <p className="muted acct-none">No quotes for this account.</p> : (
-              <div className="acct-scroll" tabIndex={0} role="group" aria-label="Quotes">
-              {quotes.map((q) => (
-              <div className="acct-qrow" key={q.id}>
-                <Link className="acct-link" to={`/quotes/${q.id}`}>{q.quoteNumber}</Link>
-                <span className={`pill ${QUOTE_STATUS_PILL[q.status]}`}>{q.status}</span>
-                <b>{formatCurrency(computeQuoteTotals(q.lineItems).total)}</b>
-              </div>
-              ))}
-              </div>
-            )}
-          </section>
+          <div className="acct-trio">
+            {quotesCard}
 
-          <section className="card acct-box acct-fit" data-testid="account-people">
-            <div className="acct-box-h"><h2>People</h2><span className="muted">{contacts.length}</span></div>
-            {contacts.length === 0 ? <p className="muted acct-none">No contacts linked to this account.</p> : (
-              <div className="acct-people acct-scroll" tabIndex={0} role="group" aria-label="People">
-                {contacts.map((c) => (
-                  <Link key={c.id} className="acct-person" to={`/contacts/${c.id}`}>
-                    <ContactFace contact={c} size="small" />
-                    <div><b>{c.name}</b><small>{c.title || 'No title'}</small></div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </section>
+            {peopleCard}
 
-          <section className="card acct-box">
-            <div className="acct-box-h"><h2>Details</h2></div>
-            <dl className="detail-list acct-details">
-              <dt>Phone</dt>
-              <dd className="acct-phone">
-                <span>{account.phone || '—'}</span>
-                {account.phone && <button type="button" className="btn acct-copy" onClick={copyPhone}><Copy size={13} aria-hidden="true" /> Copy</button>}
-              </dd>
-              <dt>Website</dt>
-              <dd>
-                {account.website ? (
-                  <a className="acct-link" href={account.website} target="_blank" rel="noreferrer">
-                    {site} <ArrowUpRight size={13} aria-hidden="true" />
-                  </a>
-                ) : (
-                  '—'
-                )}
-              </dd>
-              <dt>Annual revenue</dt>
-              <dd>{formatCurrency(account.revenue)}</dd>
-              <dt>Page layout</dt>
-              <dd>{account.layoutName || '—'}</dd>
-              <dt>Added</dt>
-              <dd>{formatDate(account.createdAt)}</dd>
-              <CustomFieldsSection module="accounts" target="detail" mode="view" values={account.customFields ?? {}} />
-            </dl>
-          </section>
+            <section className="card acct-box">
+              <div className="acct-box-h"><h2>Details</h2></div>
+              <dl className="detail-list acct-details">
+                <dt>Phone</dt>
+                <dd className="acct-phone">
+                  <span>{account.phone || '—'}</span>
+                  {account.phone && <button type="button" className="btn acct-copy" onClick={copyPhone}><Copy size={13} aria-hidden="true" /> Copy</button>}
+                </dd>
+                <dt>Website</dt>
+                <dd>
+                  {account.website ? (
+                    <a className="acct-link" href={account.website} target="_blank" rel="noreferrer">
+                      {site} <ArrowUpRight size={13} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    '—'
+                  )}
+                </dd>
+                <dt>Annual revenue</dt>
+                <dd>{formatCurrency(account.revenue)}</dd>
+                <dt>Page layout</dt>
+                <dd>{account.layoutName || '—'}</dd>
+                <dt>Added</dt>
+                <dd>{formatDate(account.createdAt)}</dd>
+                <CustomFieldsSection module="accounts" target="detail" mode="view" values={account.customFields ?? {}} />
+              </dl>
+            </section>
+          </div>
         </div>
-      </div>
+      </LayoutRecordPages>
 
       {canWrite && deleting && openDeals.length > 0 && (
         <Modal

@@ -16,6 +16,7 @@ import { formatCurrency, formatDate, initials } from '../utils';
 import { applyAssignmentRule, getStatusOptions } from '../utils/rules';
 import { beginOnce, canChangeLeads, LeadEditErrors, validateLeadEdit } from './leads/leadsGuards';
 import { StatusPicker } from './leads/StatusPicker';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 /** The four standard points on a lead's progress line. */
 export const LEAD_STAGES = ['New', 'Contacted', 'Qualified', 'Converted'];
@@ -350,6 +351,16 @@ export function LeadDetail() {
     </>
   );
 
+  const stepsCard = (
+    <ol className={`card lead-steps${stage < 0 ? ' stopped' : ''}`} aria-label="Progress" data-testid="lead-progress">
+      {LEAD_STAGES.map((label, i) => (
+        <li key={label} className={stage > i ? 'done' : stage === i ? 'now' : undefined} aria-current={stage === i ? 'step' : undefined}>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
     <>
       <div className="lead-record lead3" data-testid="lead-detail-page">
@@ -390,42 +401,38 @@ export function LeadDetail() {
           <div className="page-actions">{actions}</div>
         </div>
 
-        <ol className={`card lead-steps${stage < 0 ? ' stopped' : ''}`} aria-label="Progress" data-testid="lead-progress">
-          {LEAD_STAGES.map((label, i) => (
-            <li key={label} className={stage > i ? 'done' : stage === i ? 'now' : undefined} aria-current={stage === i ? 'step' : undefined}>
-              {label}
-            </li>
-          ))}
-        </ol>
+        <LayoutRecordPages slots={{ 'stage': () => stepsCard }} module="leads" record={lead as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('leads', lead.layoutName)} user={user} off={editing}>
+          {stepsCard}
 
-        <div className="lead-cols">
-          <div className="card lead-box">
-            <h2>Details</h2>
-            {detailsTab}
-          </div>
-          <div className="lead-side">
+          <div className="lead-cols">
             <div className="card lead-box">
-              <span className="lead-eyebrow">Estimated value</span>
-              <div className="lead-big">{formatCurrency(lead.value)}</div>
-              <p className="muted">{product ? product.name : 'No product chosen'} · owner {ownerName}</p>
+              <h2>Details</h2>
+              {detailsTab}
             </div>
-            <div className="card lead-box">
-              <h2>Reach out</h2>
-              <div className="lead-reach">
-                {lead.phone ? (
-                  <a className="btn" href={`tel:${lead.phone}`}>
-                    <Phone size={16} /> Call <small>{lead.phone}</small>
+            <div className="lead-side">
+              <div className="card lead-box">
+                <span className="lead-eyebrow">Estimated value</span>
+                <div className="lead-big">{formatCurrency(lead.value)}</div>
+                <p className="muted">{product ? product.name : 'No product chosen'} · owner {ownerName}</p>
+              </div>
+              <div className="card lead-box">
+                <h2>Reach out</h2>
+                <div className="lead-reach">
+                  {lead.phone ? (
+                    <a className="btn" href={`tel:${lead.phone}`}>
+                      <Phone size={16} /> Call <small>{lead.phone}</small>
+                    </a>
+                  ) : (
+                    <span className="muted">No phone number on this lead.</span>
+                  )}
+                  <a className="btn" href={`mailto:${lead.email}`}>
+                    <Mail size={16} /> Email <small>{lead.email}</small>
                   </a>
-                ) : (
-                  <span className="muted">No phone number on this lead.</span>
-                )}
-                <a className="btn" href={`mailto:${lead.email}`}>
-                  <Mail size={16} /> Email <small>{lead.email}</small>
-                </a>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </LayoutRecordPages>
       </div>
 
       {wizard && (

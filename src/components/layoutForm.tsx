@@ -4,7 +4,8 @@
  * read-only, help text and "show only when", and hides tabs not meant for the person's role.
  * A layout with no published pages (a 2.x layout) changes nothing.
  */
-import { cloneElement, isValidElement, ReactElement, ReactNode, useState } from 'react';
+import { cloneElement, Fragment, isValidElement, ReactElement, ReactNode, useState } from 'react';
+import { CustomFieldsSection, CustomFieldValues } from './CustomFieldsSection';
 import { getAllSync } from '../data/store';
 import type { CustomFieldDef, CustomFieldModule, PageLayout, User } from '../types';
 import { conditionMet, LField, LPage } from '../pages/setup/layoutEditorLogic';
@@ -24,6 +25,12 @@ export interface FormRules {
   tabs: <T extends { id: string }>(tabs: T[]) => T[];
   /** The tab id a field sits on. */
   tabOf: (key: string) => string | undefined;
+  /** The layout has a published New/Edit page: fields are drawn by render(), in its sections. */
+  page: boolean;
+  /** Hands a field's box to the rules: drawn in place for a 2.x layout (when visible), else kept for render(). */
+  put: (key: string, visible: boolean, el: ReactNode) => ReactNode;
+  /** The New/Edit page's sections for a tab (the form's own tab when tabId is given, else its own tab bar). */
+  render: (opts?: { tabId?: string; nodes?: Record<string, ReactNode>; custom?: CustomProps }) => ReactNode;
 }
 
 /** The published New/Edit page of a layout, or undefined for a 2.x layout. */
@@ -97,6 +104,7 @@ export function layoutRules(
     label,
     tabs: <T extends { id: string }>(tabs: T[]) => (page ? tabs.filter((t) => allowedTabs.has(t.id) || !page.tabs.some((p) => p.id === t.id)) : tabs),
     tabOf: (key: string) => fields.get(key)?.tab,
+    customIds: new Set(defs.map((d) => d.id)),
   };
 }
 
@@ -113,8 +121,10 @@ export function useFormRules(
   only?: (key: string) => boolean,
 ): FormRules {
   const [tried, setTried] = useState(false);
+  const [ownTab, setOwnTab] = useState('');
   const r = layoutRules(module, layout, record, user, builtInRequired, only);
   const missingNow = tried ? new Set(r.missing()) : new Set<string>();
+  const placed = new Map<string, ReactNode>();
 
   const wrap = (key: string, el: ReactNode): ReactNode => {
     if (!r.shown(key)) return null;
@@ -138,15 +148,80 @@ export function useFormRules(
     return f.readOnly ? <fieldset key={key} className="lf-lock" disabled aria-label={`${r.label(key)} (read-only)`}>{cloned}</fieldset> : cloned;
   };
 
+  const page = r.page;
+  const allowedTabs = page ? page.tabs.filter((t) => r.tabs([{ id: t.id }]).length) : [];
+
+  const put = (key: string, visible: boolean, el: ReactNode): ReactNode => {
+    if (!page) return visible ? wrap(key, el) : null;
+    placed.set(key, el);
+    return null;
+  };
+
+  const render = (opts: { tabId?: string; nodes?: Record<string, ReactNode>; custom?: CustomProps } = {}): ReactNode => {
+    if (!page || !allowedTabs.length) return null;
+    const own = opts.tabId === undefined;
+    const tab = allowedTabs.find((t) => t.id === (own ? ownTab : opts.tabId)) ?? allowedTabs[0];
+    const node = (key: string): ReactNode => {
+      const given = opts.nodes?.[key] ?? placed.get(key);
+      if (given !== undefined && given !== null && given !== false) return wrap(key, given);
+      if (opts.custom && r.customIds.has(key)) {
+        return wrap(key, CustomFieldsSection({ module, target: 'form', mode: 'edit', ...opts.custom, includeIds: [key], bare: true }));
+      }
+      return null;
+    };
+    // Fields the form cannot save without, that the layout leaves off: drawn on the first tab so they can be filled in.
+    const needed = tab.id === allowedTabs[0].id
+      ? builtInRequired.filter((k) => !r.fields.has(k) && (opts.nodes?.[k] ?? placed.get(k)))
+      : [];
+    return (
+      <div className="lf-page" data-testid="layout-form-page">
+
+        {own && allowedTabs.length > 1 && (
+          <div className="contact-layout-tabs lf-tabs" aria-label="Form layout sections">
+            {allowedTabs.map((t) => (
+              <button type="button" key={t.id} aria-pressed={t.id === tab.id} className={classNames('contact-ltab', t.id === tab.id && 'active')} onClick={() => setOwnTab(t.id)}>{t.name}</button>
+            ))}
+          </div>
+        )}
+        {(tab.sections ?? []).map((s) => {
+          const kids = s.fields.map((f) => <Fragment key={f.key}>{node(f.key)}</Fragment>);
+          return (
+            <section key={s.id} className="lf-sec" data-testid={`layout-section-${s.id}`}>
+              {s.title && <h3 className="lf-sec-h">{s.title}</h3>}
+              <div className="form-grid lf-grid" style={{ ['--cols' as string]: s.columns }}>{kids}</div>
+            </section>
+          );
+        })}
+        {needed.length > 0 && (
+          <section className="lf-sec">
+            <div className="form-grid lf-grid" style={{ ['--cols' as string]: 2 }}>{needed.map((k) => <Fragment key={k}>{opts.nodes?.[k] ?? placed.get(k)}</Fragment>)}</div>
+          </section>
+        )}
+      </div>
+    );
+  };
+
   return {
     shown: r.shown,
     wrap,
+    put,
+    render,
+    page: !!page,
     missing: r.missing,
     check: () => {
       setTried(true);
-      return r.missing()[0] ?? null;
+      const first = r.missing()[0] ?? null;
+      if (first) setOwnTab(r.tabOf(first) ?? ownTab);
+      return first;
     },
     tabs: r.tabs,
     tabOf: r.tabOf,
   };
+}
+
+/** What custom fields need to be drawn inside a layout's sections. */
+export interface CustomProps {
+  values: CustomFieldValues;
+  onChange: (key: string, value: string | number | boolean | null) => void;
+  errors?: Record<string, string>;
 }

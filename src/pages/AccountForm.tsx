@@ -119,7 +119,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
 
           <div className="acct-fields">
             <div className="form-grid">
-              {isVisible('name') && R.wrap('name', 
+              {R.put('name', isVisible('name'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="account-name-input">Account name *</label>
                   <input
@@ -134,7 +134,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.name && <span className="field-error" id="account-name-error">{errors.name}</span>}
                 </div>
               )}
-              {isVisible('industry') && R.wrap('industry', 
+              {R.put('industry', isVisible('industry'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-industry-input">Industry</label>
                   <Select
@@ -146,7 +146,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   />
                 </div>
               )}
-              {isVisible('ownerId') && R.wrap('ownerId', 
+              {R.put('ownerId', isVisible('ownerId'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-owner-input">Owner</label>
                   <Select
@@ -157,7 +157,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   />
                 </div>
               )}
-              {isVisible('employees') && R.wrap('employees', 
+              {R.put('employees', isVisible('employees'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-employees-input">Employees</label>
                   <input
@@ -173,7 +173,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.employees && <span className="field-error" id="account-employees-error">{errors.employees}</span>}
                 </div>
               )}
-              {isVisible('revenue') && R.wrap('revenue', 
+              {R.put('revenue', isVisible('revenue'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-revenue-input">Annual revenue ($)</label>
                   <input
@@ -189,7 +189,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.revenue && <span className="field-error" id="account-revenue-error">{errors.revenue}</span>}
                 </div>
               )}
-              {isVisible('website') && R.wrap('website', 
+              {R.put('website', isVisible('website'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-website-input">Website</label>
                   <input
@@ -205,7 +205,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.website && <span className="field-error" id="account-website-error">{errors.website}</span>}
                 </div>
               )}
-              {isVisible('phone') && R.wrap('phone', 
+              {R.put('phone', isVisible('phone'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-phone-input">Phone</label>
                   <input id="account-phone-input" className="input" data-testid="account-phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
@@ -221,6 +221,10 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                 errors={customErrors}
                 includeIds={layout ? activeTabCustomIds : undefined}
               />
+              {R.render({
+                tabId: activeTab?.id ?? '',
+                custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+              })}
             </div>
           </div>
 

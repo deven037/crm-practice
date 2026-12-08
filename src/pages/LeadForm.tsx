@@ -87,7 +87,7 @@ export function LeadForm() {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [duplicate, setDuplicate] = useState<Lead | null>(null);
-  const R = useFormRules('leads', layout, draft, user, ['name', 'email']);
+  const R = useFormRules('leads', autoflowProcess ? undefined : layout, draft, user, ['name', 'email']);
 
   const step = autoflowProcess && cursor ? resolveStep(autoflowProcess, cursor, draft) : null;
   const currentNode = step?.kind === 'state' ? step.node : null;
@@ -264,7 +264,7 @@ export function LeadForm() {
         <section className="lead-form-part">
           <h2>Who is it</h2>
           <div className="form-grid">
-          {isVisible('name') && R.wrap('name', 
+          {R.put('name', isVisible('name'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-name-input">Full name *</label>
               <input
@@ -279,13 +279,13 @@ export function LeadForm() {
               {errors.name && <span className="field-error" id="lead-name-error">{errors.name}</span>}
             </div>
           )}
-          {isVisible('company') && R.wrap('company', 
+          {R.put('company', isVisible('company'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-company-input">Company</label>
               <input id="lead-company-input" className="input" data-testid="lead-company" value={draft.company} onChange={(e) => setDraft({ ...draft, company: e.target.value })} />
             </div>
           )}
-          {isVisible('email') && R.wrap('email', 
+          {R.put('email', isVisible('email'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-email-input">Email *</label>
               <input
@@ -300,7 +300,7 @@ export function LeadForm() {
               {errors.email && <span className="field-error" id="lead-email-error">{errors.email}</span>}
             </div>
           )}
-          {isVisible('phone') && R.wrap('phone', 
+          {R.put('phone', isVisible('phone'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-phone-input">Phone</label>
               <input id="lead-phone-input" className="input" data-testid="lead-phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
@@ -314,7 +314,7 @@ export function LeadForm() {
         <section className="lead-form-part">
           <h2>About the lead</h2>
           <div className="form-grid">
-          {isVisible('status') && R.wrap('status', 
+          {R.put('status', isVisible('status'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-status-input">Status</label>
               <SearchableSelect
@@ -327,7 +327,7 @@ export function LeadForm() {
               />
             </div>
           )}
-          {isVisible('source') && R.wrap('source', 
+          {R.put('source', isVisible('source'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-source-input">Source</label>
               <Select
@@ -338,7 +338,7 @@ export function LeadForm() {
               />
             </div>
           )}
-          {isVisible('ownerId') && R.wrap('ownerId', 
+          {R.put('ownerId', isVisible('ownerId'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-owner-input">Owner</label>
               <Select
@@ -349,7 +349,7 @@ export function LeadForm() {
               />
             </div>
           )}
-          {isVisible('value') && R.wrap('value', 
+          {R.put('value', isVisible('value'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-value-input">Estimated value ($)</label>
               <input
@@ -392,7 +392,7 @@ export function LeadForm() {
             />
           </div>
           <CustomFieldsSection
-                rules={R}
+            rules={R}
             module="leads"
             target="form"
             mode="edit"
@@ -401,6 +401,10 @@ export function LeadForm() {
             errors={customErrors}
             includeIds={currentNode ? currentNodeCustomIds : layout ? activeTabCustomIds : undefined}
           />
+          {R.render({
+            tabId: activeTab?.id ?? '',
+            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+          })}
           </div>
         </section>
 

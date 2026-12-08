@@ -140,7 +140,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
 
           <div className="acct-fields">
             <div className="form-grid">
-              {isVisible('name') && R.wrap('name', 
+              {R.put('name', isVisible('name'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="deal-name-input">Deal name *</label>
                   <input
@@ -156,7 +156,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   {errors.name && <span className="field-error" id="deal-name-error">{errors.name}</span>}
                 </div>
               )}
-              {isVisible('accountId') && R.wrap('accountId', 
+              {R.put('accountId', isVisible('accountId'), 
                 <div className="field">
                   <span className="field-label" id="deal-account-label">Account</span>
                   <SearchPicker
@@ -172,7 +172,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('amount') && R.wrap('amount', 
+              {R.put('amount', isVisible('amount'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-amount-input">Amount ($) *</label>
                   <input
@@ -191,7 +191,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   {errors.amount && <span className="field-error" id="deal-amount-error">{errors.amount}</span>}
                 </div>
               )}
-              {isVisible('stage') && R.wrap('stage', 
+              {R.put('stage', isVisible('stage'), 
                 <div className="field">
                   <span className="field-label">Stage</span>
                   <SearchPicker
@@ -204,7 +204,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('closeDate') && R.wrap('closeDate', 
+              {R.put('closeDate', isVisible('closeDate'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-close-input">Expected close date *</label>
                   <DatePicker
@@ -218,13 +218,13 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   {errors.closeDate && <span className="field-error" id="deal-close-error">{errors.closeDate}</span>}
                 </div>
               )}
-              {isVisible('ownerId') && R.wrap('ownerId', 
+              {R.put('ownerId', isVisible('ownerId'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-owner-input">Owner</label>
                   <Select id="deal-owner-input" value={draft.ownerId} options={users.map((u) => ({ value: u.id, label: u.name }))} onChange={(v) => setDraft({ ...draft, ownerId: v })} testId="deal-owner" />
                 </div>
               )}
-              {isVisible('probability') && R.wrap('probability', 
+              {R.put('probability', isVisible('probability'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="deal-chance-input">
                     Chance to win <b className="deal-chance-val">{draft.probability}%</b>
@@ -243,7 +243,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('campaignId') && R.wrap('campaignId', 
+              {R.put('campaignId', isVisible('campaignId'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-campaign-input">Campaign</label>
                   <Select
@@ -255,7 +255,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('nextStep') && R.wrap('nextStep', 
+              {R.put('nextStep', isVisible('nextStep'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="deal-next-input-form">Next step</label>
                   <input
@@ -279,6 +279,10 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                 errors={customErrors}
                 includeIds={layout ? activeTabCustomIds : undefined}
               />
+              {R.render({
+                tabId: activeTab?.id ?? '',
+                custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+              })}
             </div>
           </div>
 

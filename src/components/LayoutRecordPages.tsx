@@ -1,0 +1,239 @@
+/**
+ * Record pages drawn from a layout (Customise page layout, module 12c): the layout's published record
+ * pages (Detail, History and any the admin added) as page buttons, their tabs, and on each tab the cards
+ * the admin placed on a 12-column grid. A record page keeps its own header; it passes its rich sections
+ * as `slots` by card kind (for example its stage path as 'stage'), and every other card is drawn here.
+ * A layout with no published pages (2.x) shows the page's own body (`children`) as before.
+ */
+import { CSSProperties, ReactNode, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { getAllSync } from '../data/store';
+import type { CustomFieldDef, CustomFieldModule, PageLayout, StatusCodeSet, User } from '../types';
+import { cardName, LCard, LPage, rawValue } from '../pages/setup/layoutEditorLogic';
+import { STAGE_FIELD, stagesOf } from '../pages/setup/setupLogic';
+import { getAllModuleFields } from '../utils/moduleFields';
+import { classNames, formatCurrency, formatDate } from '../utils';
+import { bankStages } from '../pages/deals/dealBits';
+
+type Rec = Record<string, unknown> & { id: string };
+/** Slot renderers get the card so they can size or title themselves; return null to fall back to the drawn card. */
+export type RecordSlots = Partial<Record<string, (card: LCard) => ReactNode>>;
+
+const roleIdOf = (user: Pick<User, 'role' | 'roleId'> | null | undefined) => (user ? user.roleId ?? `role-${user.role}` : null);
+
+/** The published record pages of a layout, with only the tabs this person's role may see (empty for a 2.x layout). */
+export function recordPages(layout: PageLayout | undefined, user: Pick<User, 'role' | 'roleId'> | null | undefined): LPage[] {
+  const pages = (layout as (PageLayout & { pages?: LPage[] | null }) | undefined)?.pages ?? [];
+  const role = roleIdOf(user);
+  return pages
+    .filter((p) => p.kind === 'record')
+    .map((p) => ({ ...p, tabs: p.tabs.filter((t) => !t.roles.length || !role || t.roles.includes(role)) }))
+    .filter((p) => p.tabs.length);
+}
+
+/** The layout a record was made with: by name, else the module's default. */
+export function layoutOf(module: CustomFieldModule, layoutName: string | null | undefined): PageLayout | undefined {
+  const all = getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === module);
+  return all.find((l) => l.name === layoutName) ?? all.find((l) => l.isDefault) ?? all[0];
+}
+
+const MONEY_KEYS = ['amount', 'value', 'budget', 'price', 'spent', 'revenue'];
+const LOOKUPS: Record<string, [string, string]> = {
+  ownerId: ['users', 'name'], accountId: ['accounts', 'name'], contactId: ['contacts', 'name'], campaignId: ['campaigns', 'name'],
+  dealId: ['deals', 'name'], productId: ['products', 'name'],
+};
+const LINK_BASE: Record<string, string> = { accounts: '/accounts', contacts: '/contacts', campaigns: '/campaigns', deals: '/deals', products: '/products' };
+
+export interface FieldShape { key: string; label: string; type: string; customKey?: string }
+
+const guessType = (key: string, kind?: string) =>
+  MONEY_KEYS.includes(key) ? 'currency' : /date$|At$|Due$/i.test(key) ? 'date' : LOOKUPS[key] ? 'lookup' : kind === 'number' ? 'number' : kind === 'boolean' ? 'checkbox' : 'text';
+
+/** A field the module list does not name (a core field the server knows): label made from its key. */
+export function shapeFor(key: string): FieldShape {
+  const words = key.replace(/Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return { key, label: words.charAt(0).toUpperCase() + words.slice(1), type: guessType(key) };
+}
+
+/** Every field of the module with what a record page needs to show it. */
+export function fieldShapes(module: CustomFieldModule): FieldShape[] {
+  const defs = getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => d.module === module);
+  const custom = new Set(defs.map((d) => d.id));
+  const core = getAllModuleFields(module).filter((f) => !custom.has(f.key)).map((f) => ({ key: f.key, label: f.label, type: guessType(f.key, f.kind) }));
+  return [...core, ...defs.map((d) => ({ key: d.id, label: d.label, type: String(d.type), customKey: d.key }))];
+}
+
+/** A field's value on a record, as text ('' when empty). */
+export function valueText(record: Rec, f: FieldShape): string {
+  const v = f.customKey ? (record.customFields as Record<string, unknown> | undefined)?.[f.customKey] : rawValue(record, f.key);
+  if (v === undefined || v === null || v === '') return '';
+  if (Array.isArray(v)) return v.map(String).join(', ');
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if ((f.type === 'currency') && typeof v === 'number') return formatCurrency(v);
+  if (f.type === 'date' && typeof v === 'string') return formatDate(v);
+  if (f.type === 'lookup' && typeof v === 'string' && LOOKUPS[f.key]) {
+    const [coll] = LOOKUPS[f.key];
+    return getAllSync<Rec>(coll).find((r) => r.id === v)?.name as string | undefined ?? v;
+  }
+  return String(v);
+}
+
+interface Line { text: string; at?: string; by?: string; to?: string; sub?: string }
+
+/** Records related to this one, for a related:<kind> card. */
+export function relatedLines(module: CustomFieldModule, kind: string, record: Rec): Line[] {
+  const all = (c: string) => getAllSync<Rec>(c);
+  const id = record.id;
+  const by = (c: string, field: string, value: unknown) => (value ? all(c).filter((r) => r[field] === value) : []);
+  const named = (rows: Rec[], base: string, label = 'name', sub?: (r: Rec) => string) =>
+    rows.map((r) => ({ text: String(r[label] ?? r.id), to: `${base}/${r.id}`, sub: sub?.(r) }));
+  const linked = (c: string) => all(c).filter((r) => r.recordModule === module && r.recordId === id);
+  switch (kind) {
+    case 'contacts': return named(module === 'deals' ? by('contacts', 'accountId', record.accountId) : by('contacts', 'accountId', id), '/contacts', 'name', (r) => String(r.title ?? ''));
+    case 'deals': return named(
+      module === 'contacts' ? by('deals', 'accountId', record.accountId) : module === 'campaigns' ? by('deals', 'campaignId', id) : by('deals', 'accountId', id),
+      '/deals', 'name', (r) => `${r.stage} · ${formatCurrency(Number(r.amount) || 0)}`);
+    case 'quotes': return named(
+      module === 'deals' ? by('quotes', 'dealId', id) : module === 'products' ? all('quotes').filter((q) => ((q.lineItems as Rec[] | undefined) ?? []).some((l) => l.productId === id)) : by('quotes', 'accountId', id),
+      '/quotes', 'quoteNumber', (r) => String(r.status ?? ''));
+    case 'tickets': return named(
+      (module === 'contacts' ? by('tickets', 'contactId', id) : by('tickets', 'accountId', id)).filter((t) => module !== 'accounts' || !['Resolved', 'Closed'].includes(String(t.status))),
+      '/tickets', 'subject', (r) => `${r.status} · ${r.priority}`);
+    case 'leads': return named(module === 'products' ? by('leads', 'productId', id) : by('leads', 'campaignId', id), '/leads', 'name', (r) => String(r.status ?? ''));
+    case 'tasks': return linked('tasks').map((t) => ({ text: String(t.title), sub: `${t.completed ? 'Done' : 'Due'} ${formatDate(String(t.dueDate))}` }));
+    case 'activity': return linked('activities').map((a) => ({ text: String(a.text), at: String(a.when ?? ''), by: String(a.userName ?? '') }));
+    case 'messages': return ((record.comments as Rec[] | undefined) ?? []).map((c) => ({ text: String(c.text ?? c.body ?? ''), at: String(c.at ?? c.createdAt ?? ''), by: String(c.author ?? c.by ?? '') }));
+    case 'spend': return ((record.spendLog as Rec[] | undefined) ?? []).map((s) => ({ text: `${formatCurrency(Number(s.amount) || 0)}${s.note ? ` · ${s.note}` : ''}`, at: String(s.at), by: String(s.by ?? '') }));
+    case 'lines': return ((record.lineItems as Rec[] | undefined) ?? []).map((l) => ({ text: String(l.name ?? l.description ?? l.productId ?? 'Line'), sub: `${l.quantity ?? 1} × ${formatCurrency(Number(l.unitPrice ?? l.price) || 0)}` }));
+    case 'approval': {
+      const a = record.approval as Rec | undefined;
+      return a ? [{ text: String(a.status ?? 'Approval'), sub: String(a.reason ?? a.note ?? '') }] : [];
+    }
+    default: return [];
+  }
+}
+
+/** What happened to the record, newest first: the history it keeps, else when it was made. */
+export function historyOf(module: CustomFieldModule, record: Rec): Line[] {
+  const stages = record.stageHistory as { stage: string; at: string; by?: string; note?: string }[] | undefined;
+  if (stages?.length) return stages.map((e, i) => ({ text: i === 0 ? `Created in ${e.stage}` : `Moved to ${e.stage}${e.note ? `: ${e.note}` : ''}`, at: e.at, by: e.by })).reverse();
+  const events = record.history as { text: string; at: string; by?: string }[] | undefined;
+  if (events?.length) return [...events].reverse();
+  const prices = record.priceHistory as { price: number; at: string; by?: string }[] | undefined;
+  if (prices?.length) return prices.map((p) => ({ text: `Price ${formatCurrency(p.price)}`, at: p.at, by: p.by })).reverse();
+  return record.createdAt ? [{ text: `${module.replace(/s$/, '').replace(/^./, (x) => x.toUpperCase())} created`, at: String(record.createdAt) }] : [];
+}
+
+function stageList(module: CustomFieldModule): string[] {
+  if (module === 'deals') return bankStages().map((s) => s.name);
+  return stagesOf(module, getAllSync<StatusCodeSet>('statusCodeSets'));
+}
+
+export function LayoutRecordPages({
+  module, record, layout, user, slots = {}, children, testId, off = false,
+}: {
+  module: CustomFieldModule;
+  record: Rec;
+  layout: PageLayout | undefined;
+  user: Pick<User, 'role' | 'roleId'> | null | undefined;
+  slots?: RecordSlots;
+  /** The page's own body, shown when the layout has no published record pages. */
+  children?: ReactNode;
+  testId?: string;
+  /** Show the page's own body instead (for example while the record is being edited in place). */
+  off?: boolean;
+}) {
+  const pages = recordPages(layout, user);
+  const [pageId, setPageId] = useState('');
+  const [tabId, setTabId] = useState('');
+  if (!pages.length || off) return <>{children}</>;
+  const page = pages.find((p) => p.id === pageId) ?? pages[0];
+  const tab = page.tabs.find((t) => t.id === tabId) ?? page.tabs[0];
+  const shapes = fieldShapes(module);
+  const shape = (k: string) => shapes.find((f) => f.key === k) ?? shapeFor(k);
+
+  const lines = (rows: Line[], empty: string) => rows.length ? (
+    <ul className="lrp-lines">
+      {rows.slice(0, 50).map((l, i) => (
+        <li key={i}>
+          <i aria-hidden="true" />
+          <span className="lrp-l-t">{l.to ? <Link to={l.to} className="link">{l.text}</Link> : l.text}{l.sub ? <small>{l.sub}</small> : null}</span>
+          {(l.at || l.by) && <span className="lrp-l-m">{[l.by, l.at ? formatDate(l.at) : ''].filter(Boolean).join(' · ')}</span>}
+        </li>
+      ))}
+    </ul>
+  ) : <p className="muted lrp-empty">{empty}</p>;
+
+  const body = (c: LCard): ReactNode => {
+    if (c.kind === 'details') {
+      const keys = c.fields ?? [];
+      return keys.length ? (
+        <dl className="lrp-kv">
+          {keys.map((k) => { const f = shape(k); const text = valueText(record, f); const base = LINK_BASE[LOOKUPS[k]?.[0] ?? '']; const v = rawValue(record, k);
+            return <div key={k} data-testid={`record-field-${k}`}><dt>{f.label}</dt><dd>{text && base && typeof v === 'string' ? <Link className="link" to={`${base}/${v}`}>{text}</Link> : text || '—'}</dd></div>; })}
+        </dl>
+      ) : <p className="muted lrp-empty">No fields on this card.</p>;
+    }
+    if (c.kind === 'figures') {
+      const nums = shapes.filter((f) => f.type === 'currency' || f.type === 'number' || f.type === 'formula' || f.type === 'rollup').filter((f) => valueText(record, f) !== '').slice(0, 4);
+      return nums.length ? <div className="lrp-figs">{nums.map((f) => <div key={f.key}><span>{f.label}</span><b>{valueText(record, f)}</b></div>)}</div> : <p className="muted lrp-empty">No figures yet.</p>;
+    }
+    if (c.kind === 'stage') {
+      const st = stageList(module);
+      const cur = String(rawValue(record, STAGE_FIELD[module] ?? '') ?? '');
+      const at = st.indexOf(cur);
+      return st.length ? <ol className="lrp-path" aria-label="Stages">{st.map((x, i) => <li key={x} className={classNames(i < at && 'done', i === at && 'on')} aria-current={i === at ? 'step' : undefined}>{x}</li>)}</ol> : <p className="muted lrp-empty">{cur || 'No stages set up.'}</p>;
+    }
+    if (c.kind === 'next') {
+      const text = String(rawValue(record, 'nextStep') ?? '');
+      return <p className="lrp-next">{text || <span className="muted">No next step yet.</span>}</p>;
+    }
+    if (c.kind === 'history') return lines(historyOf(module, record), 'Nothing has changed yet.');
+    if (c.kind === 'notes') {
+      const notes = (record.notes as { text: string; createdAt?: string }[] | undefined) ?? [];
+      return lines(notes.map((n) => ({ text: n.text, at: n.createdAt })), 'No notes yet.');
+    }
+    if (c.kind === 'files') {
+      const files = ((record.files ?? record.attachments) as { name: string; size?: number }[] | undefined) ?? [];
+      return lines(files.map((f) => ({ text: f.name, sub: f.size ? `${Math.max(1, Math.round(f.size / 1024))} KB` : undefined })), 'No documents yet.');
+    }
+    if (c.kind.startsWith('related:')) return lines(relatedLines(module, c.kind.slice(8), record), 'Nothing here yet.');
+    return null;
+  };
+
+  const cell = (c: LCard) => {
+    const own = slots[c.kind]?.(c);
+    const style = { ['--w' as string]: c.w, ['--h' as string]: c.h } as CSSProperties;
+    if (own) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card={c.kind}>{own}</div>;
+    return (
+      <section key={c.id} className="card lrp-cell lrp-card" style={style} data-card={c.kind} data-testid={`record-card-${c.kind}`} aria-label={cardName(module, c.kind)}>
+        <h2 className="lrp-h">{cardName(module, c.kind)}</h2>
+        {body(c)}
+      </section>
+    );
+  };
+
+  return (
+    <div className="lrp" data-testid={testId ?? 'layout-record-pages'}>
+      {(pages.length > 1 || page.tabs.length > 1) && (
+        <div className="lrp-bar">
+          {pages.length > 1 && (
+            <div className="lrp-pages" role="tablist" aria-label="Pages">
+              {pages.map((p) => (
+                <button key={p.id} type="button" role="tab" aria-selected={p.id === page.id} className={classNames('lrp-pg', p.id === page.id && 'on')} data-testid={`record-page-${p.name}`} onClick={() => { setPageId(p.id); setTabId(''); }}>{p.name}</button>
+              ))}
+            </div>
+          )}
+          {page.tabs.length > 1 && (
+            <div className="lrp-tabs" role="tablist" aria-label={`${page.name} tabs`}>
+              {page.tabs.map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={t.id === tab.id} className={classNames('lrp-tab', t.id === tab.id && 'on')} data-testid={`record-tab-${t.name}`} onClick={() => setTabId(t.id)}>{t.name}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {(tab.cards ?? []).length ? <div className="lrp-grid">{(tab.cards ?? []).map(cell)}</div> : <p className="muted lrp-empty">Nothing is on this tab yet.</p>}
+    </div>
+  );
+}

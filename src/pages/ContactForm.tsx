@@ -165,7 +165,7 @@ export function ContactForm() {
           </div>
         )}
         <div className="form-grid" aria-live="polite">
-          {isVisible('name') && R.wrap('name', 
+          {R.put('name', isVisible('name'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-name">Full name *</label>
               <input
@@ -180,7 +180,7 @@ export function ContactForm() {
               {errors.name && <span className="field-error" id="contact-name-error">{errors.name}</span>}
             </div>
           )}
-          {isVisible('email') && R.wrap('email', 
+          {R.put('email', isVisible('email'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-email">Email *</label>
               <input
@@ -195,19 +195,19 @@ export function ContactForm() {
               {errors.email && <span className="field-error" id="contact-email-error">{errors.email}</span>}
             </div>
           )}
-          {isVisible('phone') && R.wrap('phone', 
+          {R.put('phone', isVisible('phone'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-phone">Phone</label>
               <input id="contact-phone" className="input" data-testid="contact-phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
             </div>
           )}
-          {isVisible('title') && R.wrap('title', 
+          {R.put('title', isVisible('title'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-title">Job title</label>
               <input id="contact-title" className="input" data-testid="contact-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             </div>
           )}
-          {isVisible('accountId') && R.wrap('accountId', 
+          {R.put('accountId', isVisible('accountId'), 
             <div className="field field-span">
               <label className="field-label" htmlFor="contact-account">Account</label>
               <SearchableSelect
@@ -220,7 +220,7 @@ export function ContactForm() {
               />
             </div>
           )}
-          {isVisible('tags') && R.wrap('tags', <div className="field field-span">
+          {R.put('tags', isVisible('tags'), <div className="field field-span">
             <label className="field-label" htmlFor="contact-tags">Tags</label>
             <TagInput
               id="contact-tags"
@@ -231,7 +231,7 @@ export function ContactForm() {
             />
           </div>)}
           <CustomFieldsSection
-                rules={R}
+            rules={R}
             module="contacts"
             target="form"
             mode="edit"
@@ -240,6 +240,10 @@ export function ContactForm() {
             errors={customErrors}
             includeIds={layout ? activeTabCustomIds : undefined}
           />
+          {R.render({
+            tabId: activeTab?.id ?? '',
+            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+          })}
         </div>
 
         </fieldset>

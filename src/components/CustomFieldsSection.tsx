@@ -52,6 +52,7 @@ export function CustomFieldsSection({
   errors,
   includeIds,
   rules,
+  bare,
 }: {
   module: CustomFieldModule;
   target: LayoutTarget;
@@ -63,10 +64,14 @@ export function CustomFieldsSection({
   includeIds?: string[];
   /** The layout's field settings (required, read-only, help, show only when), from useFormRules. */
   rules?: FormRules;
+  /** Only the field boxes, no wrapper: a layout section places them (any of the module's fields). */
+  bare?: boolean;
 }) {
-  const allFields = getLayoutFields(module, target);
+  const allFields = bare ? getModuleFields(module) : getLayoutFields(module, target);
   const fields = includeIds ? allFields.filter((f) => includeIds.includes(f.id)) : allFields;
   if (fields.length === 0) return null;
+  // A published layout page draws custom fields inside its own sections (FormRules.render).
+  if (rules?.page && mode === 'edit') return null;
 
   // Renders bare dt/dd or field blocks — no card/heading of its own — so callers embed
   // this directly inside their existing <dl className="detail-list"> (view) or
@@ -93,9 +98,7 @@ export function CustomFieldsSection({
     );
   }
 
-  return (
-    <>
-      {fields.map((f) => {
+  const boxes = fields.map((f) => {
         const raw = values[f.key];
         const controlId = `custom-field-${f.id}`;
         const errorId = `${controlId}-error`;
@@ -165,7 +168,6 @@ export function CustomFieldsSection({
           </div>
         );
         return rules ? <Fragment key={f.id}>{rules.wrap(f.id, box)}</Fragment> : box;
-      })}
-    </>
-  );
+  });
+  return bare ? boxes[0] : <>{boxes}</>;
 }

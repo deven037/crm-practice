@@ -216,3 +216,47 @@ fieldset.lf-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .lp-txt b { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .lp-txt small { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 .lp-def { font-size: 9.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: var(--tone-success-text, var(--accent)); background: color-mix(in srgb, var(--tone-success-text, var(--accent)) 14%, transparent); }
+
+/* ---------- Record pages drawn from a layout (src/components/LayoutRecordPages.tsx) ---------- */
+.lrp { display: grid; gap: 14px; min-width: 0; }
+.lrp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.lrp-pages, .lrp-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.lrp-pg, .lrp-tab { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 9px; cursor: pointer; }
+.lrp-pg.on, .lrp-tab.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.lrp-pg:focus-visible, .lrp-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lrp-tabs { background: transparent; border-color: transparent; padding: 0; }
+.lrp-tab.on { box-shadow: inset 0 -2px 0 var(--accent); border-radius: 6px 6px 0 0; background: transparent; }
+.lrp-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.lrp-cell { grid-column: span var(--w, 12); min-width: 0; }
+.lrp-card { padding: 16px 18px; min-height: calc(var(--h, 2) * 34px); margin: 0; }
+.lrp-own > * { margin: 0; height: 100%; }
+.lrp-h { margin: 0 0 10px; font-size: 13px; font-weight: 650; letter-spacing: .01em; }
+.lrp-empty { margin: 0; font-size: 12.5px; }
+.lrp-kv { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 18px; }
+.lrp-kv div { min-width: 0; }
+.lrp-kv dt { font-size: 11.5px; color: var(--text-muted); margin-bottom: 2px; }
+.lrp-kv dd { margin: 0; font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
+.lrp-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+.lrp-figs span { display: block; font-size: 11.5px; color: var(--text-muted); }
+.lrp-figs b { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.lrp-path { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; overflow-x: auto; }
+.lrp-path li { flex: 1 0 auto; text-align: center; font-size: 12px; font-weight: 600; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); color: var(--text-muted); white-space: nowrap; }
+.lrp-path li.done { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); color: var(--text); }
+.lrp-path li.on { background: var(--accent); color: var(--surface); }
+.lrp-next { margin: 0; font-size: 14px; line-height: 1.5; }
+.lrp-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: calc(var(--h, 4) * 34px); overflow-y: auto; }
+.lrp-lines li { display: grid; grid-template-columns: 8px 1fr auto; gap: 10px; align-items: baseline; font-size: 13px; }
+.lrp-lines i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: .55; transform: translateY(-1px); }
+.lrp-l-t small { display: block; font-size: 12px; color: var(--text-muted); }
+.lrp-l-m { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+@media (max-width: 900px) { .lrp-cell { grid-column: span 12; } }
+.lf-page { grid-column: 1 / -1; display: grid; gap: 18px; min-width: 0; }
+.lf-sec { display: grid; gap: 10px; min-width: 0; }
+.lf-sec-h { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.lf-page .form-grid.lf-grid, .lf-page .lf-sec .form-grid.lf-grid { grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
+.form-grid.lf-grid > .field-span, .form-grid.lf-grid > fieldset > .field-span { grid-column: auto; }
+.lf-tabs { margin-bottom: 4px; }
+@media (max-width: 640px) { .lf-page .lf-sec .form-grid.lf-grid { grid-template-columns: minmax(0, 1fr); } }
+.lrp-own .deal-figs, .lrp-own .acct-figs { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); display: grid; }
+.lrp-own .deal-figs > *, .lrp-own .acct-figs > * { min-width: 0; }
+.lf-page .lf-grid > .lf-full, .lf-page .lf-grid > fieldset > .lf-full { grid-column: 1 / -1; }
