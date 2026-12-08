@@ -7,6 +7,7 @@ import { Campaign, CustomFieldDef, Deal, Lead, PageLayout, User } from '../types
 import { CustomFieldsSection, CustomFieldValues, validateCustomFields } from '../components/CustomFieldsSection';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
+import { useFormRules } from '../components/layoutForm';
 import { SearchPicker } from './deals/dealBits';
 import { Face } from './activity/activityBits';
 import { dayText, money, moneyShort, plural } from './quotes/quoteLogic';
@@ -55,6 +56,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<Map<string, CampaignStats>>(new Map());
+  const R = useFormRules('campaigns', layout, { customFields }, user, [], (key) => customIds.has(key));
 
   useEffect(() => {
     // Leads and deals give the cost per lead the preview compares with; the form works without them.
@@ -94,7 +96,8 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('campaigns', 'form', customFields, layoutCustomIds);
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
 
     const body = {
       name: name.trim(),
@@ -206,7 +209,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
                 <span className="pq-hint">Sets the planned cost per lead.</span>
               </div>
             </div>
-            <CustomFieldsSection module="campaigns" target="form" mode="edit" values={customFields} onChange={(k, v) => setCustomFields({ ...customFields, [k]: v })} errors={customErrors} includeIds={layoutCustomIds} />
+            <CustomFieldsSection rules={R} module="campaigns" target="form" mode="edit" values={customFields} onChange={(k, v) => setCustomFields({ ...customFields, [k]: v })} errors={customErrors} includeIds={layoutCustomIds} />
           </div>
 
           <div className="form-actions contact-form-actions">

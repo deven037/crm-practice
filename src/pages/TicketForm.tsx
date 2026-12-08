@@ -6,6 +6,7 @@ import { Account, Contact, CustomFieldDef, PageLayout, Ticket, TicketPriority, U
 import { CustomFieldsSection, validateCustomFields } from '../components/CustomFieldsSection';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
+import { useFormRules } from '../components/layoutForm';
 import { runRecoverable } from './accountRecovery';
 import { SearchPicker } from './deals/dealBits';
 import {
@@ -59,6 +60,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const R = useFormRules('tickets', layout, draft, user, [], (key) => customIds.has(key));
   const fileInput = useRef<HTMLInputElement>(null);
 
   // A contact passed in the address (from a contact page) fills the name.
@@ -102,7 +104,8 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('tickets', 'form', draft.customFields ?? {}, layoutCustomIds);
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
     const ready: Ticket = {
       ...draft,
       subject: draft.subject.trim(),
@@ -241,7 +244,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
                 ))}
               </div>
             )}
-            <CustomFieldsSection module="tickets" target="form" mode="edit" values={draft.customFields ?? {}} onChange={(key, value) => set({ customFields: { ...(draft.customFields ?? {}), [key]: value } })} errors={customErrors} includeIds={layoutCustomIds} />
+            <CustomFieldsSection rules={R} module="tickets" target="form" mode="edit" values={draft.customFields ?? {}} onChange={(key, value) => set({ customFields: { ...(draft.customFields ?? {}), [key]: value } })} errors={customErrors} includeIds={layoutCustomIds} />
           </div>
 
           {saveError && <div className="banner banner-error" role="alert">The ticket couldn’t be saved. Check your connection and try again.</div>}

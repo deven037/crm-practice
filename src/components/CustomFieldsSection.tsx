@@ -4,6 +4,7 @@ import { CustomFieldDef, CustomFieldModule, LayoutDef, LayoutTarget } from '../t
 import { Select } from './Select';
 import { DatePicker } from './DatePicker';
 import { formatDate } from '../utils';
+import type { FormRules } from './layoutForm';
 
 export type CustomFieldValues = Record<string, string | number | boolean | null>;
 
@@ -50,6 +51,7 @@ export function CustomFieldsSection({
   onChange,
   errors,
   includeIds,
+  rules,
 }: {
   module: CustomFieldModule;
   target: LayoutTarget;
@@ -59,6 +61,8 @@ export function CustomFieldsSection({
   errors?: Record<string, string>;
   /** When set (e.g. by a Page Layout's tab), only these CustomFieldDef ids render — everything else is omitted, not just hidden. */
   includeIds?: string[];
+  /** The layout's field settings (required, read-only, help, show only when), from useFormRules. */
+  rules?: FormRules;
 }) {
   const allFields = getLayoutFields(module, target);
   const fields = includeIds ? allFields.filter((f) => includeIds.includes(f.id)) : allFields;
@@ -96,7 +100,7 @@ export function CustomFieldsSection({
         const controlId = `custom-field-${f.id}`;
         const errorId = `${controlId}-error`;
         const error = errors?.[f.key];
-        return (
+        const box = (
           <div className="field" key={f.id}>
             <label className="field-label" htmlFor={controlId}>
               {f.label}
@@ -160,6 +164,7 @@ export function CustomFieldsSection({
             {error && <span className="field-error" id={errorId}>{error}</span>}
           </div>
         );
+        return rules ? <Fragment key={f.id}>{rules.wrap(f.id, box)}</Fragment> : box;
       })}
     </>
   );

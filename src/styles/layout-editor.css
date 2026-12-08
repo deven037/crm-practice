@@ -190,3 +190,29 @@ body.lye-dragging, body.lye-dragging * { cursor: grabbing !important; user-selec
   .su3 .lye .ed-top .nmwrap { min-width: 0; flex: 0 1 340px; } .su3 .lye .ed-top .nmwrap input { font-size: 19px; }
   .su3 .lye .tools2 .end { margin-left: 0; }
 }
+
+/* ---------- New/Edit forms drawn from a layout (src/components/layoutForm.tsx) ---------- */
+fieldset.lf-lock { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+.field.lf-ro > :not(.field-label):not(.lf-help) { opacity: .62; pointer-events: none; }
+.field.lf-ro > .field-label::after { content: 'Read-only'; margin-left: 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.field.lf-req > .field-label::after { content: ' *'; color: var(--tone-danger-text); }
+.field .lf-help { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+
+/* ---------- Choose a layout (src/components/LayoutPickerPanel.tsx) ---------- */
+.lp-intro { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+.lp-sheet { border-radius: 16px; border: 1px solid var(--border-strong, var(--border)); background: var(--surface-2); padding: 8px; display: grid; gap: 4px; }
+.lp-head { display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px; font-weight: 650; font-size: 13px; }
+.lp-head .mono, .lp-grp .mono { margin-left: auto; font-family: var(--mono, ui-monospace, monospace); font-size: 10.5px; color: var(--text-muted); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.lp-group { display: grid; gap: 4px; }
+.lp-grp { display: flex; align-items: center; gap: 7px; padding: 10px 6px 3px; font-family: var(--mono, ui-monospace, monospace); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
+.lp-grp i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); flex: none; }
+.lp-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.lp-row:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-1px); box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--accent) 60%, transparent); }
+.lp-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lp-row.def { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.lp-radio { flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--border-strong, var(--text-muted)); }
+.lp-row.def .lp-radio { border: 5px solid var(--accent); }
+.lp-txt { display: grid; gap: 2px; min-width: 0; }
+.lp-txt b { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.lp-txt small { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+.lp-def { font-size: 9.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: var(--tone-success-text, var(--accent)); background: color-mix(in srgb, var(--tone-success-text, var(--accent)) 14%, transparent); }

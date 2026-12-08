@@ -6,6 +6,7 @@ import { getAllSync, upsert } from '../data/store';
 import { ChargeType, CustomFieldDef, PageLayout, Product, Quote } from '../types';
 import { CustomFieldsSection, CustomFieldValues, validateCustomFields } from '../components/CustomFieldsSection';
 import { useToast } from '../components/Toast';
+import { useFormRules } from '../components/layoutForm';
 import { SearchPicker } from './deals/dealBits';
 import { CHARGES, CHARGE_LABEL, familyHue, productFamilies, skuSuggest } from './products/productLogic';
 import { ProductCard } from './products/productBits';
@@ -49,6 +50,7 @@ export function ProductForm({ existing }: { existing?: Product } = {}) {
   const [customFields, setCustomFields] = useState<CustomFieldValues>(existing?.customFields ?? {});
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const R = useFormRules('products', layout, { customFields }, null, [], (key) => customIds.has(key));
 
   const draft: Draft = { name, sku: skuText, category, priceText, unit, description, active };
   const set = (patch: Partial<Draft>) => {
@@ -78,7 +80,8 @@ export function ProductForm({ existing }: { existing?: Product } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('products', 'form', customFields, layoutCustomIds);
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
 
     const body = {
       name: draft.name.trim(),
@@ -177,7 +180,7 @@ export function ProductForm({ existing }: { existing?: Product } = {}) {
               <div><b>On sale</b><small>Can be added to new quotes</small></div>
               <button type="button" className="pq-switch" role="switch" aria-checked={draft.active} aria-label="On sale" data-testid="product-active" onClick={() => set({ active: !draft.active })} />
             </div>
-            <CustomFieldsSection module="products" target="form" mode="edit" values={customFields} onChange={(k, v) => setCustomFields({ ...customFields, [k]: v })} errors={customErrors} includeIds={layoutCustomIds} />
+            <CustomFieldsSection rules={R} module="products" target="form" mode="edit" values={customFields} onChange={(k, v) => setCustomFields({ ...customFields, [k]: v })} errors={customErrors} includeIds={layoutCustomIds} />
           </div>
 
           <div className="form-actions contact-form-actions">
