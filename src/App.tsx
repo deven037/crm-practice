@@ -62,7 +62,7 @@ import { History } from './pages/setup/History';
 import { RecycleBin } from './pages/setup/RecycleBin';
 import { Layouts } from './pages/setup/Layouts';
 import { Approvals } from './pages/Approvals';
-import { LayoutDesignerEditor } from './pages/LayoutDesignerEditor';
+import { LayoutEditor } from './pages/setup/LayoutEditor';
 import { AutoFlowDesigner } from './pages/AutoFlowDesigner';
 import { AutoFlowList } from './pages/AutoFlowList';
 import { AutoFlowIntakeForm } from './pages/AutoFlowIntakeForm';
@@ -197,7 +197,7 @@ export function App() {
             <Route path="/setup/quote-settings" element={<Protected><QuoteSettingsPage /></Protected>} />
             <Route path="/setup/sla" element={<Protected roles={['admin', 'rep']}><SlaManagement /></Protected>} />
             <Route path="/setup/layouts/:module" element={<Protected roles={['admin']}><Layouts /></Protected>} />
-            <Route path="/setup/layouts/:module/:id" element={<Protected roles={['admin', 'rep']}><LayoutDesignerEditor /></Protected>} />
+            <Route path="/setup/layouts/:module/:id" element={<Protected roles={['admin']}><LayoutEditor /></Protected>} />
             <Route path="/setup/autoflow" element={<Protected roles={['admin', 'rep']}><AutoFlowList /></Protected>} />
             <Route path="/setup/autoflow/new" element={<Protected roles={['admin', 'rep']}><AutoFlowIntakeForm /></Protected>} />
             <Route path="/setup/autoflow/:id" element={<Protected roles={['admin', 'rep']}><AutoFlowDesigner /></Protected>} />

@@ -23,6 +23,7 @@ import './styles/campaigns.css';
 import './styles/dashboard.css';
 import './styles/search.css';
 import './styles/setup.css';
+import './styles/layout-editor.css';
 import './styles/front-door.css';
 import './styles/front-door-pages.css';
 import { applyBankTheme, rememberedBankColor } from './theme/bankTheme';

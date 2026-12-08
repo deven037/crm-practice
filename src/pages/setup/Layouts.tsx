@@ -1,8 +1,7 @@
 /**
  * Customise page layout, first screen (design/v3/page-layout.html): a module's layouts as one grid of cards,
  * the New layout / Edit details full-page form, and the Categories page. Opened from the module's ToolBox.
- * The page editor itself (pages, tabs, sections, cards, publish) is the next part of module 12c; until then
- * "Open" goes to the 2.x editor, which edits the New/Edit form tabs.
+ * "Open" goes to the page editor (LayoutEditor.tsx): pages, tabs, sections, cards, checks and publish.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
