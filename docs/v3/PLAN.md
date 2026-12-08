@@ -56,7 +56,7 @@ Your decisions so far:
 
 - One table `records (bank_id, collection, id, data jsonb, created_at, updated_at)`, primary key on the first three columns.
 - Each bank's data is loaded into memory on its first request and every write is saved to Postgres straight away. This keeps the API fast on the free tier and the route code synchronous.
-- Limit of this approach: it assumes one API instance, which is what the free plan gives. Moving busy collections to real columns is a later step, not part of 3.0.
+- Limit of this approach: it assumes one API instance, which is what the free plan gives. Moving to real tables is now Phase 3c (below).
 - `store` becomes per request (`req.store`), chosen from the signed-in user's bank. No route can reach another bank's data.
 
 **Sign-in.**
@@ -207,6 +207,51 @@ In 3.0 it becomes a full analysis workspace that needs no install and keeps each
 - **Link to reports.** Charts built here can be pinned to the Dashboard, so Data Studio is also the home of the report builder in group B.
 
 `python_bridge/` and the GitHub analysis route are retired at the final switch-over; until then they stay as they are on `release` and `main`.
+
+## Phase 3c: PostgreSQL with proper tables (added 2026-12-08, owner, before Phase 4)
+
+The owner wants the CRM's data in proper PostgreSQL tables that he can open and query in pgAdmin. PostgreSQL 19 is installed on his computer (service `postgresql-x64-19`, port 5432), with pgAdmin.
+
+**Today.**
+- Live data is in Neon. Every module's records sit in one `records` table as JSON (`bank_id, collection, id, data`).
+- The API loads a bank's whole data into memory on its first request (`server/src/pg.ts`, `server/src/db.ts`).
+- Local development uses PGlite.
+- In pgAdmin this shows as one table of JSON, not as leads, deals and tickets.
+
+**Where each database runs (decided 2026-12-08).**
+- **Live: Neon stays, with proper tables.** The Render API is in the cloud and cannot reach a database on the owner's computer without opening it to the internet, so the live database stays hosted.
+- **Development and testing: the owner's PostgreSQL 19,** with the same tables.
+- **pgAdmin opens both.** Neon is registered with its connection string, and the owner types the password himself.
+- **Space.** Proper tables take less room than today's JSON, because field names are no longer repeated in every row. About 40 tables and their indexes add only a few MB. What can fill the 512 MB is files and logs, which the storage guardrails (Group A) limit.
+
+**To build** (one PR per step, in this order):
+
+1. **Schema and migrations.**
+   - One table per module: users, leads, contacts, accounts, deals, quotes, products, campaigns, tickets, tasks, activities, meetings, notifications, and so on. Each built-in field is a real column with the right type (text, numeric, date, boolean).
+   - `bank_id` on every row, with the primary key `(bank_id, id)`.
+   - Foreign keys between related records (deal → account, contact → account, quote → deal). Indexes only where lists filter, sort or search.
+   - Fields a bank adds go into a `custom` JSONB column on the same row, so a bank adding a field never changes the schema. Custom modules (group D) get one shared table later.
+   - Settings (Setup snapshots and versions, layouts, rules, policies) stay as JSON documents in settings tables, because they are read and saved as a whole.
+   - The schema lives in numbered SQL migration files in `server/migrations/`, applied at start-up and recorded in a `schema_migrations` table. The same files build Neon, the local database and the test database. Nobody changes tables by hand in pgAdmin.
+2. **Local database.**
+   - Development runs against the owner's PostgreSQL 19 in its own database (`harbor_crm`), with `harbor_crm_test` for test runs.
+   - The connection string lives only in the gitignored `server/.env.local`; the owner types the password himself.
+   - Automated tests can still use in-memory PGlite (same SQL), so they run on any computer.
+3. **Storage layer.**
+   - The API reads and writes with SQL instead of holding a bank's data in memory: route handlers become async, and lists filter, sort and page in the database.
+   - This also removes the one-API-instance limit noted in Phase 1.
+   - API responses and `data-testid` values stay the same, so the front end and the Playwright suite are untouched.
+4. **Data move on Neon.**
+   - A script copies every bank (banks, domains, logos and images, users, records, settings) from the `records` JSON into the new tables in the same Neon database.
+   - It checks row counts per bank and module, reports anything it could not place, and is safe to run again.
+   - The old `records` table is kept, read-only, until the owner has checked the moved data in pgAdmin; then it is dropped to free the space.
+   - The same script can copy Neon's data into the local database, for testing with real-looking data.
+5. **Resets and tests.**
+   - Reset Data and the Harbor Demo Bank reset cover every new table.
+   - API tests prove: bank isolation for every table, no leftover rows after either reset, the data move on a sample export, and the migrations running cleanly on an empty database.
+   - The platform console's database size shows the space per table.
+
+Phase 3c comes before Phase 4. Group A adds the audit trail, documents and saved views, which should be built on the new tables rather than moved later.
 
 ## Phase 4: new features for a real banking CRM
 
