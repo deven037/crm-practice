@@ -111,6 +111,14 @@ contained change — no route or OpenAPI-spec changes needed.
 - **Storage.** Records are kept in PostgreSQL. Set `DATABASE_URL` (Neon) in production. With no
   `DATABASE_URL` the API uses PGlite, a Postgres that runs inside Node and keeps its files in
   `PGLITE_DIR` (default `.data/pglite`), so local development needs no database install.
+- **Tables and migrations.** Table changes are numbered SQL files in `server/migrations`
+  (`001_tables.sql`, ...). At start-up the server runs every file not yet listed in
+  `schema_migrations`, each in its own transaction, on Neon, local PostgreSQL and PGlite alike.
+  Never edit a file that has run; add the next number instead. The tables follow
+  `design/v3/database.html`.
+- **Local PostgreSQL.** `powershell -File scripts/local-postgres.ps1` creates `harbor_crm` and
+  `harbor_crm_test` and writes `.env.pg` (git-ignored). `npm run dev:pg` then runs the app on
+  `harbor_crm`, and `npm test` also checks the migrations on `harbor_crm_test`, emptying it each run.
 - **Banks.** Every bank has its own data; a token is good for one bank. A bank registers with
   `POST /api/platform/banks` and can be used once the platform owner approves it.
 - **Platform owner.** Set `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` to enable

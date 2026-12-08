@@ -1,0 +1,127 @@
+import './setup.js';
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { openDatabase, type Db } from '../src/pg.js';
+import { migrate, readMigrations } from '../src/migrate.js';
+
+// The tables of the approved design (design/v3/database.html).
+const TABLES = [
+  'users', 'role_defs', 'org_units', 'accounts', 'contacts', 'contact_notes', 'leads', 'deals', 'deal_stage_history',
+  'products', 'quotes', 'quote_line_items', 'campaigns', 'tickets', 'ticket_comments', 'tasks', 'meetings',
+  'meeting_attendees', 'meeting_contacts', 'record_files', 'activities', 'notifications', 'audit_log', 'approvals',
+  'recycle_bin', 'search_history', 'ds_datasets', 'ds_runs', 'ds_pins', 'bank_settings',
+];
+
+// TEST_DATABASE_URL (from server/.env.pg) runs the same checks on real PostgreSQL. Each run
+// starts from an empty database, so only a database whose name ends in _test is accepted.
+const pgUrl = process.env.TEST_DATABASE_URL ?? '';
+const engines: [string, string][] = [['PGlite', '']];
+if (pgUrl) {
+  const name = decodeURIComponent(new URL(pgUrl).pathname.slice(1));
+  if (!name.endsWith('_test')) throw new Error('TEST_DATABASE_URL must name a database ending in _test: every run empties it.');
+  engines.push(['PostgreSQL', pgUrl]);
+}
+
+async function empty(url: string) {
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  } finally {
+    await client.end();
+  }
+}
+
+for (const [engine, url] of engines) {
+  describe(`migrations on ${engine}`, () => {
+    let db: Db;
+
+    before(async () => {
+      if (url) await empty(url);
+      db = await openDatabase(url);
+      for (const id of ['bank-a', 'bank-b']) {
+        await db.query(
+          `INSERT INTO banks (id, display_name, status, admin_email, profile) VALUES ($1, $1, 'active', 'a@x.test', '{}')`,
+          [id],
+        );
+      }
+    });
+    after(async () => {
+      await db?.close();
+    });
+
+    it('records every migration once, and a second run does nothing', async () => {
+      const { rows } = await db.query('SELECT version, name FROM schema_migrations ORDER BY version');
+      assert.deepEqual(rows.map((r) => Number(r.version)), readMigrations().map((m) => m.version));
+      assert.equal(rows[0].name, 'tables');
+      assert.deepEqual(await migrate(db), []);
+    });
+
+    it('creates every table of the design, next to the old records table', async () => {
+      const { rows } = await db.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
+      );
+      const have = new Set(rows.map((r) => r.table_name));
+      for (const t of [...TABLES, 'records', 'banks', 'schema_migrations']) assert.ok(have.has(t), `missing table ${t}`);
+    });
+
+    it('refuses a link to a row of another bank', async () => {
+      await db.query(`INSERT INTO users (bank_id, id, name, email, password_hash, role) VALUES ('bank-a', 'u1', 'Asha', 'asha@a.test', '!', 'admin')`);
+      await assert.rejects(
+        db.query(`INSERT INTO leads (bank_id, id, name, status, owner_id) VALUES ('bank-b', 'l1', 'Lead', 'New', 'u1')`),
+        /foreign key/i,
+      );
+      await db.query(`INSERT INTO leads (bank_id, id, name, status, owner_id) VALUES ('bank-a', 'l1', 'Lead', 'New', 'u1')`);
+    });
+
+    it('keeps emails unique per bank, ignoring case', async () => {
+      await assert.rejects(
+        db.query(`INSERT INTO users (bank_id, id, name, email, password_hash, role) VALUES ('bank-a', 'u2', 'X', 'ASHA@a.test', '!', 'agent')`),
+        /duplicate key/i,
+      );
+      await db.query(`INSERT INTO users (bank_id, id, name, email, password_hash, role) VALUES ('bank-b', 'u1', 'Asha', 'asha@a.test', '!', 'admin')`);
+    });
+
+    it('clears an optional link and deletes child rows with their parent', async () => {
+      await db.query(`INSERT INTO campaigns (bank_id, id, name, status) VALUES ('bank-a', 'c1', 'Spring', 'Active')`);
+      await db.query(`UPDATE leads SET campaign_id = 'c1' WHERE bank_id = 'bank-a' AND id = 'l1'`);
+      await db.query(`DELETE FROM campaigns WHERE bank_id = 'bank-a' AND id = 'c1'`);
+      const lead = await db.query(`SELECT campaign_id, owner_id FROM leads WHERE bank_id = 'bank-a' AND id = 'l1'`);
+      assert.deepEqual(lead.rows[0], { campaign_id: null, owner_id: 'u1' });
+
+      await db.query(`INSERT INTO quotes (bank_id, id, quote_number, status) VALUES ('bank-a', 'q1', 'Q-1', 'Draft')`);
+      await db.query(
+        `INSERT INTO quote_line_items (bank_id, id, quote_id, position, product_name, quantity, unit_price, discount_pct)
+         VALUES ('bank-a', 'li1', 'q1', 1, 'Loan', 2, 1500.50, 0)`,
+      );
+      const total = await db.query(`SELECT sum(quantity * unit_price)::text AS total FROM quote_line_items WHERE quote_id = 'q1'`);
+      assert.equal(total.rows[0].total, '3001.00000');
+      await db.query(`DELETE FROM quotes WHERE bank_id = 'bank-a' AND id = 'q1'`);
+      const left = await db.query(`SELECT count(*)::int AS n FROM quote_line_items WHERE bank_id = 'bank-a'`);
+      assert.equal(left.rows[0].n, 0);
+    });
+
+    it('deleting a bank deletes all its rows', async () => {
+      await db.query(`DELETE FROM banks WHERE id = 'bank-b'`);
+      const users = await db.query(`SELECT count(*)::int AS n FROM users WHERE bank_id = 'bank-b'`);
+      assert.equal(users.rows[0].n, 0);
+    });
+
+    it('finds rows with a "contains" search', async () => {
+      const { rows } = await db.query(`SELECT id FROM leads WHERE bank_id = 'bank-a' AND name ILIKE $1`, ['%ea%']);
+      assert.deepEqual(rows.map((r) => r.id), ['l1']);
+    });
+
+    it('rolls back a migration that fails, and records nothing', async () => {
+      await assert.rejects(
+        migrate(db, [{ version: 999, name: 'broken', sql: 'CREATE TABLE half_done (id int); SELECT no_such_column FROM half_done;' }]),
+        /Migration 999_broken failed/,
+      );
+      const table = await db.query(`SELECT to_regclass('public.half_done') AS t`);
+      assert.equal(table.rows[0].t, null);
+      const rec = await db.query('SELECT 1 FROM schema_migrations WHERE version = 999');
+      assert.equal(rec.rows.length, 0);
+    });
+  });
+}

@@ -449,11 +449,12 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const byName = Object.fromEntries(TABLES.map(t => [t.name, t]));
 const allCols = t => {
-  if (t.noId || t.same) return t.cols.map(c => [...c, false]);
+  if (t.same || t.fresh) return t.cols.map(c => [...c, false]);
+  if (t.noId) return [...(t.cols.some(c => c[0] === 'bank_id') ? [] : [[...COMMON[0], true]]), ...t.cols.map(c => [...c, false])];
   const head = COMMON.map(c => [...c, true]);
   const tail = [...(t.layout ? LAYOUT : []), ...(t.stamps ? STAMPS : [])].map(c => [...c, true]);
   const own = t.cols.map(c => [...c, false]);
-  if (!t.stamps && !own.some(c => c[0] === 'created_at') && !t.child) tail.push(['seq', 'bigint', 'nn', 'Keeps today’s list order.', true]);
+  if (!t.child) tail.push(['seq', 'bigint', 'nn', 'Keeps today’s list order.', true]);
   return [...head, ...own, ...tail];
 };
 const fkOf = keys => (keys.match(/fk:(\w+)/) || [])[1];

@@ -1,4 +1,5 @@
 import { env } from './env.js';
+import { migrate } from './migrate.js';
 
 /**
  * One small database interface with two engines behind it:
@@ -8,11 +9,13 @@ import { env } from './env.js';
  * Only features both engines share are used: plain SQL with $n parameters.
  */
 export type Query = <T = any>(sql: string, params?: unknown[]) => Promise<{ rows: T[] }>;
+/** Runs a script of several statements (no parameters), e.g. a migration file. */
+export type Exec = (sql: string) => Promise<void>;
 
 export interface Db {
   query: Query;
   /** Runs fn inside one transaction; rolls back when fn throws. */
-  tx<T>(fn: (query: Query) => Promise<T>): Promise<T>;
+  tx<T>(fn: (query: Query, exec: Exec) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -74,7 +77,10 @@ async function openPostgres(url: string): Promise<Db> {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const result = await fn((sql, params) => client.query(sql, params as any[]) as any);
+        const result = await fn(
+          (sql, params) => client.query(sql, params as any[]) as any,
+          async (sql) => { await client.query(sql); },
+        );
         await client.query('COMMIT');
         return result;
       } catch (error) {
@@ -92,13 +98,35 @@ async function openPglite(dataDir: string | undefined): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
   // PGlite creates only the last folder of the path; make the ones above it first.
   if (dataDir) (await import('node:fs')).mkdirSync(dataDir, { recursive: true });
-  const lite = dataDir ? new PGlite(dataDir) : new PGlite();
+  // pg_trgm backs the "contains" search indexes; Neon and PostgreSQL ship it too.
+  const { pg_trgm } = await import('@electric-sql/pglite/contrib/pg_trgm');
+  const options = { extensions: { pg_trgm } };
+  const lite = dataDir ? new PGlite(dataDir, options) : new PGlite(options);
   await lite.waitReady;
   return {
     query: (sql, params) => lite.query(sql, params as any[]) as any,
-    tx: (fn) => lite.transaction((tx) => fn((sql, params) => tx.query(sql, params as any[]) as any)) as any,
+    tx: (fn) => lite.transaction((tx) => fn(
+      (sql, params) => tx.query(sql, params as any[]) as any,
+      async (sql) => { await tx.exec(sql); },
+    )) as any,
     close: () => lite.close(),
   };
+}
+
+/**
+ * Opens PostgreSQL (url) or PGlite (dir; empty: memory only) and brings it up to date:
+ * the platform tables, then every numbered file in server/migrations that has not run yet.
+ */
+export async function openDatabase(url: string, dir?: string): Promise<Db> {
+  const db = url ? await openPostgres(url) : await openPglite(dir);
+  try {
+    for (const statement of SCHEMA) await db.query(statement);
+    await migrate(db);
+  } catch (error) {
+    await db.close().catch(() => undefined);
+    throw error;
+  }
+  return db;
 }
 
 let dbPromise: Promise<Db> | undefined;
@@ -111,9 +139,7 @@ export function getDb(): Promise<Db> {
       if (!env.databaseUrl && process.env.REQUIRE_DATABASE_URL === 'true') {
         throw new Error('DATABASE_URL is not set. Add the PostgreSQL connection string to this service.');
       }
-      const db = env.databaseUrl ? await openPostgres(env.databaseUrl) : await openPglite(env.pgliteDir);
-      for (const statement of SCHEMA) await db.query(statement);
-      return db;
+      return openDatabase(env.databaseUrl, env.pgliteDir);
     })();
   }
   return dbPromise;
