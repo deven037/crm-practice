@@ -57,15 +57,33 @@ it('keeps drafts private, rejects stale saves, publishes and restores a historic
   assert.deepEqual((await visible()).body.options, initial.settings.statusCodeSets[0].options);
 });
 
-it('protects live edits made through the legacy API while a draft is open', async () => {
+it('rejects an invalid draft and discards a saved one', async () => {
   const current = (await call('GET', '/setup/draft')).body;
   const row = current.settings.statusCodeSets[0];
   const invalid = { statusCodeSets: [row, row] };
   assert.equal((await call('PUT', '/setup/draft', { revision: current.revision, settings: invalid })).status, 422);
   const saved = await call('PUT', '/setup/draft', { revision: current.revision, settings: current.settings });
-  assert.equal((await call('PUT', '/statusCodeSets/' + row.id, { ...row, name: 'Renamed' })).status, 200);
-  const revision = saved.body.revision;
-  assert.equal((await call('POST', '/setup/publish', { revision, note: 'Stale draft' })).status, 409);
-  assert.equal((await call('DELETE', '/setup/draft', { revision })).status, 204);
+  assert.equal((await call('DELETE', '/setup/draft', { revision: saved.body.revision })).status, 204);
   assert.equal((await call('GET', '/setup/draft')).body.dirty, false);
+});
+
+it('keeps the old settings routes read-only, so Setup is the only way to change them', async () => {
+  const live = (await call('GET', '/setup/draft')).body.settings;
+  const routes: [string, string][] = [
+    ['/customFieldDefs', live.customFieldDefs[0].id],
+    ['/statusCodeSets', live.statusCodeSets[0].id],
+    ['/roleDefs', live.roleDefs[0].id],
+    ['/assignmentRules', (await call('GET', '/assignmentRules?pageSize=1')).body.data[0]?.id ?? 'none'],
+    ['/dedupeRules', (await call('GET', '/dedupeRules?pageSize=1')).body.data[0]?.id ?? 'none'],
+  ];
+  for (const [path, id] of routes) {
+    assert.equal((await call('GET', path, undefined, 'viewer')).status, 200, path);
+    const before = await call('GET', `${path}/${id}`);
+    for (const [method, url] of [['POST', path], ['PUT', `${path}/${id}`], ['PATCH', `${path}/${id}`], ['DELETE', `${path}/${id}`]]) {
+      const res = await call(method, url, { name: 'Changed', label: 'Changed' });
+      assert.equal(res.status, 405, `${method} ${url}`);
+      assert.equal(res.body.error?.code ?? res.body.code, 'use_setup', `${method} ${url}`);
+    }
+    assert.deepEqual((await call('GET', `${path}/${id}`)).body, before.body, `${path} unchanged`);
+  }
 });

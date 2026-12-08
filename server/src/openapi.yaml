@@ -589,23 +589,12 @@ paths:
   /customFieldDefs:
     get:
       tags: [CustomFieldDefs]
+      summary: Read only. Fields are changed in the Setup draft (PUT /setup/draft, POST /setup/publish); POST, PUT, PATCH and DELETE answer 405 use_setup. The same holds for /statusCodeSets, /roleDefs, /assignmentRules and /dedupeRules.
       parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/pageSize' }]
       responses: { '200': { description: OK } }
-    post:
-      tags: [CustomFieldDefs]
-      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
-      responses: { '201': { description: Created }, '422': { $ref: '#/components/responses/ValidationError' } }
   /customFieldDefs/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     get: { tags: [CustomFieldDefs], responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/NotFound' } } }
-    put:
-      tags: [CustomFieldDefs]
-      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
-      responses: { '200': { description: Updated }, '404': { $ref: '#/components/responses/NotFound' } }
-    delete:
-      tags: [CustomFieldDefs]
-      summary: Delete a field. Unlinks its value from every record of its module and strips it from any Layout.
-      responses: { '204': { description: Deleted }, '404': { $ref: '#/components/responses/NotFound' } }
 
   /layouts:
     get:
