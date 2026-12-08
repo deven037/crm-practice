@@ -582,14 +582,13 @@ function chrome() {
 function vToolbox() {
   const m = M();
   const rows = m.samples.map(([n, l]) => `<tr><td><b>${esc(n)}</b></td><td class="hide-s"><span class="tg">${esc(l)}</span></td><td class="hide-s muted">Priya Nair</td><td class="muted">Today</td></tr>`).join('');
-  const n = modRules().length;
   return `<div class="ml-h"><h2>${m.name}</h2>
     <div class="pop-wrap"><button class="btn" data-act="tb" aria-expanded="${S.tbOpen}">${ic('tool')}ToolBox</button>
     ${S.tbOpen ? `<div class="tbx" role="menu"><div class="gl">${m.name} ToolBox</div>
       <button role="menuitem">${ic('layout')}Customise page layout</button>
       <button role="menuitem">${ic('fields')}Fields</button>
       <button role="menuitem">${ic('list')}Picklists &amp; stages</button>
-      <button role="menuitem" class="hl" data-act="go-list">${ic('rule')}Rules<small>${n}</small></button>
+      <button role="menuitem" class="hl" data-act="go-list">${ic('rule')}Rules</button>
       <button role="menuitem">${ic('upload')}Import</button>
       <button role="menuitem">${ic('shield')}Who can do what</button></div>` : ''}</div>
     <button class="btn pri">${ic('plus')}New ${m.one}</button></div>
