@@ -2,7 +2,7 @@
 import { CSSProperties, ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowRight, Box, Building2, Cloud, Cpu, FileSpreadsheet, FileText, Inbox, Megaphone, Target, Ticket, TrendingUp, TriangleAlert, User, X,
+  ArrowRight, Box, Building2, Cloud, Cpu, FileSpreadsheet, FileText, Inbox, Megaphone, Target, Ticket, TrendingUp, User, X,
 } from 'lucide-react';
 import type { PipelineConfig, RunStatus } from './dsApi';
 import { moduleMeta } from './dsLogic';
@@ -62,10 +62,10 @@ export function Dialog({ title, onClose, children, foot, width = 500, testId }: 
 export function PipelineCard({ config }: { config: PipelineConfig | null }) {
   const on = Boolean(config?.ready);
   return (
-    <section className={`ds-card pipe${on ? '' : ' off'}`} aria-label="Analysis pipeline" data-testid="ds-pipeline">
+    <section className="ds-card pipe" aria-label="Analysis pipeline" data-testid="ds-pipeline">
       <span className="gh"><GitHubIcon size={24} /></span>
       <div style={{ minWidth: 0 }}>
-        <h3>Analysis pipeline {config === null ? <Pill tone="wait">Checking</Pill> : on ? <Pill tone="ok">Ready</Pill> : <Pill tone="warn">Not set up yet</Pill>}</h3>
+        <h3>Analysis pipeline {config === null ? <Pill tone="wait">Checking</Pill> : <Pill tone={on ? 'ok' : 'wait'}>Cloud</Pill>}</h3>
         <div className="repo">
           <span>Repo <b>{config?.repository ?? '—'}</b></span>
           <span>Branch <b>{config?.ref ?? '—'}</b></span>
@@ -77,12 +77,6 @@ export function PipelineCard({ config }: { config: PipelineConfig | null }) {
           <span><Cpu size={13} aria-hidden="true" />Clean + analyse</span><i><ArrowRight size={12} aria-hidden="true" /></i>
           <span><Inbox size={13} aria-hidden="true" />Report back here</span>
         </div>
-        {config && !on && (
-          <div className="setup-note" data-testid="ds-pipeline-off">
-            <TriangleAlert size={15} aria-hidden="true" style={{ flex: 'none' }} />
-            <span>Runs are switched off until a platform admin adds the pipeline settings on the CRM server (repository, access token, shared secret, public API address). Datasets can still be built and saved.</span>
-          </div>
-        )}
       </div>
       <div className="limits">
         <span>Up to <b>{(config?.max_rows ?? 50_000).toLocaleString('en-IN')}</b> rows</span>

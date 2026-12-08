@@ -82,7 +82,6 @@ export function DatasetBuilder() {
   const rows = module ? records[module] : undefined;
   const all = useMemo(() => (module ? fieldsFor(module, customDefs) : []), [module, customDefs]);
   const p = useMemo(() => (draft && rows ? profile(draft.module, draft.fields, draft.filters, rows, lookups, customDefs) : null), [draft, rows, lookups, customDefs]);
-  const ready = Boolean(config?.ready);
 
   // Opened with ?send=1 (Run on a saved dataset): show the send dialog once the rows are in.
   useEffect(() => {
@@ -90,8 +89,8 @@ export function DatasetBuilder() {
     autoSend.current = false;
     params.delete('send');
     setParams(params, { replace: true });
-    if (ready && canSend(p) && nameOk(draft.name)) setSendOpen(true);
-  }, [p, draft, config, ready, params, setParams]);
+    if (canSend(p) && nameOk(draft.name)) setSendOpen(true);
+  }, [p, draft, config, params, setParams]);
 
   if (loadError && !draft) {
     return (
@@ -364,11 +363,11 @@ export function DatasetBuilder() {
       </div>
 
       <div className="actbar">
-        <Link className="btn btn-ghost" to="/data-studio">Cancel</Link>
+        <Link className="btn cancel" to="/data-studio" data-testid="ds-cancel">Cancel</Link>
         <span className="sp" />
-        <span className="note">{ready ? (dirty ? 'Saving keeps the recipe; sending runs it now.' : 'Saved. Sending runs it now.') : 'The pipeline is not set up yet: you can save, not send.'}</span>
+        <span className="note">{dirty ? 'Saving keeps the recipe; sending runs it now.' : 'Saved. Sending runs it now.'}</span>
         <button type="button" className="btn" onClick={save} disabled={busy !== null || (!dirty && Boolean(draft.id))} data-testid="ds-save"><Save size={15} aria-hidden="true" />{busy === 'save' ? 'Saving…' : 'Save'}</button>
-        <button type="button" className="btn btn-primary" onClick={openSend} disabled={!ready || busy !== null || !p} data-testid="ds-send"><Play size={14} aria-hidden="true" />Send to pipeline</button>
+        <button type="button" className="btn btn-primary" onClick={openSend} disabled={busy !== null || !p} data-testid="ds-send"><Play size={14} aria-hidden="true" />Send to pipeline</button>
       </div>
 
       {sendOpen && p && (

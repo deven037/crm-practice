@@ -48,7 +48,6 @@ export function DataStudio() {
     return () => window.clearInterval(t);
   }, [going]);
 
-  const ready = Boolean(config?.ready);
   const customDefs = getAllSync<CustomFieldDef>('customFieldDefs');
 
   const kpis = useMemo(() => {
@@ -113,7 +112,7 @@ export function DataStudio() {
               </div>
               <div className="foot">
                 {last ? <><StatusPill status={last.status} /><span>{ago(last.createdAt)}</span></> : <span>Not run yet</span>}
-                <Link className={`btn${ready ? '' : ' disabled'}`} to={`/data-studio/datasets/${d.id}?send=1`} aria-disabled={!ready} onClick={(e) => !ready && e.preventDefault()} data-testid={`ds-run-${d.name}`}>
+                <Link className="btn" to={`/data-studio/datasets/${d.id}?send=1`} data-testid={`ds-run-${d.name}`}>
                   <Play size={13} aria-hidden="true" />Run
                 </Link>
               </div>
@@ -143,7 +142,7 @@ export function DataStudio() {
                       <td className="n hide-s">{c.cols ?? '—'}</td>
                       <td className="hide-s"><div className="keep" style={cssVars({ '--w': `${Math.min(100, (left / days) * 100)}%`, '--c': left < 30 ? 'var(--amber)' : 'var(--ok-text)' })}>{plural(left, 'day')}<i /></div></td>
                       <td style={{ textAlign: 'right' }}>
-                        <button type="button" className="btn again" aria-label={`Analyse ${c.name} again`} disabled={!ready || busy !== null} onClick={() => analyseAgain(c)} data-testid={`ds-again-${c.name}`}>
+                        <button type="button" className="btn again" aria-label={`Analyse ${c.name} again`} disabled={busy !== null} onClick={() => analyseAgain(c)} data-testid={`ds-again-${c.name}`}>
                           <RefreshCw size={13} aria-hidden="true" /><span className="lbl">{busy === c.artifact_id ? 'Starting…' : 'Analyse again'}</span>
                         </button>
                       </td>

@@ -96,7 +96,6 @@ export function ReportPage() {
   const figures = tiles(report, run.previous?.summary ?? null, moneyCols);
   const { before, after } = rowsBeforeAfter(report, parts);
   const pinOf = (c: ReportChart) => pins.find((p) => p.runId === run.id && p.chart.title === c.title);
-  const ready = Boolean(config?.ready);
 
   const togglePin = async (c: ReportChart) => {
     const pinned = pinOf(c);
@@ -317,7 +316,7 @@ export function ReportPage() {
         </div>
         <div className="rp-acts">
           <a className="btn" href={run.workflow_url} target="_blank" rel="noreferrer"><GitHubIcon size={15} />Run on GitHub</a>
-          {run.artifactId && <button type="button" className="btn btn-primary" onClick={again} disabled={!ready || busy} data-testid="ds-again"><RefreshCw size={14} aria-hidden="true" />Analyse again</button>}
+          {run.artifactId && <button type="button" className="btn btn-primary" onClick={again} disabled={busy} data-testid="ds-again"><RefreshCw size={14} aria-hidden="true" />Analyse again</button>}
         </div>
       </div>
       <div className="rtabs" role="tablist">
@@ -338,7 +337,7 @@ export function ReportPage() {
           </dl>
           {run.artifactId ? (
             <>
-              <button type="button" className="btn" onClick={again} disabled={!ready || busy}><RefreshCw size={14} aria-hidden="true" />Analyse it again</button>
+              <button type="button" className="btn" onClick={again} disabled={busy}><RefreshCw size={14} aria-hidden="true" />Analyse it again</button>
               <span className="muted" style={{ fontSize: 12 }}>Analysing again uses the saved file, so no CRM data is sent a second time.</span>
             </>
           ) : <span className="muted" style={{ fontSize: 12 }}>“Keep the cleaned dataset” was not ticked when this run was sent.</span>}
