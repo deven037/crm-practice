@@ -50,6 +50,7 @@ const OTHER_PAGES: Record<string, string> = {
   setup: 'Setup',
   admin: 'Setup',
   search: 'Search',
+  approvals: 'Approvals',
   settings: 'Profile settings',
   testcases: 'Test cases',
   forbidden: 'No access',

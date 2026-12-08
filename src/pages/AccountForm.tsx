@@ -8,6 +8,7 @@ import { CustomFieldsSection, validateCustomFields } from '../components/CustomF
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { getCustomFieldsAsModuleFields } from '../utils/moduleFields';
+import { forRole, useFormRules } from '../components/layoutForm';
 import { classNames } from '../utils';
 import { runRecoverable } from './accountRecovery';
 import { AccountTilePreview } from './accounts/accountBits';
@@ -26,9 +27,9 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
   const users = getAllSync<User>('users');
 
   const layouts = getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === 'accounts');
-  const layout = layouts.find((l) => l.id === params.get('layout'))
+  const layout = forRole(layouts.find((l) => l.id === params.get('layout'))
     ?? (existing ? layouts.find((l) => l.name === existing.layoutName) : undefined)
-    ?? layouts.find((l) => l.isDefault) ?? layouts[0];
+    ?? layouts.find((l) => l.isDefault) ?? layouts[0], user);
   const allLayoutKeys = new Set(layout?.tabs.flatMap((t) => t.fieldKeys) ?? []);
   // The order of these states is relied on by the form tests; add new ones at the end.
   const [activeTabId, setActiveTabId] = useState(layout?.tabs[0]?.id ?? '');
@@ -53,6 +54,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const R = useFormRules('accounts', layout, draft, user, ['name']);
 
   useEffect(() => {
     if (Object.keys(errors).length || Object.keys(customErrors).length) {
@@ -72,11 +74,12 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('accounts', 'form', draft.customFields ?? {});
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) {
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) {
       const firstStandard = ['name', 'employees', 'revenue', 'website'].find((key) => Object.keys(errs).includes(key));
       const firstCustom = getAllSync<CustomFieldDef>('customFieldDefs')
         .find((field) => field.module === 'accounts' && cErrs[field.key]);
-      const firstKey = firstStandard ?? firstCustom?.id;
+      const firstKey = firstStandard ?? firstCustom?.id ?? missing;
       const tab = layout?.tabs.find((item) => item.fieldKeys.includes(firstKey ?? ''));
       if (tab) setActiveTabId(tab.id);
       return;
@@ -116,7 +119,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
 
           <div className="acct-fields">
             <div className="form-grid">
-              {isVisible('name') && (
+              {R.put('name', isVisible('name'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="account-name-input">Account name *</label>
                   <input
@@ -131,7 +134,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.name && <span className="field-error" id="account-name-error">{errors.name}</span>}
                 </div>
               )}
-              {isVisible('industry') && (
+              {R.put('industry', isVisible('industry'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-industry-input">Industry</label>
                   <Select
@@ -143,7 +146,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   />
                 </div>
               )}
-              {isVisible('ownerId') && (
+              {R.put('ownerId', isVisible('ownerId'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-owner-input">Owner</label>
                   <Select
@@ -154,7 +157,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   />
                 </div>
               )}
-              {isVisible('employees') && (
+              {R.put('employees', isVisible('employees'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-employees-input">Employees</label>
                   <input
@@ -170,7 +173,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.employees && <span className="field-error" id="account-employees-error">{errors.employees}</span>}
                 </div>
               )}
-              {isVisible('revenue') && (
+              {R.put('revenue', isVisible('revenue'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-revenue-input">Annual revenue ($)</label>
                   <input
@@ -186,7 +189,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.revenue && <span className="field-error" id="account-revenue-error">{errors.revenue}</span>}
                 </div>
               )}
-              {isVisible('website') && (
+              {R.put('website', isVisible('website'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-website-input">Website</label>
                   <input
@@ -202,13 +205,14 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   {errors.website && <span className="field-error" id="account-website-error">{errors.website}</span>}
                 </div>
               )}
-              {isVisible('phone') && (
+              {R.put('phone', isVisible('phone'), 
                 <div className="field">
                   <label className="field-label" htmlFor="account-phone-input">Phone</label>
                   <input id="account-phone-input" className="input" data-testid="account-phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
                 </div>
               )}
               <CustomFieldsSection
+                rules={R}
                 module="accounts"
                 target="form"
                 mode="edit"
@@ -217,6 +221,10 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                 errors={customErrors}
                 includeIds={layout ? activeTabCustomIds : undefined}
               />
+              {R.render({
+                tabId: activeTab?.id ?? '',
+                custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+              })}
             </div>
           </div>
 

@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Clock, GripVertical, Link2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
@@ -19,10 +20,7 @@ import { findTarget, hue, linkTargets, RecordChip, typeStyle, Face } from './act
 
 export const canManageTasks = (role: Role | undefined): boolean => role === 'admin' || role === 'rep';
 
-export const ACTIVITY_TOOLBOX_LINKS = [
-  { label: 'Activity types and call outcomes', to: '/setup/status-codes' },
-  { label: 'Import Data', to: '/setup/import' },
-];
+export const ACTIVITY_TOOLBOX_LINKS = toolboxLinks('tasks', [], { layouts: false, fields: false });
 
 /** One task line. Exported for the page tests. */
 export function TaskRow({ task, target, owner, canManage, ticking, landed, delay, canMoveUp, canMoveDown, onTick, onEdit, onDelete, onMove, dragProps }: {

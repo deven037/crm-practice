@@ -509,7 +509,8 @@ describe('API documentation', () => {
   it('lists the CRM 3.0 routes next to the original ones', async () => {
     const doc = (await api('GET', '/openapi.json')).body;
     for (const path of ['/leads', '/auth/login', '/auth/identify', '/auth/accept-invite', '/auth/change-password', '/auth/logout-all',
-      '/users/{id}/invite', '/platform/banks', '/platform/banks/{id}/{action}', '/platform/banks/{id}/keep', '/platform/reset-data', '/platform/database', '/bank/profile', '/public/banks/{id}/assets/{kind}']) {
+      '/users/{id}/invite', '/platform/banks', '/platform/banks/{id}/{action}', '/platform/banks/{id}/keep', '/platform/reset-data', '/platform/database', '/bank/profile', '/public/banks/{id}/assets/{kind}',
+      '/setup/draft', '/setup/publish', '/setup/formula/test', '/recycleBin', '/pageLayouts/studio/{module}', '/pageLayouts/choices/{module}', '/layoutCategories']) {
       assert.ok(doc.paths[path], `${path} is documented`);
     }
     assert.ok(doc.components.schemas.BankRegistration);

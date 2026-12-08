@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -57,6 +58,11 @@ accountsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, re
     deals.forEach((d) => store.deals.update(d.id, { accountId: null }));
   }
 
+  toBin(
+    'accounts', account, account.name, req.user!.name,
+    cascade ? [...contacts.map((record) => ({ module: 'contacts', record })), ...deals.map((record) => ({ module: 'deals', record }))] : [],
+    cascade ? [] : [...contacts.map((c) => ({ module: 'contacts', id: c.id, field: 'accountId' })), ...deals.map((d) => ({ module: 'deals', id: d.id, field: 'accountId' }))]
+  );
   store.accounts.remove(account.id);
   store.logAudit(req.user!.name, 'account.delete', `Deleted account ${account.name} (${cascade ? 'cascade' : 'unlink'})`);
   res.status(204).end();

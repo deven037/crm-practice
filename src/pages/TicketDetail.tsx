@@ -18,6 +18,7 @@ import {
 } from './tickets/ticketLogic';
 import { policyFor } from './tickets/slaMath';
 import { ChannelMark, LiveTimer, PriorityMark, StatusPill, TimeTrack, UserFace } from './tickets/ticketBits';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
@@ -137,6 +138,36 @@ export function TicketDetail() {
     navigate('/tickets');
   };
 
+  const slaCard = (
+    <section className="tk-card tk-trackc" aria-label="SLA">
+      {stamped && !open && <ResolvedStamp ticket={ticket} />}
+      <div className="tk-trk-top">
+        <LiveTimer ticket={ticket} warnPercent={rules.warnPercent} />
+        <span className="tk-spacer" />
+        <div className="tk-goal">
+          <MessageCircle size={14} aria-hidden="true" />First reply{' '}
+          {Number.isFinite(frAt) ? (
+            <b className={Number.isFinite(frDue) && frAt > frDue ? 'bad' : 'ok'}>{Number.isFinite(frDue) && frAt > frDue ? 'late' : 'met'} in {spanText(frAt - Date.parse(ticket.createdAt))}</b>
+          ) : Number.isFinite(frDue) ? (
+            <b className={Date.now() > frDue ? 'bad' : undefined}>due {whenText(frDue)}</b>
+          ) : (
+            <b>—</b>
+          )}
+          <span className="tk-muted">target {hoursText(policy.firstReplyMinutes / 60)}</span>
+        </div>
+        <div className="tk-goal"><Clock size={14} aria-hidden="true" />Resolve <b>target {hoursText(policy.resolveMinutes / 60)}</b><span className="tk-muted">{policy.clock === '24x7' ? 'round the clock' : 'working hours'}</span></div>
+      </div>
+      <TimeTrack ticket={ticket} warnPercent={rules.warnPercent} />
+    </section>
+  );
+  const conversationCard = (
+    <section className="tk-card tk-convo" aria-label="Conversation">
+      <div className="tk-convo-h"><h2>Conversation</h2><span className="tk-muted">{messages} {messages === 1 ? 'message' : 'messages'}</span></div>
+      <Thread items={thread} users={users} requester={ticket.requester} />
+      {canWrite && <Composer ticket={ticket} pauseStatuses={rules.pauseStatuses} onSent={setTicket} />}
+    </section>
+  );
+
   return (
     <div className="tk3 tk-room" data-testid="ticket-detail-page">
       <Link to="/tickets" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Tickets</Link>
@@ -179,122 +210,101 @@ export function TicketDetail() {
         )}
       </div>
 
-      <section className="tk-card tk-trackc" aria-label="SLA">
-        {stamped && !open && <ResolvedStamp ticket={ticket} />}
-        <div className="tk-trk-top">
-          <LiveTimer ticket={ticket} warnPercent={rules.warnPercent} />
-          <span className="tk-spacer" />
-          <div className="tk-goal">
-            <MessageCircle size={14} aria-hidden="true" />First reply{' '}
-            {Number.isFinite(frAt) ? (
-              <b className={Number.isFinite(frDue) && frAt > frDue ? 'bad' : 'ok'}>{Number.isFinite(frDue) && frAt > frDue ? 'late' : 'met'} in {spanText(frAt - Date.parse(ticket.createdAt))}</b>
-            ) : Number.isFinite(frDue) ? (
-              <b className={Date.now() > frDue ? 'bad' : undefined}>due {whenText(frDue)}</b>
-            ) : (
-              <b>—</b>
-            )}
-            <span className="tk-muted">target {hoursText(policy.firstReplyMinutes / 60)}</span>
+      <LayoutRecordPages slots={{ 'stage': () => slaCard, 'related:messages': () => conversationCard }} module="tickets" record={ticket as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('tickets', ticket.layoutName)} user={user}>
+        {slaCard}
+
+        <div className="tk-cols">
+          {conversationCard}
+
+          <div className="tk-side">
+            <section className="tk-card tk-box" aria-label="Handling">
+              <h2>Handling</h2>
+              <div className="tk-sgrid">
+                <div>
+                  <span className="tk-slab">Status</span>
+                  {canWrite ? (
+                    <SearchPicker
+                      label="Status"
+                      find="Find a status"
+                      testId="ticket-status-picker"
+                      value={ticket.status}
+                      options={[ticket.status, ...allowed].map((s) => ({ value: s, label: s, hue: statusHue(s), hint: s === ticket.status ? 'now' : rules.pauseStatuses.includes(s) ? 'pauses SLA' : undefined }))}
+                      footer={`Only the moves the workflow allows from ${ticket.status} are listed.`}
+                      onPick={moveTo}
+                    />
+                  ) : <StatusPill status={ticket.status} />}
+                </div>
+                <div>
+                  <span className="tk-slab">Priority</span>
+                  {canWrite ? (
+                    <SearchPicker
+                      label="Priority"
+                      find="Find a priority"
+                      testId="ticket-priority-picker"
+                      value={ticket.priority}
+                      options={PRIORITY_ORDER.map((p) => ({ value: p, label: p, hue: priorityHue(p), hint: `fix in ${hoursText(policyFor(p, slaConfigsNow()).resolveMinutes / 60)}` }))}
+                      onPick={(p) => {
+                        if (p === ticket.priority) return;
+                        apply(() => post<Ticket>(`/tickets/${ticket.id}/priority`, { priority: p as TicketPriority }), (t) => `Priority ${p}. Resolve by ${whenText(t.slaDue)}.`);
+                      }}
+                    />
+                  ) : <PriorityMark priority={ticket.priority} />}
+                </div>
+                <div>
+                  <span className="tk-slab">Owner</span>
+                  {canWrite ? (
+                    <SearchPicker
+                      label="Owner"
+                      find="Find a person"
+                      testId="ticket-owner-picker"
+                      value={ticket.ownerId ?? ''}
+                      options={[{ value: '', label: 'Unassigned' }, ...staffOf(users).map((u) => ({ value: u.id, label: u.name, lead: <UserFace user={u} /> }))]}
+                      onPick={(v) => {
+                        if (v === (ticket.ownerId ?? '')) return;
+                        apply(() => post<Ticket>(`/tickets/${ticket.id}/assign`, { ownerId: v || null }), v ? `Assigned to ${users.find((u) => u.id === v)?.name ?? 'them'}.` : 'Back in the unassigned queue.');
+                      }}
+                    />
+                  ) : owner ? <span className="tk-owner"><UserFace user={owner} />{owner.name}</span> : <span className="tk-muted">Unassigned</span>}
+                </div>
+              </div>
+            </section>
+
+            <section className="tk-card tk-box" aria-label="Customer">
+              <h2>Customer</h2>
+              <div className="tk-cust">
+                <i className="tk-cav">{ticket.requester.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</i>
+                <div>
+                  {contact ? <Link to={`/contacts/${contact.id}`} className="tk-link">{contact.name}</Link> : <b>{ticket.requester}</b>}
+                  <span className="tk-muted">{account ? <Link to={`/accounts/${account.id}`} className="tk-link-soft">{account.name}</Link> : 'Individual customer'}</span>
+                </div>
+              </div>
+              {others.length > 0 && (
+                <div className="tk-minis">
+                  <span className="tk-slab">Other tickets from {ticket.requester.split(' ')[0]}</span>
+                  {others.slice(0, 4).map((o) => (
+                    <Link key={o.id} to={`/tickets/${o.id}`} className="tk-mini"><span>{ticketRef(o)} {o.subject}</span><StatusPill status={o.status} /></Link>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="tk-card tk-box" aria-label="Details">
+              <h2>Details</h2>
+              <dl className="tk-kv">
+                <div><dt>Category</dt><dd>{ticket.category || '—'}</dd></div>
+                <div><dt>Channel</dt><dd>{ticket.channel ? <ChannelMark channel={ticket.channel} /> : '—'}</dd></div>
+                <div><dt>Created</dt><dd>{whenText(ticket.createdAt)}</dd></div>
+                <div><dt>SLA</dt><dd>{ticket.priority} · {policy.clock === '24x7' ? 'round the clock' : 'working hours'}</dd></div>
+                {ticket.layoutName && <div><dt>Layout</dt><dd>{ticket.layoutName}</dd></div>}
+              </dl>
+              {ticket.attachments.length > 0 && (
+                <div className="tk-files">{ticket.attachments.map((f) => <span key={f.id} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}</span>)}</div>
+              )}
+              <CustomFieldsSection module="tickets" target="detail" mode="view" values={ticket.customFields ?? {}} onChange={() => {}} />
+            </section>
           </div>
-          <div className="tk-goal"><Clock size={14} aria-hidden="true" />Resolve <b>target {hoursText(policy.resolveMinutes / 60)}</b><span className="tk-muted">{policy.clock === '24x7' ? 'round the clock' : 'working hours'}</span></div>
         </div>
-        <TimeTrack ticket={ticket} warnPercent={rules.warnPercent} />
-      </section>
-
-      <div className="tk-cols">
-        <section className="tk-card tk-convo" aria-label="Conversation">
-          <div className="tk-convo-h"><h2>Conversation</h2><span className="tk-muted">{messages} {messages === 1 ? 'message' : 'messages'}</span></div>
-          <Thread items={thread} users={users} requester={ticket.requester} />
-          {canWrite && <Composer ticket={ticket} pauseStatuses={rules.pauseStatuses} onSent={setTicket} />}
-        </section>
-
-        <div className="tk-side">
-          <section className="tk-card tk-box" aria-label="Handling">
-            <h2>Handling</h2>
-            <div className="tk-sgrid">
-              <div>
-                <span className="tk-slab">Status</span>
-                {canWrite ? (
-                  <SearchPicker
-                    label="Status"
-                    find="Find a status"
-                    testId="ticket-status-picker"
-                    value={ticket.status}
-                    options={[ticket.status, ...allowed].map((s) => ({ value: s, label: s, hue: statusHue(s), hint: s === ticket.status ? 'now' : rules.pauseStatuses.includes(s) ? 'pauses SLA' : undefined }))}
-                    footer={`Only the moves the workflow allows from ${ticket.status} are listed.`}
-                    onPick={moveTo}
-                  />
-                ) : <StatusPill status={ticket.status} />}
-              </div>
-              <div>
-                <span className="tk-slab">Priority</span>
-                {canWrite ? (
-                  <SearchPicker
-                    label="Priority"
-                    find="Find a priority"
-                    testId="ticket-priority-picker"
-                    value={ticket.priority}
-                    options={PRIORITY_ORDER.map((p) => ({ value: p, label: p, hue: priorityHue(p), hint: `fix in ${hoursText(policyFor(p, slaConfigsNow()).resolveMinutes / 60)}` }))}
-                    onPick={(p) => {
-                      if (p === ticket.priority) return;
-                      apply(() => post<Ticket>(`/tickets/${ticket.id}/priority`, { priority: p as TicketPriority }), (t) => `Priority ${p}. Resolve by ${whenText(t.slaDue)}.`);
-                    }}
-                  />
-                ) : <PriorityMark priority={ticket.priority} />}
-              </div>
-              <div>
-                <span className="tk-slab">Owner</span>
-                {canWrite ? (
-                  <SearchPicker
-                    label="Owner"
-                    find="Find a person"
-                    testId="ticket-owner-picker"
-                    value={ticket.ownerId ?? ''}
-                    options={[{ value: '', label: 'Unassigned' }, ...staffOf(users).map((u) => ({ value: u.id, label: u.name, lead: <UserFace user={u} /> }))]}
-                    onPick={(v) => {
-                      if (v === (ticket.ownerId ?? '')) return;
-                      apply(() => post<Ticket>(`/tickets/${ticket.id}/assign`, { ownerId: v || null }), v ? `Assigned to ${users.find((u) => u.id === v)?.name ?? 'them'}.` : 'Back in the unassigned queue.');
-                    }}
-                  />
-                ) : owner ? <span className="tk-owner"><UserFace user={owner} />{owner.name}</span> : <span className="tk-muted">Unassigned</span>}
-              </div>
-            </div>
-          </section>
-
-          <section className="tk-card tk-box" aria-label="Customer">
-            <h2>Customer</h2>
-            <div className="tk-cust">
-              <i className="tk-cav">{ticket.requester.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</i>
-              <div>
-                {contact ? <Link to={`/contacts/${contact.id}`} className="tk-link">{contact.name}</Link> : <b>{ticket.requester}</b>}
-                <span className="tk-muted">{account ? <Link to={`/accounts/${account.id}`} className="tk-link-soft">{account.name}</Link> : 'Individual customer'}</span>
-              </div>
-            </div>
-            {others.length > 0 && (
-              <div className="tk-minis">
-                <span className="tk-slab">Other tickets from {ticket.requester.split(' ')[0]}</span>
-                {others.slice(0, 4).map((o) => (
-                  <Link key={o.id} to={`/tickets/${o.id}`} className="tk-mini"><span>{ticketRef(o)} {o.subject}</span><StatusPill status={o.status} /></Link>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="tk-card tk-box" aria-label="Details">
-            <h2>Details</h2>
-            <dl className="tk-kv">
-              <div><dt>Category</dt><dd>{ticket.category || '—'}</dd></div>
-              <div><dt>Channel</dt><dd>{ticket.channel ? <ChannelMark channel={ticket.channel} /> : '—'}</dd></div>
-              <div><dt>Created</dt><dd>{whenText(ticket.createdAt)}</dd></div>
-              <div><dt>SLA</dt><dd>{ticket.priority} · {policy.clock === '24x7' ? 'round the clock' : 'working hours'}</dd></div>
-              {ticket.layoutName && <div><dt>Layout</dt><dd>{ticket.layoutName}</dd></div>}
-            </dl>
-            {ticket.attachments.length > 0 && (
-              <div className="tk-files">{ticket.attachments.map((f) => <span key={f.id} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}</span>)}</div>
-            )}
-            <CustomFieldsSection module="tickets" target="detail" mode="view" values={ticket.customFields ?? {}} onChange={() => {}} />
-          </section>
-        </div>
-      </div>
+      </LayoutRecordPages>
 
       {resolving && (
         <ResolveDialog

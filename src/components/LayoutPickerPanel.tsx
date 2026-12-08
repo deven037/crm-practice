@@ -1,10 +1,40 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllSync } from '../data/store';
+import { apiFetch } from '../data/apiFetch';
 import { AutoFlowProcess, CustomFieldModule, PageLayout } from '../types';
 import { SlideOver } from './SlideOver';
 import { useAuth } from '../auth/AuthContext';
 
+/** GET /pageLayouts/choices/:module: the layouts this person may choose on New, by category, in the admin's order. */
+export interface LayoutChoices {
+  groups: { category: { id: string; name: string; color?: string }; layouts: { id: string; name: string; description?: string; products?: string[]; isDefault?: boolean }[] }[];
+  defaultId: string | null;
+  /** Only one choice: the form opens straight away. */
+  skip: boolean;
+}
+
+const NOUN: Record<CustomFieldModule, string> = {
+  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', tickets: 'ticket', campaigns: 'campaign', quotes: 'quote',
+};
+
+/** The store's layouts as one group: used when the server cannot be asked (offline or an older server). */
+export function choicesFromStore(module: CustomFieldModule): LayoutChoices {
+  const layouts = [...getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === module)]
+    .filter((l) => (l as PageLayout & { active?: boolean }).active !== false)
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  return {
+    groups: layouts.length ? [{ category: { id: 'all', name: 'Layouts' }, layouts: layouts.map((l) => ({ id: l.id, name: l.name, isDefault: l.isDefault })) }] : [],
+    defaultId: layouts.find((l) => l.isDefault)?.id ?? layouts[0]?.id ?? null,
+    skip: layouts.length <= 1,
+  };
+}
+
+/**
+ * Choose a layout (design/v3/page-layout.html): opened by New in every module. Layouts show under their
+ * category; the default is marked. The record keeps the layout it was made with. With only one choice
+ * (and no AutoFlow process to offer) it opens the form straight away and never shows.
+ */
 export function LayoutPickerPanel({
   module,
   basePath,
@@ -16,18 +46,35 @@ export function LayoutPickerPanel({
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const layouts = [...getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === module)].sort(
-    (a, b) => Number(b.isDefault) - Number(a.isDefault)
-  );
+  const [choices, setChoices] = useState<LayoutChoices | null>(null);
   const autoFlows = getAllSync<AutoFlowProcess>('autoFlowProcesses').filter(
     (p) => p.targetModule === module && p.status === 'published' && (!user || p.allowedRoles.includes(user.role))
   );
+  const noun = NOUN[module];
+
+  const open = (layoutId: string | null) => {
+    onClose();
+    navigate(`${basePath}/new${layoutId ? `?layout=${encodeURIComponent(layoutId)}` : ''}`);
+  };
 
   useEffect(() => {
+    let live = true;
+    const use = (c: LayoutChoices) => {
+      if (!live) return;
+      if (c.skip && autoFlows.length === 0) open(c.defaultId);
+      else setChoices(c);
+    };
+    apiFetch<LayoutChoices>(`/pageLayouts/choices/${module}`).then(use, () => use(choicesFromStore(module)));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [module]);
+
+  useEffect(() => {
+    if (!choices) return;
     const opener = document.activeElement;
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
     const controls = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), [tabindex="0"]') ?? []);
-    controls()[0]?.focus();
+    (dialog?.querySelector<HTMLElement>('.lp-row.def') ?? controls()[0])?.focus();
     const trap = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
       const items = controls();
@@ -43,12 +90,10 @@ export function LayoutPickerPanel({
       document.removeEventListener('keydown', trap);
       if (opener instanceof HTMLElement) opener.focus();
     };
-  }, []);
+  }, [choices]);
 
-  const choose = (layout: PageLayout) => {
-    onClose();
-    navigate(`${basePath}/new?layout=${layout.id}`);
-  };
+  if (!choices) return null;
+  const count = choices.groups.reduce((n, g) => n + g.layouts.length, 0);
 
   const chooseAutoFlow = (process: AutoFlowProcess) => {
     onClose();
@@ -57,45 +102,64 @@ export function LayoutPickerPanel({
 
   return (
     <SlideOver title="Choose a layout" onClose={onClose} side="right" testId="layout-picker-panel">
-      <p className="muted" style={{ marginTop: 0 }}>
-        Pick the layout to use for this new record.
+      <p className="muted lp-intro">
+        Pick how this {noun} is laid out. It keeps that layout for good: its form, its record page and its other pages.
       </p>
-      <div className="layout-picker-list">
-        {layouts.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            className="layout-picker-item"
-            data-testid={`layout-picker-item-${l.id}`}
-            onClick={() => choose(l)}
-          >
-            <span className="layout-picker-item-name">{l.name}</span>
-            <span className="muted">
-              {l.tabs.length} tab{l.tabs.length === 1 ? '' : 's'}
-              {l.isDefault ? ' · Default' : ''}
-            </span>
+      <div className="lp-sheet" data-testid="layout-picker-sheet">
+        <div className="lp-head">
+          Layouts<span className="mono">{count} option{count === 1 ? '' : 's'}</span>
+        </div>
+        {count === 0 && (
+          <button type="button" className="lp-row def" data-testid="layout-picker-standard" onClick={() => open(null)}>
+            <span className="lp-radio" aria-hidden="true" />
+            <span className="lp-txt"><b>Standard form</b><small>No layout is offered to you, so the {noun} gets the standard one.</small></span>
           </button>
+        )}
+        {choices.groups.map((g) => (
+          <div key={g.category.id} className="lp-group" role="group" aria-label={g.category.name}>
+            <div className="lp-grp" style={{ ['--c' as string]: g.category.color ?? '#8a93a6' }}>
+              <i aria-hidden="true" />{g.category.name}<span className="mono">{g.layouts.length}</span>
+            </div>
+            {g.layouts.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                className={`lp-row${l.id === choices.defaultId ? ' def' : ''}`}
+                data-testid={`layout-picker-item-${l.id}`}
+                onClick={() => open(l.id)}
+              >
+                <span className="lp-radio" aria-hidden="true" />
+                <span className="lp-txt">
+                  <b>
+                    {l.name}
+                    {l.isDefault && <span className="lp-def">Default</span>}
+                  </b>
+                  {(l.description || l.products?.length) ? (
+                    <small>{[l.description, l.products?.length ? l.products.join(', ') : ''].filter(Boolean).join(' · ')}</small>
+                  ) : null}
+                </span>
+              </button>
+            ))}
+          </div>
         ))}
       </div>
 
       {autoFlows.length > 0 && (
         <>
-          <p className="muted" style={{ marginTop: 20 }}>
-            Or use an AutoFlow process — a guided, multi-step flow instead of a single form.
+          <p className="muted lp-intro" style={{ marginTop: 20 }}>
+            Or use an AutoFlow process: a guided, step-by-step flow instead of a single form.
           </p>
-          <div className="layout-picker-list">
+          <div className="lp-sheet">
             {autoFlows.map((p) => (
               <button
                 key={p.id}
                 type="button"
-                className="layout-picker-item"
+                className="lp-row"
                 data-testid={`autoflow-picker-item-${p.id}`}
                 onClick={() => chooseAutoFlow(p)}
               >
-                <span className="layout-picker-item-name">{p.name}</span>
-                <span className="muted">
-                  {p.nodes.length} step{p.nodes.length === 1 ? '' : 's'} · AutoFlow
-                </span>
+                <span className="lp-radio" aria-hidden="true" />
+                <span className="lp-txt"><b>{p.name}</b><small>{p.nodes.length} step{p.nodes.length === 1 ? '' : 's'} · AutoFlow</small></span>
               </button>
             ))}
           </div>

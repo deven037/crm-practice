@@ -14,6 +14,7 @@ import { UserFace } from './tickets/ticketBits';
 import { needsApproval, overLimit } from './quotes/quoteMath';
 import { canWriteQuotes, dayText, firstYearOf, isDecided, mayApprove, moneyShort, quoteHue, quoteSettingsNow, shortDay } from './quotes/quoteLogic';
 import { QuotePaper, QuoteStatusPill, RejectDialog } from './quotes/quoteBits';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
@@ -168,6 +169,12 @@ export function QuoteDetail() {
     actions = <><button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="revise-quote" onClick={() => transition('Draft')}><Undo2 size={15} aria-hidden="true" /> Revise and send again</button><p className="pq-small pq-muted">Goes back to Draft with a new validity date.</p></>;
   }
 
+  const paperCard = (
+    <div className="pq-paper-col">
+      <QuotePaper quote={quote} account={account} contactName={contact?.name} deal={deal} owner={owner} settings={settings} stampFresh={stampFresh} />
+    </div>
+  );
+
   return (
     <div className="pq3" data-testid="quote-detail-page">
       <Link to="/quotes" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All quotes</Link>
@@ -193,62 +200,62 @@ export function QuoteDetail() {
         </div>
       </div>
 
-      <div className="pq-qp">
-        <div className="pq-paper-col">
-          <QuotePaper quote={quote} account={account} contactName={contact?.name} deal={deal} owner={owner} settings={settings} stampFresh={stampFresh} />
-        </div>
-        <aside className="pq-stack">
-          <section className="pq-card-box pq-box">
-            <h2>Status</h2>
-            <div className="pq-trk">
-              {steps.map((s, i) => (
-                <div key={s.label + i} className={classNames('pq-st', i < reached && 'done', i === reached && 'done now', i > reached && 'off')} style={{ '--c': s.hue } as CSSProperties}>
-                  <i>{i <= reached && (i === 2 && quote.status !== 'Accepted' ? <X size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />)}</i>
-                  <div><b>{s.label}</b><small>{i <= reached && s.at ? `${shortDay(s.at)} · ` : ''}{s.sub}</small></div>
-                </div>
-              ))}
-            </div>
-            {actions && <div className="pq-sacts">{actions}</div>}
-          </section>
-
-          {needs && (
-            <section className="pq-card-box pq-box pq-appr" data-testid="quote-approval">
-              <div className="pq-box-h"><h2>Discount approval</h2>
-                {quote.approval === 'approved' ? <span className="pq-apb ok"><ShieldCheck size={14} aria-hidden="true" />Approved</span> : quote.approval === 'waiting' ? <span className="pq-apb"><ShieldCheck size={14} aria-hidden="true" />Waiting</span> : null}
+      <LayoutRecordPages slots={{ 'related:lines': () => paperCard }} module="quotes" record={quote as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('quotes', undefined)} user={user}>
+        <div className="pq-qp">
+          {paperCard}
+          <aside className="pq-stack">
+            <section className="pq-card-box pq-box">
+              <h2>Status</h2>
+              <div className="pq-trk">
+                {steps.map((s, i) => (
+                  <div key={s.label + i} className={classNames('pq-st', i < reached && 'done', i === reached && 'done now', i > reached && 'off')} style={{ '--c': s.hue } as CSSProperties}>
+                    <i>{i <= reached && (i === 2 && quote.status !== 'Accepted' ? <X size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />)}</i>
+                    <div><b>{s.label}</b><small>{i <= reached && s.at ? `${shortDay(s.at)} · ` : ''}{s.sub}</small></div>
+                  </div>
+                ))}
               </div>
-              <ul>{over.map((l) => <li key={l.id}><span>{l.productName}</span><span className="pq-dz over">−{l.discountPct}%</span></li>)}</ul>
-              <div className="pq-who2">
-                {approver ? <UserFace user={approver} large /> : <i className="tk-cav sm">A</i>}
-                <div><b>{approver?.name ?? 'Any admin'}</b><small>approves discounts above {settings.discountLimit}%{quote.approvedBy ? ` · approved by ${quote.approvedBy}` : ''}</small></div>
-              </div>
-              {quote.status === 'Draft' && quote.approval === 'waiting' && canDecide && (
-                <div className="pq-two">
-                  <button type="button" className="btn" disabled={busy} data-testid="approve-quote" onClick={() => approval('approve')}><Check size={15} aria-hidden="true" /> Approve</button>
-                  <button type="button" className="btn" disabled={busy} data-testid="return-quote" onClick={() => approval('return')}><Undo2 size={15} aria-hidden="true" /> Send back</button>
-                </div>
-              )}
+              {actions && <div className="pq-sacts">{actions}</div>}
             </section>
-          )}
 
-          <section className="pq-card-box pq-box">
-            <h2>Linked</h2>
-            <dl className="pq-kv">
-              <div><dt>Account</dt><dd>{account ? <Link to={`/accounts/${account.id}`} className="tk-link">{account.name}</Link> : '—'}</dd></div>
-              <div><dt>Deal</dt><dd>{deal ? <><Link to={`/deals/${deal.id}`} className="tk-link">{deal.name}</Link><span className="pq-tag">{deal.stage}</span></> : <span className="pq-muted">None</span>}</dd></div>
-              <div><dt>Owner</dt><dd>{owner ? <><UserFace user={owner} />{owner.name}</> : '—'}</dd></div>
-              <div><dt>Valid until</dt><dd>{dayText(quote.validUntil)}</dd></div>
-            </dl>
-          </section>
+            {needs && (
+              <section className="pq-card-box pq-box pq-appr" data-testid="quote-approval">
+                <div className="pq-box-h"><h2>Discount approval</h2>
+                  {quote.approval === 'approved' ? <span className="pq-apb ok"><ShieldCheck size={14} aria-hidden="true" />Approved</span> : quote.approval === 'waiting' ? <span className="pq-apb"><ShieldCheck size={14} aria-hidden="true" />Waiting</span> : null}
+                </div>
+                <ul>{over.map((l) => <li key={l.id}><span>{l.productName}</span><span className="pq-dz over">−{l.discountPct}%</span></li>)}</ul>
+                <div className="pq-who2">
+                  {approver ? <UserFace user={approver} large /> : <i className="tk-cav sm">A</i>}
+                  <div><b>{approver?.name ?? 'Any admin'}</b><small>approves discounts above {settings.discountLimit}%{quote.approvedBy ? ` · approved by ${quote.approvedBy}` : ''}</small></div>
+                </div>
+                {quote.status === 'Draft' && quote.approval === 'waiting' && canDecide && (
+                  <div className="pq-two">
+                    <button type="button" className="btn" disabled={busy} data-testid="approve-quote" onClick={() => approval('approve')}><Check size={15} aria-hidden="true" /> Approve</button>
+                    <button type="button" className="btn" disabled={busy} data-testid="return-quote" onClick={() => approval('return')}><Undo2 size={15} aria-hidden="true" /> Send back</button>
+                  </div>
+                )}
+              </section>
+            )}
 
-          <section className="pq-card-box pq-box">
-            <h2>History</h2>
-            <div className="pq-hist">
-              {[...(quote.history ?? [])].reverse().map((e, i) => <div key={i}><time>{shortDay(e.at)}</time><span>{e.text}</span></div>)}
-              {!quote.history?.length && <p className="pq-muted">No history yet.</p>}
-            </div>
-          </section>
-        </aside>
-      </div>
+            <section className="pq-card-box pq-box">
+              <h2>Linked</h2>
+              <dl className="pq-kv">
+                <div><dt>Account</dt><dd>{account ? <Link to={`/accounts/${account.id}`} className="tk-link">{account.name}</Link> : '—'}</dd></div>
+                <div><dt>Deal</dt><dd>{deal ? <><Link to={`/deals/${deal.id}`} className="tk-link">{deal.name}</Link><span className="pq-tag">{deal.stage}</span></> : <span className="pq-muted">None</span>}</dd></div>
+                <div><dt>Owner</dt><dd>{owner ? <><UserFace user={owner} />{owner.name}</> : '—'}</dd></div>
+                <div><dt>Valid until</dt><dd>{dayText(quote.validUntil)}</dd></div>
+              </dl>
+            </section>
+
+            <section className="pq-card-box pq-box">
+              <h2>History</h2>
+              <div className="pq-hist">
+                {[...(quote.history ?? [])].reverse().map((e, i) => <div key={i}><time>{shortDay(e.at)}</time><span>{e.text}</span></div>)}
+                {!quote.history?.length && <p className="pq-muted">No history yet.</p>}
+              </div>
+            </section>
+          </aside>
+        </div>
+      </LayoutRecordPages>
 
       {rejecting && <RejectDialog who={customer} onCancel={() => setRejecting(false)} onConfirm={(reason, note) => transition('Rejected', reason, note || undefined)} />}
       {deleting && (

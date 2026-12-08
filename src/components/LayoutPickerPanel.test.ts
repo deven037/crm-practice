@@ -7,11 +7,13 @@ const harness = vi.hoisted(() => ({ effects: [] as (() => void | (() => void))[]
 vi.mock('react', async (original) => ({
   ...await original<typeof import('react')>(),
   useEffect: (effect: () => void | (() => void)) => { harness.effects.push(effect); },
+  useState: (initial: unknown) => [initial === null ? { groups: [{ category: { id: 'c', name: 'Retail' }, layouts: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }], defaultId: 'a', skip: false } : initial, () => {}],
 }));
 vi.mock('react-dom', () => ({ createPortal: (children: import('react').ReactNode) => children }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { role: 'admin' } }) }));
 vi.mock('../data/store', () => ({ getAllSync: () => [] }));
+vi.mock('../data/apiFetch', () => ({ apiFetch: () => new Promise(() => {}) }));
 afterEach(() => { vi.unstubAllGlobals(); harness.effects = []; });
 
 describe('LayoutPickerPanel keyboard lifecycle', () => {
@@ -27,7 +29,7 @@ describe('LayoutPickerPanel keyboard lifecycle', () => {
     vi.stubGlobal('document', {
       body: {},
       get activeElement() { return active; },
-      querySelector: () => ({ querySelectorAll: () => controls, contains: (value: Control) => controls.includes(value) }),
+      querySelector: () => ({ querySelector: () => null, querySelectorAll: () => controls, contains: (value: Control) => controls.includes(value) }),
       addEventListener: add, removeEventListener: remove,
     });
     const onClose = vi.fn();
@@ -35,7 +37,8 @@ describe('LayoutPickerPanel keyboard lifecycle', () => {
     const picker = LayoutPickerPanel({ module: 'contacts', basePath: '/contacts', onClose });
     if (!isValidElement<Parameters<typeof SlideOver>[0]>(picker) || picker.type !== SlideOver) throw new Error('Picker must render SlideOver');
     SlideOver(picker.props);
-    expect(harness.effects).toHaveLength(2);
+    // The fetch for the choices, the focus trap and SlideOver's own.
+    expect(harness.effects).toHaveLength(3);
     const cleanups = harness.effects.map((effect) => effect());
     expect(active).toBe(close);
     const key = (value: string, shiftKey = false) => {

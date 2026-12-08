@@ -26,6 +26,16 @@ import {
   SlaConfig,
   SlaRules,
   StatusCodeSet,
+  SetupDraft,
+  SetupVersion,
+  RecordType,
+  OrgUnit,
+  SetupRule,
+  BinEntry,
+  ApprovalRequest,
+  BankPolicies,
+  LayoutCategory,
+  LayoutVersion,
   TaskItem,
   Ticket,
   User,
@@ -69,8 +79,8 @@ export class Collection<T extends { id: string }> {
     return this.items;
   }
 
-  list(query: ListQuery = {}): ListResult<T> {
-    let rows = [...this.items];
+  list(query: ListQuery = {}, keep?: (item: T) => boolean): ListResult<T> {
+    let rows = keep ? this.items.filter(keep) : [...this.items];
 
     // Free-text search across the collection's searchable fields.
     if (query.q) {
@@ -152,6 +162,7 @@ export class Collection<T extends { id: string }> {
 export const COLLECTION_NAMES = [
   'users', 'leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes', 'tasks', 'meetings',
   'activities', 'notifications', 'customFieldDefs', 'layouts', 'pageLayouts', 'roleDefs', 'assignmentRules',
+  'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
@@ -178,6 +189,16 @@ export class Store {
   assignmentRules = new Collection<AssignmentRule>('assignmentRules', ['name']);
   dedupeRules = new Collection<DedupeRule>('dedupeRules', ['name']);
   statusCodeSets = new Collection<StatusCodeSet>('statusCodeSets', ['name']);
+  setupDrafts = new Collection<SetupDraft>('setupDrafts');
+  setupVersions = new Collection<SetupVersion>('setupVersions');
+  recordTypes = new Collection<RecordType>('recordTypes', ['name']);
+  orgUnits = new Collection<OrgUnit>('orgUnits', ['name']);
+  setupRules = new Collection<SetupRule>('setupRules', ['name']);
+  recycleBin = new Collection<BinEntry>('recycleBin', ['label']);
+  layoutCategories = new Collection<LayoutCategory>('layoutCategories', ['name']);
+  layoutVersions = new Collection<LayoutVersion>('layoutVersions', []);
+  approvals = new Collection<ApprovalRequest>('approvals', ['label']);
+  policies = new Collection<BankPolicies>('policies', []);
   slaConfigs = new Collection<SlaConfig>('slaConfigs', []);
   slaRules = new Collection<SlaRules>('slaRules', []);
   quoteSettings = new Collection<QuoteSettings>('quoteSettings', []);
@@ -211,6 +232,16 @@ export class Store {
     this.assignmentRules.seed(data.assignmentRules);
     this.dedupeRules.seed(data.dedupeRules);
     this.statusCodeSets.seed(data.statusCodeSets);
+    this.setupDrafts.seed(data.setupDrafts);
+    this.setupVersions.seed(data.setupVersions);
+    this.recordTypes.seed(data.recordTypes);
+    this.orgUnits.seed(data.orgUnits);
+    this.setupRules.seed(data.setupRules);
+    this.recycleBin.seed([]);
+    this.layoutCategories.seed(data.layoutCategories);
+    this.layoutVersions.seed([]);
+    this.approvals.seed([]);
+    this.policies.seed([]);
     this.slaConfigs.seed(data.slaConfigs);
     this.slaRules.seed(data.slaRules);
     this.quoteSettings.seed(data.quoteSettings);

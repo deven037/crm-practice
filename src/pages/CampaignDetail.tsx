@@ -17,6 +17,7 @@ import {
   canWriteCampaigns, channelHue, dayOffset, dayShort, expectedSpend, paceText, roiText, runDays, statsFor, stoppedAt, weeksOf,
 } from './campaigns/campaignLogic';
 import { CampaignStatusPill, ChannelBadge, ChannelChip, GoalRing, hue } from './campaigns/campaignBits';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 type Stage = 'Leads' | 'Reached' | 'Deals' | 'Won';
 const STEPS = ['Planned', 'Active', 'Completed'];
@@ -157,6 +158,51 @@ export function CampaignDetail() {
     }
   };
 
+  const figuresCard = (
+    <div className="cp-figs">
+      <div className="pq-card-box cp-fig" style={hue(col)}>
+        <span className="pq-lab">Spent</span>
+        <b data-testid="campaign-spent">{moneyShort(s.spent)}</b>
+        <div className={classNames('cp-gauge', share > 1 && 'over')} style={{ '--w': `${Math.min(1, share) * 100}%`, '--p': `${expect * 100}%` } as CSSProperties}
+          title={c.status === 'Active' ? 'The line is where spend should be by today' : undefined}>
+          <i />{c.status === 'Active' && <em />}
+        </div>
+        <small>{share > 1 ? `${money(s.spent - c.budget)} over the ${moneyShort(c.budget)} budget` : `of ${moneyShort(c.budget)}${paceWord ? ` · ${paceWord}` : ''}`}</small>
+      </div>
+      <div className="pq-card-box cp-fig">
+        <span className="pq-lab">Leads</span>
+        <div className="cp-ringf">
+          <GoalRing value={s.leads.length} max={c.targetLeads || s.leads.length} color={col} />
+          <div><b>{s.leads.length}</b><small>{c.targetLeads ? `of ${c.targetLeads} wanted` : 'no goal set'}</small></div>
+        </div>
+      </div>
+      <div className="pq-card-box cp-fig">
+        <span className="pq-lab">Cost per lead</span>
+        <b>{s.cpl === null ? '—' : money(s.cpl)}</b>
+        <small>{s.plannedCpl === null ? 'No goal set' : s.cpl === null ? `Planned: ${money(s.plannedCpl)}` : s.cpl <= s.plannedCpl ? `Under the planned ${money(s.plannedCpl)}` : `Above the planned ${money(s.plannedCpl)}`}</small>
+      </div>
+      <div className="pq-card-box cp-fig">
+        <span className="pq-lab">Return</span>
+        <b className={classNames(s.roi !== null && s.roi < 1 && 'cp-lo')} data-testid="campaign-roi">{roiText(s.roi)}</b>
+        <small>{s.won.length ? `${moneyShort(s.wonValue)} won from ${plural(s.won.length, 'deal')}` : 'No deals won yet'}</small>
+      </div>
+    </div>
+  );
+  const historyCard = (
+    <section className="pq-card-box pq-box" data-testid="campaign-history">
+      <h2>History</h2>
+      <div className="cp-hist">
+        {history.length === 0 && <p className="pq-muted">Nothing yet.</p>}
+        {history.map((h, i) => (
+          <div key={`${h.at}-${i}`}>
+            <small>{shortDay(h.at)}</small>
+            <span>{h.amount !== undefined ? <><b>{money(h.amount)}</b> {h.text.replace(/^Spend logged/, 'spend logged')}</> : h.text}<small> · {h.by}</small></span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
   return (
     <div className="pq3 cp3" data-testid="campaign-detail-page">
       <Link to="/campaigns" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All campaigns</Link>
@@ -202,119 +248,83 @@ export function CampaignDetail() {
         </div>
       )}
 
-      <section className="pq-card-box cp-strip" style={hue(col)}>
-        <div className="cp-strip-h"><h2>Leads each week</h2><span className="pq-muted">{plural(s.leads.length, 'lead')} so far</span><span className="cp-pace">{pace}</span></div>
-        <div className="cp-weeks" data-testid="campaign-weeks">
-          {Array.from({ length: weeks.n }, (_, i) => (i < weeks.done ? (
-            <span key={i} className={classNames('cp-wk', c.status === 'Active' && i === weeks.done - 1 && 'now')} style={{ '--h': `${(weeks.vals[i] / most) * 100}%` } as CSSProperties} title={`Week ${i + 1}: ${plural(weeks.vals[i], 'lead')}`}>
-              <i style={{ animationDelay: `${Math.min(i, 30) * 30}ms` }} /><b>{weeks.vals[i]}</b>
-            </span>
-          ) : (
-            <span key={i} className="cp-wk future" title={`Week ${i + 1}: still to come`}><i /></span>
-          )))}
-        </div>
-        <div className="cp-wl"><span>{dayShort(c.startDate)}</span>{c.status === 'Active' && weeks.n > 1 && <span className="cp-wl-now" style={{ left: `${(weeks.done / weeks.n) * 100}%` }}>Today</span>}<span>{dayShort(c.endDate)}</span></div>
-      </section>
-
-      <div className="cp-figs">
-        <div className="pq-card-box cp-fig" style={hue(col)}>
-          <span className="pq-lab">Spent</span>
-          <b data-testid="campaign-spent">{moneyShort(s.spent)}</b>
-          <div className={classNames('cp-gauge', share > 1 && 'over')} style={{ '--w': `${Math.min(1, share) * 100}%`, '--p': `${expect * 100}%` } as CSSProperties}
-            title={c.status === 'Active' ? 'The line is where spend should be by today' : undefined}>
-            <i />{c.status === 'Active' && <em />}
+      <LayoutRecordPages slots={{ 'figures': () => figuresCard, 'history': () => historyCard }} module="campaigns" record={c as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('campaigns', c.layoutName)} user={user}>
+        <section className="pq-card-box cp-strip" style={hue(col)}>
+          <div className="cp-strip-h"><h2>Leads each week</h2><span className="pq-muted">{plural(s.leads.length, 'lead')} so far</span><span className="cp-pace">{pace}</span></div>
+          <div className="cp-weeks" data-testid="campaign-weeks">
+            {Array.from({ length: weeks.n }, (_, i) => (i < weeks.done ? (
+              <span key={i} className={classNames('cp-wk', c.status === 'Active' && i === weeks.done - 1 && 'now')} style={{ '--h': `${(weeks.vals[i] / most) * 100}%` } as CSSProperties} title={`Week ${i + 1}: ${plural(weeks.vals[i], 'lead')}`}>
+                <i style={{ animationDelay: `${Math.min(i, 30) * 30}ms` }} /><b>{weeks.vals[i]}</b>
+              </span>
+            ) : (
+              <span key={i} className="cp-wk future" title={`Week ${i + 1}: still to come`}><i /></span>
+            )))}
           </div>
-          <small>{share > 1 ? `${money(s.spent - c.budget)} over the ${moneyShort(c.budget)} budget` : `of ${moneyShort(c.budget)}${paceWord ? ` · ${paceWord}` : ''}`}</small>
-        </div>
-        <div className="pq-card-box cp-fig">
-          <span className="pq-lab">Leads</span>
-          <div className="cp-ringf">
-            <GoalRing value={s.leads.length} max={c.targetLeads || s.leads.length} color={col} />
-            <div><b>{s.leads.length}</b><small>{c.targetLeads ? `of ${c.targetLeads} wanted` : 'no goal set'}</small></div>
-          </div>
-        </div>
-        <div className="pq-card-box cp-fig">
-          <span className="pq-lab">Cost per lead</span>
-          <b>{s.cpl === null ? '—' : money(s.cpl)}</b>
-          <small>{s.plannedCpl === null ? 'No goal set' : s.cpl === null ? `Planned: ${money(s.plannedCpl)}` : s.cpl <= s.plannedCpl ? `Under the planned ${money(s.plannedCpl)}` : `Above the planned ${money(s.plannedCpl)}`}</small>
-        </div>
-        <div className="pq-card-box cp-fig">
-          <span className="pq-lab">Return</span>
-          <b className={classNames(s.roi !== null && s.roi < 1 && 'cp-lo')} data-testid="campaign-roi">{roiText(s.roi)}</b>
-          <small>{s.won.length ? `${moneyShort(s.wonValue)} won from ${plural(s.won.length, 'deal')}` : 'No deals won yet'}</small>
-        </div>
-      </div>
+          <div className="cp-wl"><span>{dayShort(c.startDate)}</span>{c.status === 'Active' && weeks.n > 1 && <span className="cp-wl-now" style={{ left: `${(weeks.done / weeks.n) * 100}%` }}>Today</span>}<span>{dayShort(c.endDate)}</span></div>
+        </section>
 
-      <div className="pq-cols">
-        <div className="pq-stack">
-          <section className="pq-card-box pq-box cp-funnel">
-            <div className="pq-box-h"><h2>From lead to won deal</h2><span className="pq-muted">Pick a stage to see who is in it</span></div>
-            <div className="cp-fun" data-testid="campaign-funnel">
-              {funnel.map(([name, v, sub], i) => {
-                const prev = i ? funnel[i - 1][1] : 0;
-                const w = Math.max(14, (v / widest) * 100);
-                return (
-                  <button key={name} type="button" className="cp-fs" aria-pressed={stage === name} data-testid={`campaign-stage-${name.toLowerCase()}`} onClick={() => { setStage(name); setShowAll(false); }}>
-                    <span className="nm">{name}<small>{sub}</small></span>
-                    <span className="bw"><span className="band" style={{ '--w': `${w}%`, '--k': `${Math.min(22, w / 6)}px`, '--c': col, filter: `saturate(${1 - i * 0.12})`, animationDelay: `${i * 60}ms` } as CSSProperties}>{v}</span></span>
-                    <span className="cv">{i > 0 && <><b>{prev ? `${Math.round((v / prev) * 100)}%` : '—'}</b>of {funnel[i - 1][0].toLowerCase()}</>}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="cp-flist" data-testid="campaign-stage-list">
-              <span className="pq-lab">{stage} · {inStage.length}</span>
-              {inStage.length === 0 && <p className="pq-muted cp-none">Nobody here yet.</p>}
-              {shown.map((r) => ('stage' in r ? (
-                <Link key={r.id} to={`/deals/${r.id}`} className="cp-li"><TrendingUp size={15} aria-hidden="true" /><span>{r.name}</span><small>{moneyShort(r.amount)} · {r.stage}</small></Link>
-              ) : (
-                <Link key={r.id} to={`/leads/${r.id}`} className="cp-li"><UserIcon size={15} aria-hidden="true" /><span>{r.name}<small> · {r.company}</small></span><small>{r.status}</small></Link>
-              )))}
-              {inStage.length > LIST_SIZE && <button type="button" className="link cp-more" onClick={() => setShowAll((x) => !x)}>{showAll ? 'Show fewer' : `Show all ${inStage.length}`}</button>}
-            </div>
-          </section>
-        </div>
-        <div className="pq-stack">
-          <section className="pq-card-box pq-box">
-            <h2>Details</h2>
-            <dl className="pq-kv">
-              <div><dt>Channel</dt><dd><ChannelChip channel={c.channel} /></dd></div>
-              <div><dt>Owner</dt><dd>{owner ? <span className="cp-who"><Face id={c.ownerId ?? ''} name={owner} small />{owner}</span> : '—'}</dd></div>
-              <div><dt>Runs</dt><dd>{dayShort(c.startDate)} to {dayText(c.endDate)}</dd></div>
-              <div><dt>Budget</dt><dd>{money(c.budget)}</dd></div>
-              <div><dt>Leads wanted</dt><dd>{c.targetLeads || '—'}</dd></div>
-              {c.audience && <div><dt>For</dt><dd>{c.audience}</dd></div>}
-              <div><dt>Created</dt><dd>{dayText(c.createdAt)}</dd></div>
-              {c.layoutName && <div><dt>Layout</dt><dd>{c.layoutName}</dd></div>}
-            </dl>
-            <CustomFieldsSection module="campaigns" target="detail" mode="view" values={c.customFields ?? {}} />
-          </section>
-          {canWrite && (c.status === 'Active' || c.status === 'Completed') && (
-            <section className="pq-card-box pq-box">
-              <h2 className="cp-h-tight">Log spend</h2>
-              <p className="pq-muted pq-small cp-h-sub">Add what was paid out, such as an invoice from the agency.</p>
-              <div className="cp-spend">
-                <input className="input cp-amt" inputMode="decimal" value={spendText} placeholder="Amount" aria-label="Amount spent" data-testid="campaign-spend-input"
-                  onChange={(e) => setSpendText(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') addSpend(); }} />
-                <button type="button" className="btn" disabled={busy || !(spendAmount > 0)} data-testid="campaign-spend-add" onClick={addSpend}>Add</button>
+        {figuresCard}
+
+        <div className="pq-cols">
+          <div className="pq-stack">
+            <section className="pq-card-box pq-box cp-funnel">
+              <div className="pq-box-h"><h2>From lead to won deal</h2><span className="pq-muted">Pick a stage to see who is in it</span></div>
+              <div className="cp-fun" data-testid="campaign-funnel">
+                {funnel.map(([name, v, sub], i) => {
+                  const prev = i ? funnel[i - 1][1] : 0;
+                  const w = Math.max(14, (v / widest) * 100);
+                  return (
+                    <button key={name} type="button" className="cp-fs" aria-pressed={stage === name} data-testid={`campaign-stage-${name.toLowerCase()}`} onClick={() => { setStage(name); setShowAll(false); }}>
+                      <span className="nm">{name}<small>{sub}</small></span>
+                      <span className="bw"><span className="band" style={{ '--w': `${w}%`, '--k': `${Math.min(22, w / 6)}px`, '--c': col, filter: `saturate(${1 - i * 0.12})`, animationDelay: `${i * 60}ms` } as CSSProperties}>{v}</span></span>
+                      <span className="cv">{i > 0 && <><b>{prev ? `${Math.round((v / prev) * 100)}%` : '—'}</b>of {funnel[i - 1][0].toLowerCase()}</>}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <input className="input cp-note-in" value={spendNote} maxLength={200} placeholder="What it was for (optional)" aria-label="What the spend was for" onChange={(e) => setSpendNote(e.target.value)} />
+              <div className="cp-flist" data-testid="campaign-stage-list">
+                <span className="pq-lab">{stage} · {inStage.length}</span>
+                {inStage.length === 0 && <p className="pq-muted cp-none">Nobody here yet.</p>}
+                {shown.map((r) => ('stage' in r ? (
+                  <Link key={r.id} to={`/deals/${r.id}`} className="cp-li"><TrendingUp size={15} aria-hidden="true" /><span>{r.name}</span><small>{moneyShort(r.amount)} · {r.stage}</small></Link>
+                ) : (
+                  <Link key={r.id} to={`/leads/${r.id}`} className="cp-li"><UserIcon size={15} aria-hidden="true" /><span>{r.name}<small> · {r.company}</small></span><small>{r.status}</small></Link>
+                )))}
+                {inStage.length > LIST_SIZE && <button type="button" className="link cp-more" onClick={() => setShowAll((x) => !x)}>{showAll ? 'Show fewer' : `Show all ${inStage.length}`}</button>}
+              </div>
             </section>
-          )}
-          <section className="pq-card-box pq-box" data-testid="campaign-history">
-            <h2>History</h2>
-            <div className="cp-hist">
-              {history.length === 0 && <p className="pq-muted">Nothing yet.</p>}
-              {history.map((h, i) => (
-                <div key={`${h.at}-${i}`}>
-                  <small>{shortDay(h.at)}</small>
-                  <span>{h.amount !== undefined ? <><b>{money(h.amount)}</b> {h.text.replace(/^Spend logged/, 'spend logged')}</> : h.text}<small> · {h.by}</small></span>
+          </div>
+          <div className="pq-stack">
+            <section className="pq-card-box pq-box">
+              <h2>Details</h2>
+              <dl className="pq-kv">
+                <div><dt>Channel</dt><dd><ChannelChip channel={c.channel} /></dd></div>
+                <div><dt>Owner</dt><dd>{owner ? <span className="cp-who"><Face id={c.ownerId ?? ''} name={owner} small />{owner}</span> : '—'}</dd></div>
+                <div><dt>Runs</dt><dd>{dayShort(c.startDate)} to {dayText(c.endDate)}</dd></div>
+                <div><dt>Budget</dt><dd>{money(c.budget)}</dd></div>
+                <div><dt>Leads wanted</dt><dd>{c.targetLeads || '—'}</dd></div>
+                {c.audience && <div><dt>For</dt><dd>{c.audience}</dd></div>}
+                <div><dt>Created</dt><dd>{dayText(c.createdAt)}</dd></div>
+                {c.layoutName && <div><dt>Layout</dt><dd>{c.layoutName}</dd></div>}
+              </dl>
+              <CustomFieldsSection module="campaigns" target="detail" mode="view" values={c.customFields ?? {}} />
+            </section>
+            {canWrite && (c.status === 'Active' || c.status === 'Completed') && (
+              <section className="pq-card-box pq-box">
+                <h2 className="cp-h-tight">Log spend</h2>
+                <p className="pq-muted pq-small cp-h-sub">Add what was paid out, such as an invoice from the agency.</p>
+                <div className="cp-spend">
+                  <input className="input cp-amt" inputMode="decimal" value={spendText} placeholder="Amount" aria-label="Amount spent" data-testid="campaign-spend-input"
+                    onChange={(e) => setSpendText(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') addSpend(); }} />
+                  <button type="button" className="btn" disabled={busy || !(spendAmount > 0)} data-testid="campaign-spend-add" onClick={addSpend}>Add</button>
                 </div>
-              ))}
-            </div>
-          </section>
+                <input className="input cp-note-in" value={spendNote} maxLength={200} placeholder="What it was for (optional)" aria-label="What the spend was for" onChange={(e) => setSpendNote(e.target.value)} />
+              </section>
+            )}
+            {historyCard}
+          </div>
         </div>
-      </div>
+      </LayoutRecordPages>
 
       {cancelling && (
         <Modal

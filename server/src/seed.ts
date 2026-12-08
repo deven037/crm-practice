@@ -40,6 +40,14 @@ import {
   DashboardLayout,
   SearchHistory,
   StatusCodeSet,
+  SetupDraft,
+  SetupVersion,
+  SetupRule,
+  RecordType,
+  OrgUnit,
+  LayoutCategory,
+  LayoutPage,
+  ModuleScopes,
   TaskItem,
   Meeting,
   Ticket,
@@ -543,12 +551,47 @@ function seedCustomFieldDefs(): CustomFieldDef[] {
 
 // Mirrors today's 3 real permission tiers (Role union in types.ts) as a directory entry
 // only — isSystem rows are non-deletable and never consulted by requireRole/Protected.
+function scopesFor(levels: ModuleScopes): Record<string, ModuleScopes> {
+  return Object.fromEntries(CUSTOM_FIELD_MODULES.map((m) => [m, { ...levels }]));
+}
+
 function seedRoleDefs(): RoleDef[] {
   return [
-    { id: 'role-admin', name: 'Admin', description: 'Full access to all records and Setup.', isSystem: true },
-    { id: 'role-rep', name: 'Sales Rep', description: 'Can manage records but has read-only Setup access.', isSystem: true },
-    { id: 'role-viewer', name: 'Viewer', description: 'Read-only access across all modules.', isSystem: true },
+    {
+      id: 'role-admin', name: 'Admin', description: 'Full access to all records and Setup.', isSystem: true, baseRole: 'admin',
+      scopes: scopesFor({ view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'all' }),
+    },
+    {
+      id: 'role-rep', name: 'Sales Rep', description: 'Can manage records but has read-only Setup access.', isSystem: true, baseRole: 'rep',
+      scopes: scopesFor({ view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'none' }),
+    },
+    {
+      id: 'role-viewer', name: 'Viewer', description: 'Read-only access across all modules.', isSystem: true, baseRole: 'viewer',
+      scopes: scopesFor({ view: 'all', create: 'none', edit: 'none', delete: 'none', export: 'none' }),
+    },
   ];
+}
+
+/** Uses no random numbers. */
+function seedRecordTypes(): RecordType[] {
+  return [
+    { id: 'rt-deal-retail', module: 'deals', name: 'Retail banking', code: 'RB', description: 'Accounts, cards and loans for people.', active: true, order: 0 },
+    { id: 'rt-deal-business', module: 'deals', name: 'Business banking', code: 'BB', description: 'Cash management, trade and lending for companies.', active: true, order: 1 },
+  ];
+}
+
+function seedOrgUnits(): OrgUnit[] {
+  return [
+    { id: 'region-west', kind: 'region', name: 'West', parentId: null, managerId: 'user-1' },
+    { id: 'branch-ho', kind: 'branch', name: 'Head office', parentId: 'region-west', code: 'HO-001', city: 'Mumbai', managerId: 'user-1' },
+    { id: 'team-sales', kind: 'team', name: 'Sales', parentId: 'branch-ho', managerId: 'user-2' },
+  ];
+}
+
+function seedLayoutCategories(): LayoutCategory[] {
+  return CUSTOM_FIELD_MODULES.map((module) => ({
+    id: `cat-general-${module}`, module, name: 'General', description: 'Layouts for any record.', color: '#8a93a6', order: 0,
+  }));
 }
 
 // Genuinely new features (no prior hardcoded behavior to preserve) — seeded active with a
@@ -596,7 +639,11 @@ function seedDedupeRules(): DedupeRule[] {
 function seedStatusCodeSets(): StatusCodeSet[] {
   return [
     { id: 'status-lead-status', module: 'leads', field: 'status', name: 'Lead Status', options: [...LEAD_STATUSES], isSystem: true },
-    { id: 'status-deal-stage', module: 'deals', field: 'stage', name: 'Deal Stage', options: [...DEAL_STAGES], isSystem: true },
+    {
+      id: 'status-deal-stage', module: 'deals', field: 'stage', name: 'Deal Stage', options: [...DEAL_STAGES], isSystem: true,
+      meanings: { 'Closed Won': 'won', 'Closed Lost': 'lost' },
+      colors: { Qualification: '#8a93a6', Proposal: '#2f6fe0', Negotiation: '#6d4fd6', 'Closed Won': '#1f9d63', 'Closed Lost': '#d33a3a' },
+    },
     { id: 'status-deal-lost-reason', module: 'deals', field: 'lostReason', name: 'Deal Lost Reason', options: [...DEAL_LOST_REASONS], isSystem: true },
     { id: 'status-activity-type', module: 'activities', field: 'type', name: 'Activity Type', options: [...ACTIVITY_TYPES], isSystem: true },
     { id: 'status-activity-outcome', module: 'activities', field: 'outcome', name: 'Call Outcome', options: [...CALL_OUTCOMES], isSystem: true },
@@ -691,13 +738,44 @@ const DEFAULT_LAYOUT_FIELDS: Record<CustomFieldModule, string[]> = {
   quotes: ['quoteNumber', 'accountId', 'validUntil'],
 };
 
+/** A standard layout's pages: the fields on New/Edit, a Details card on Detail, and History. */
+export function standardPages(module: CustomFieldModule, fieldKeys: string[]): LayoutPage[] {
+  return [
+    {
+      id: `page-form-${module}`, name: 'New/Edit', kind: 'form',
+      tabs: [{ id: `ptab-form-${module}`, name: 'Details', roles: [], sections: [{ id: `sec-basics-${module}`, title: 'Basics', columns: 2, fields: fieldKeys.map((key) => ({ key })) }] }],
+    },
+    {
+      id: `page-detail-${module}`, name: 'Detail', kind: 'record',
+      tabs: [{ id: `ptab-detail-${module}`, name: 'Overview', roles: [], cards: [{ id: `card-details-${module}`, kind: 'details', w: 12, h: 6, fields: fieldKeys }] }],
+    },
+    {
+      id: `page-history-${module}`, name: 'History', kind: 'record',
+      tabs: [{ id: `ptab-history-${module}`, name: 'All changes', roles: [], cards: [{ id: `card-history-${module}`, kind: 'history', w: 12, h: 8 }] }],
+    },
+  ];
+}
+
 function seedPageLayouts(): PageLayout[] {
+  const at = new Date().toISOString();
   return CUSTOM_FIELD_MODULES.map((module) => ({
     id: `layout-default-${module}`,
     module,
     name: 'Default',
     isDefault: true,
     tabs: [{ id: `tab-details-${module}`, label: 'Details', fieldKeys: DEFAULT_LAYOUT_FIELDS[module] }],
+    description: 'Any record no other layout covers.',
+    categoryId: `cat-general-${module}`,
+    products: [],
+    roles: [],
+    branches: [],
+    active: true,
+    order: 0,
+    draft: standardPages(module, DEFAULT_LAYOUT_FIELDS[module]),
+    pages: standardPages(module, DEFAULT_LAYOUT_FIELDS[module]),
+    version: 1,
+    updatedBy: 'Harbor CRM',
+    updatedAt: at,
   }));
 }
 
@@ -945,6 +1023,12 @@ export function buildSeedData() {
     quoteSettings: [] as QuoteSettings[],
     dashboardLayouts: [] as DashboardLayout[],
     searchHistory: [] as SearchHistory[],
+    setupDrafts: [] as SetupDraft[],
+    recordTypes: seedRecordTypes(),
+    orgUnits: seedOrgUnits(),
+    setupRules: [] as SetupRule[],
+    layoutCategories: seedLayoutCategories(),
+    setupVersions: [] as SetupVersion[],
     autoFlowProcesses,
     audit: [
       { id: 'audit-1', user: 'Alex Admin', action: 'seed', detail: 'Database seeded with sample data', when: new Date().toISOString() },

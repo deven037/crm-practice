@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUp, Clock, Layers, List, Plus, Search, Users as UsersIcon } from 'lucide-react';
@@ -17,12 +18,7 @@ import {
 } from './tickets/ticketLogic';
 import { ChannelMark, FirstReplyChip, Fuse, PriorityMark, SlaDial, StatusPill, TeamBoard, UserFace } from './tickets/ticketBits';
 
-export const TICKET_TOOLBOX_LINKS = [
-  { label: 'SLA policies', to: '/setup/sla' },
-  { label: 'Status codes', to: '/setup/status-codes' },
-  { label: 'Custom fields', to: '/admin/objects/tickets' },
-  { label: 'Customise page layout', to: '/setup/layouts/tickets' },
-];
+export const TICKET_TOOLBOX_LINKS = toolboxLinks('tickets', [{ label: 'SLA policies', to: '/setup/sla' }]);
 
 /** Applies an updated ticket to a list (a copy, never the store's own array). */
 export const replaceTicket = (list: Ticket[], next: Ticket) => list.map((t) => (t.id === next.id ? next : t));

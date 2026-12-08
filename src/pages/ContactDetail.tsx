@@ -12,6 +12,7 @@ import { useToast } from '../components/Toast';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { formatDate, formatDateTime } from '../utils';
 import { allContactTags, ContactFace, hueStyle, TagInput, TagPicker } from './contacts/contactBits';
+import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 
 export function ContactDetail() {
   const { id } = useParams();
@@ -309,124 +310,126 @@ export function ContactDetail() {
 
           {saveError && !deleting && <div className="banner banner-error" role="alert">Changes couldn’t be saved. Your details are still here.</div>}
 
-          <div className="contact-cols">
-            <div className="contact-side">
-              <section className="card contact-box">
-                <div className="contact-box-head"><h2>Notes</h2><span className="muted">{contact.notes.length}</span></div>
-                {canWrite && <div className="contact-composer">
-                  <label className="sr-only" htmlFor="contact-note">Note</label>
-                  <textarea
-                    id="contact-note"
-                    disabled={busy}
-                    className="input"
-                    rows={1}
-                    placeholder={`Write a note about ${firstName}…`}
-                    data-testid="note-input"
-                    value={noteText}
-                    onChange={(e) => setNoteText(e.target.value)}
-                  />
-                  <button disabled={busy || !noteText.trim()} className="btn btn-primary contacts-primary" data-testid="add-note-btn" onClick={addNote}>
-                    Add note
-                  </button>
-                </div>}
-                {contact.notes.length === 0 && <p className="muted contact-none">No notes yet. Add a note to keep context with this contact.</p>}
-                <div className="contact-timeline">
-                  {contact.notes.map((note, i) => (
-                    <div key={note.id} className="contact-note" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
-                      <p>{note.text}</p>
-                      <small>
-                        {formatDateTime(note.createdAt)}
+          <LayoutRecordPages module="contacts" record={contact as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('contacts', contact.layoutName)} user={user}>
+            <div className="contact-cols">
+              <div className="contact-side">
+                <section className="card contact-box">
+                  <div className="contact-box-head"><h2>Notes</h2><span className="muted">{contact.notes.length}</span></div>
+                  {canWrite && <div className="contact-composer">
+                    <label className="sr-only" htmlFor="contact-note">Note</label>
+                    <textarea
+                      id="contact-note"
+                      disabled={busy}
+                      className="input"
+                      rows={1}
+                      placeholder={`Write a note about ${firstName}…`}
+                      data-testid="note-input"
+                      value={noteText}
+                      onChange={(e) => setNoteText(e.target.value)}
+                    />
+                    <button disabled={busy || !noteText.trim()} className="btn btn-primary contacts-primary" data-testid="add-note-btn" onClick={addNote}>
+                      Add note
+                    </button>
+                  </div>}
+                  {contact.notes.length === 0 && <p className="muted contact-none">No notes yet. Add a note to keep context with this contact.</p>}
+                  <div className="contact-timeline">
+                    {contact.notes.map((note, i) => (
+                      <div key={note.id} className="contact-note" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
+                        <p>{note.text}</p>
+                        <small>
+                          {formatDateTime(note.createdAt)}
+                          {canWrite && <button
+                            disabled={busy}
+                            className="link-btn"
+                            onClick={() =>
+                              persist({ ...contact, notes: contact.notes.filter((n) => n.id !== note.id) }, 'Note deleted.')
+                            }
+                          >
+                            Delete
+                          </button>}
+                        </small>
+                      </div>
+                    ))}
+                    <div className="contact-note start">
+                      <p>Contact created</p>
+                      <small>{formatDateTime(contact.createdAt)}</small>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="card contact-box">
+                  <div className="contact-box-head">
+                    <h2>Files</h2>
+                    {canWrite && <button disabled={busy} className="btn" data-testid="attach-file-btn" onClick={() => fileInput.current?.click()}>
+                      <Paperclip size={14} /> Attach file
+                    </button>}
+                    <input ref={fileInput} type="file" hidden data-testid="file-input" onChange={onFileAttach} />
+                  </div>
+                  {contact.files.length === 0 && <p className="muted contact-none">No files attached yet.</p>}
+                  <ul className="contact-files">
+                    {contact.files.map((file) => (
+                      <li key={file.id}>
+                        <span className="contact-file-ext">{(file.name.includes('.') ? file.name.split('.').pop() ?? '' : 'file').slice(0, 4).toUpperCase()}</span>
+                        <div><b>{file.name}</b><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>
                         {canWrite && <button
                           disabled={busy}
-                          className="link-btn"
+                          className="contact-file-remove"
+                          aria-label={`Remove ${file.name}`}
                           onClick={() =>
-                            persist({ ...contact, notes: contact.notes.filter((n) => n.id !== note.id) }, 'Note deleted.')
+                            persist({ ...contact, files: contact.files.filter((f) => f.id !== file.id) }, 'File removed.')
                           }
                         >
-                          Delete
+                          <X size={14} />
                         </button>}
-                      </small>
-                    </div>
-                  ))}
-                  <div className="contact-note start">
-                    <p>Contact created</p>
-                    <small>{formatDateTime(contact.createdAt)}</small>
-                  </div>
-                </div>
-              </section>
-
-              <section className="card contact-box">
-                <div className="contact-box-head">
-                  <h2>Files</h2>
-                  {canWrite && <button disabled={busy} className="btn" data-testid="attach-file-btn" onClick={() => fileInput.current?.click()}>
-                    <Paperclip size={14} /> Attach file
-                  </button>}
-                  <input ref={fileInput} type="file" hidden data-testid="file-input" onChange={onFileAttach} />
-                </div>
-                {contact.files.length === 0 && <p className="muted contact-none">No files attached yet.</p>}
-                <ul className="contact-files">
-                  {contact.files.map((file) => (
-                    <li key={file.id}>
-                      <span className="contact-file-ext">{(file.name.includes('.') ? file.name.split('.').pop() ?? '' : 'file').slice(0, 4).toUpperCase()}</span>
-                      <div><b>{file.name}</b><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>
-                      {canWrite && <button
-                        disabled={busy}
-                        className="contact-file-remove"
-                        aria-label={`Remove ${file.name}`}
-                        onClick={() =>
-                          persist({ ...contact, files: contact.files.filter((f) => f.id !== file.id) }, 'File removed.')
-                        }
-                      >
-                        <X size={14} />
-                      </button>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-
-            <div className="contact-side">
-              <section className="card contact-box">
-                <h2>Reach {firstName}</h2>
-                <div className="contact-reach">
-                  <div><Mail size={16} aria-hidden="true" /><span>{contact.email}</span><button type="button" className="btn" onClick={() => copy(contact.email, 'Email')}><Copy size={13} /> Copy</button></div>
-                  <div><Phone size={16} aria-hidden="true" /><span>{contact.phone || '—'}</span>{contact.phone && <button type="button" className="btn" onClick={() => copy(contact.phone, 'Phone number')}><Copy size={13} /> Copy</button>}</div>
-                </div>
-              </section>
-
-              <section className="card contact-box">
-                <h2>Details</h2>
-                <dl className="detail-list contact-details">
-                  <dt>Job title</dt>
-                  <dd>{contact.title || '—'}</dd>
-                  <dt>Account</dt>
-                  <dd>{accountName ?? '—'}</dd>
-                  <dt>Created</dt>
-                  <dd>{formatDate(contact.createdAt)}</dd>
-                  {contact.layoutName && <><dt>Page layout</dt><dd>{contact.layoutName}</dd></>}
-                  <CustomFieldsSection module="contacts" target="detail" mode="view" values={contact.customFields ?? {}} />
-                </dl>
-              </section>
-
-              <section className="card contact-box">
-                <h2>Works at</h2>
-                {contact.accountId && accountName ? (
-                  <Link className="contact-account" to={`/accounts/${contact.accountId}`}><Building2 size={14} aria-hidden="true" /> {accountName}</Link>
-                ) : <p className="muted contact-none">Not linked to an account.</p>}
-                {colleagues.length > 0 && (
-                  <div className="contact-mates">
-                    {colleagues.map((mate) => (
-                      <Link key={mate.id} to={`/contacts/${mate.id}`} className="contact-mate">
-                        <ContactFace contact={mate} size="small" />
-                        <span><b>{mate.name}</b><small>{mate.title || 'No title'}</small></span>
-                      </Link>
+                      </li>
                     ))}
+                  </ul>
+                </section>
+              </div>
+
+              <div className="contact-side">
+                <section className="card contact-box">
+                  <h2>Reach {firstName}</h2>
+                  <div className="contact-reach">
+                    <div><Mail size={16} aria-hidden="true" /><span>{contact.email}</span><button type="button" className="btn" onClick={() => copy(contact.email, 'Email')}><Copy size={13} /> Copy</button></div>
+                    <div><Phone size={16} aria-hidden="true" /><span>{contact.phone || '—'}</span>{contact.phone && <button type="button" className="btn" onClick={() => copy(contact.phone, 'Phone number')}><Copy size={13} /> Copy</button>}</div>
                   </div>
-                )}
-                {contact.accountId && accountName && colleagues.length === 0 && <p className="muted contact-none">No one else from this account yet.</p>}
-              </section>
+                </section>
+
+                <section className="card contact-box">
+                  <h2>Details</h2>
+                  <dl className="detail-list contact-details">
+                    <dt>Job title</dt>
+                    <dd>{contact.title || '—'}</dd>
+                    <dt>Account</dt>
+                    <dd>{accountName ?? '—'}</dd>
+                    <dt>Created</dt>
+                    <dd>{formatDate(contact.createdAt)}</dd>
+                    {contact.layoutName && <><dt>Page layout</dt><dd>{contact.layoutName}</dd></>}
+                    <CustomFieldsSection module="contacts" target="detail" mode="view" values={contact.customFields ?? {}} />
+                  </dl>
+                </section>
+
+                <section className="card contact-box">
+                  <h2>Works at</h2>
+                  {contact.accountId && accountName ? (
+                    <Link className="contact-account" to={`/accounts/${contact.accountId}`}><Building2 size={14} aria-hidden="true" /> {accountName}</Link>
+                  ) : <p className="muted contact-none">Not linked to an account.</p>}
+                  {colleagues.length > 0 && (
+                    <div className="contact-mates">
+                      {colleagues.map((mate) => (
+                        <Link key={mate.id} to={`/contacts/${mate.id}`} className="contact-mate">
+                          <ContactFace contact={mate} size="small" />
+                          <span><b>{mate.name}</b><small>{mate.title || 'No title'}</small></span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  {contact.accountId && accountName && colleagues.length === 0 && <p className="muted contact-none">No one else from this account yet.</p>}
+                </section>
+              </div>
             </div>
-          </div>
+          </LayoutRecordPages>
         </>
       )}
 

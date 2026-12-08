@@ -1,3 +1,4 @@
+import { fetchApprovals, type ApprovalRow } from './Approvals';
 import { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EyeOff, GripVertical, Plus, SlidersHorizontal } from 'lucide-react';
@@ -89,6 +90,8 @@ export function Dashboard() {
   const focusRetry = useRef(false);
   const loadId = useRef(0);
   const [gridRef, gridWidth] = useWidth<HTMLDivElement>();
+  // Changes the bank's approval rules hold for me (a ref, so the page's state order stays as its tests expect).
+  const ruleApprovals = useRef<ApprovalRow[]>([]);
 
   const load = useCallback(async (only?: DataKey[]) => {
     const id = ++loadId.current;
@@ -124,6 +127,7 @@ export function Dashboard() {
       },
       () => setSavedJson(JSON.stringify(cleanLayout(null))),
     );
+    fetchApprovals().then((r) => { ruleApprovals.current = r; setNow(Date.now()); }, () => undefined);
     const tick = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => { loadId.current++; window.clearInterval(tick); };
   }, [load]);
@@ -154,7 +158,7 @@ export function Dashboard() {
   const settings = quoteSettingsNow();
   const meUser = users.find((u) => u.id === me) ?? (user ? ({ ...user, email: '', active: true } as User) : null);
   const allNeeds = useMemo(
-    () => needsFor({ tickets, quotes, meetings, tasks, deals, leads, campaigns, accounts, users, settings }, meUser, scope, now),
+    () => needsFor({ tickets, quotes, meetings, tasks, deals, leads, campaigns, accounts, users, settings, ruleApprovals: ruleApprovals.current }, meUser, scope, now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tickets, quotes, meetings, tasks, deals, leads, campaigns, scope, now, me],
   );
@@ -356,8 +360,8 @@ export function Dashboard() {
         return fresh ? (
           <GetStarted controls={controls(c)} steps={[
             { title: 'Add your first lead', sub: 'Or import a list from Excel', to: '/leads/new', done: leads.length > 0 },
-            { title: 'Invite your team', sub: 'Relationship managers, branch and service staff', to: '/setup/users', done: users.filter((u) => u.active !== false).length > 1 },
-            { title: 'Set your deal stages', sub: 'Setup, then Status codes', to: '/setup/status-codes', done: deals.length > 0 },
+            { title: 'Invite your team', sub: 'Relationship managers, branch and service staff', to: '/setup/access?tab=people', done: users.filter((u) => u.active !== false).length > 1 },
+            { title: 'Set your deal stages', sub: 'Setup, then Picklists & stages', to: '/setup/picklists', done: deals.length > 0 },
             { title: 'Bring in your customers', sub: 'Import accounts and contacts in one go', to: '/setup/import', done: accounts.length > 0 },
           ]} />
         ) : (

@@ -6,6 +6,7 @@ import { Account, Contact, CustomFieldDef, PageLayout, Ticket, TicketPriority, U
 import { CustomFieldsSection, validateCustomFields } from '../components/CustomFieldsSection';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
+import { useFormRules } from '../components/layoutForm';
 import { runRecoverable } from './accountRecovery';
 import { SearchPicker } from './deals/dealBits';
 import {
@@ -59,6 +60,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const R = useFormRules('tickets', layout, draft, user, ['requester', 'subject']);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // A contact passed in the address (from a contact page) fills the name.
@@ -102,7 +104,8 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('tickets', 'form', draft.customFields ?? {}, layoutCustomIds);
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
     const ready: Ticket = {
       ...draft,
       subject: draft.subject.trim(),
@@ -128,6 +131,102 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   const rules = slaRulesNow();
   const owner = staff.find((u) => u.id === draft.ownerId);
 
+  const fContact = (
+    <div className="field">
+      <span className="field-label">Contact</span>
+      <SearchPicker
+        label="Contact"
+        find="Type a name"
+        testId="ticket-contact"
+        value={draft.contactId ?? ''}
+        options={[{ value: '', label: 'Not a saved contact' }, ...[...contacts].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.id, label: c.name, hint: accounts.find((a) => a.id === c.accountId)?.name }))]}
+        onPick={pickContact}
+      />
+    </div>
+  );
+  const fRequester = (
+    <div className="field">
+      <label className="field-label" htmlFor="ticket-requester-input">Name *</label>
+      <input id="ticket-requester-input" className="input" data-testid="ticket-requester" value={draft.requester} placeholder="Who raised it"
+        aria-invalid={errors.requester ? true : undefined} aria-describedby={errors.requester ? 'ticket-requester-error' : undefined}
+        onChange={(e) => set({ requester: e.target.value })} />
+      {errors.requester && <span className="field-error" id="ticket-requester-error">{errors.requester}</span>}
+    </div>
+  );
+  const fSubject = (
+    <div className="field field-span">
+      <label className="field-label" htmlFor="ticket-subject-input">Subject *</label>
+      <input id="ticket-subject-input" className="input" data-testid="ticket-subject" value={draft.subject} placeholder="What is going wrong, in a few words" autoComplete="off"
+        aria-invalid={errors.subject ? true : undefined} aria-describedby={errors.subject ? 'ticket-subject-error' : undefined}
+        onChange={(e) => set({ subject: e.target.value })} />
+      {errors.subject && <span className="field-error" id="ticket-subject-error">{errors.subject}</span>}
+      {similar.length > 0 && (
+        <div className="tk-sim" data-testid="ticket-similar">
+          <b><AlertTriangle size={14} aria-hidden="true" />Looks like {similar.length === 1 ? 'an open ticket' : `${similar.length} open tickets`} already {similar.length === 1 ? 'covers' : 'cover'} this</b>
+          {similar.map((t) => <Link key={t.id} to={`/tickets/${t.id}`}><span>{ticketRef(t)} · {t.subject}</span>{t.requester}</Link>)}
+        </div>
+      )}
+    </div>
+  );
+  const fCategory = (
+    <div className="field">
+      <span className="field-label">Category</span>
+      <SearchPicker label="Category" find="Find a category" testId="ticket-category" value={draft.category ?? ''}
+        options={[{ value: '', label: 'None' }, ...categories.map((c) => ({ value: c, label: c }))]} onPick={(v) => set({ category: v })} />
+    </div>
+  );
+  const fChannel = (
+    <div className="field">
+      <span className="field-label">Channel</span>
+      <SearchPicker label="Channel" find="Find a channel" testId="ticket-channel" value={draft.channel ?? ''}
+        options={channels.map((c) => ({ value: c, label: c }))} onPick={(v) => set({ channel: v })} />
+    </div>
+  );
+  const fPriority = (
+    <div className="tk-prio-cards" role="radiogroup" aria-label="Priority">
+      {PRIORITY_ORDER.map((p) => {
+        const pol = promiseFor(p, from).policy;
+        return (
+          <button key={p} type="button" role="radio" aria-checked={draft.priority === p} className="tk-pcard" style={{ '--c': priorityHue(p) } as CSSProperties}
+            data-testid={`ticket-priority-${p.toLowerCase()}`} onClick={() => set({ priority: p as TicketPriority })}>
+            <PriorityMark priority={p} />
+            <small>reply {hoursText(pol.firstReplyMinutes / 60)} · fix {hoursText(pol.resolveMinutes / 60)}</small>
+          </button>
+        );
+      })}
+    </div>
+  );
+  const fOwner = (
+    <div className="field">
+      <span className="field-label">Owner</span>
+      <SearchPicker label="Owner" find="Find a person" testId="ticket-owner" value={draft.ownerId ?? ''}
+        options={[{ value: '', label: 'Leave unassigned', hint: rules.autoAssign ? `auto-assigned after ${rules.autoAssignMinutes} m` : undefined }, ...staff.map((u) => ({ value: u.id, label: u.name, lead: <UserFace user={u} /> }))]}
+        onPick={(v) => set({ ownerId: v || null })} />
+    </div>
+  );
+  const fDescription = (
+    <div className="field">
+      <label className="field-label" htmlFor="ticket-description-input">What the customer told you</label>
+      <textarea id="ticket-description-input" className="input tk-ta" data-testid="ticket-description" value={draft.description}
+        placeholder="Steps, reference numbers, what they expect" onChange={(e) => set({ description: e.target.value })} />
+    </div>
+  );
+  const fFiles = (
+    <>
+      <button type="button" className="tk-drop" onClick={() => fileInput.current?.click()}><Paperclip size={15} aria-hidden="true" /> Add a statement, screenshot or form</button>
+      <input ref={fileInput} type="file" multiple hidden onChange={addFiles} data-testid="ticket-file-input" />
+      {draft.attachments.length > 0 && (
+        <div className="tk-files">
+          {draft.attachments.map((f) => (
+            <span key={f.id} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}
+              <button type="button" aria-label={`Remove ${f.name}`} onClick={() => set({ attachments: draft.attachments.filter((x) => x.id !== f.id) })}><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="deal3 tk3 tk-form-page" data-testid="ticket-form-page">
       <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? ticketRef(existing) : 'Tickets'}</Link>
@@ -138,111 +237,57 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
             <p>{existing ? 'Changing the priority moves the due times. Everything else keeps the clock as it is.' : layout ? `Layout: ${layout.name}` : 'A customer’s problem, from first message to fix.'}</p>
           </div>
 
-          <div className="tk-sect">
-            <h2><span className="tk-n">1</span>Customer</h2>
-            <div className="form-grid">
-              <div className="field">
-                <span className="field-label">Contact</span>
-                <SearchPicker
-                  label="Contact"
-                  find="Type a name"
-                  testId="ticket-contact"
-                  value={draft.contactId ?? ''}
-                  options={[{ value: '', label: 'Not a saved contact' }, ...[...contacts].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.id, label: c.name, hint: accounts.find((a) => a.id === c.accountId)?.name }))]}
-                  onPick={pickContact}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label" htmlFor="ticket-requester-input">Name *</label>
-                <input id="ticket-requester-input" className="input" data-testid="ticket-requester" value={draft.requester} placeholder="Who raised it"
-                  aria-invalid={errors.requester ? true : undefined} aria-describedby={errors.requester ? 'ticket-requester-error' : undefined}
-                  onChange={(e) => set({ requester: e.target.value })} />
-                {errors.requester && <span className="field-error" id="ticket-requester-error">{errors.requester}</span>}
-              </div>
-            </div>
-            {theirOpen.length > 0 && (
-              <p className="tk-hint">{draft.requester.split(' ')[0]} already has {theirOpen.length} open {theirOpen.length === 1 ? 'ticket' : 'tickets'}:{' '}
-                {theirOpen.slice(0, 3).map((t, i) => <span key={t.id}>{i ? ', ' : ''}<Link to={`/tickets/${t.id}`} className="tk-link">{ticketRef(t)}</Link></span>)}
-              </p>
-            )}
-          </div>
-
-          <div className="tk-sect">
-            <h2><span className="tk-n">2</span>Issue</h2>
-            <div className="form-grid">
-              <div className="field field-span">
-                <label className="field-label" htmlFor="ticket-subject-input">Subject *</label>
-                <input id="ticket-subject-input" className="input" data-testid="ticket-subject" value={draft.subject} placeholder="What is going wrong, in a few words" autoComplete="off"
-                  aria-invalid={errors.subject ? true : undefined} aria-describedby={errors.subject ? 'ticket-subject-error' : undefined}
-                  onChange={(e) => set({ subject: e.target.value })} />
-                {errors.subject && <span className="field-error" id="ticket-subject-error">{errors.subject}</span>}
-                {similar.length > 0 && (
-                  <div className="tk-sim" data-testid="ticket-similar">
-                    <b><AlertTriangle size={14} aria-hidden="true" />Looks like {similar.length === 1 ? 'an open ticket' : `${similar.length} open tickets`} already {similar.length === 1 ? 'covers' : 'cover'} this</b>
-                    {similar.map((t) => <Link key={t.id} to={`/tickets/${t.id}`}><span>{ticketRef(t)} · {t.subject}</span>{t.requester}</Link>)}
-                  </div>
+          {R.page ? (
+            <>
+              <div className="tk-sect lf-host">{R.render({
+                nodes: { contactId: fContact, requester: fRequester, subject: fSubject, category: fCategory, channel: fChannel, priority: <div className="field lf-full"><span className="field-label">Priority</span>{fPriority}</div>, ownerId: fOwner, description: fDescription },
+                custom: { values: draft.customFields ?? {}, onChange: (key, value) => set({ customFields: { ...(draft.customFields ?? {}), [key]: value } }), errors: customErrors },
+              })}</div>
+              <div className="tk-sect"><h2>Files</h2>{fFiles}</div>
+            </>
+          ) : (
+            <>
+              <div className="tk-sect">
+                <h2><span className="tk-n">1</span>Customer</h2>
+                <div className="form-grid">
+                  {fContact}
+                  {fRequester}
+                </div>
+                {theirOpen.length > 0 && (
+                  <p className="tk-hint">{draft.requester.split(' ')[0]} already has {theirOpen.length} open {theirOpen.length === 1 ? 'ticket' : 'tickets'}:{' '}
+                    {theirOpen.slice(0, 3).map((t, i) => <span key={t.id}>{i ? ', ' : ''}<Link to={`/tickets/${t.id}`} className="tk-link">{ticketRef(t)}</Link></span>)}
+                  </p>
                 )}
               </div>
-              <div className="field">
-                <span className="field-label">Category</span>
-                <SearchPicker label="Category" find="Find a category" testId="ticket-category" value={draft.category ?? ''}
-                  options={[{ value: '', label: 'None' }, ...categories.map((c) => ({ value: c, label: c }))]} onPick={(v) => set({ category: v })} />
-              </div>
-              <div className="field">
-                <span className="field-label">Channel</span>
-                <SearchPicker label="Channel" find="Find a channel" testId="ticket-channel" value={draft.channel ?? ''}
-                  options={channels.map((c) => ({ value: c, label: c }))} onPick={(v) => set({ channel: v })} />
-              </div>
-            </div>
-          </div>
 
-          <div className="tk-sect">
-            <h2><span className="tk-n">3</span>Priority and owner</h2>
-            <div className="tk-prio-cards" role="radiogroup" aria-label="Priority">
-              {PRIORITY_ORDER.map((p) => {
-                const pol = promiseFor(p, from).policy;
-                return (
-                  <button key={p} type="button" role="radio" aria-checked={draft.priority === p} className="tk-pcard" style={{ '--c': priorityHue(p) } as CSSProperties}
-                    data-testid={`ticket-priority-${p.toLowerCase()}`} onClick={() => set({ priority: p as TicketPriority })}>
-                    <PriorityMark priority={p} />
-                    <small>reply {hoursText(pol.firstReplyMinutes / 60)} · fix {hoursText(pol.resolveMinutes / 60)}</small>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="form-grid tk-gap">
-              <div className="field">
-                <span className="field-label">Owner</span>
-                <SearchPicker label="Owner" find="Find a person" testId="ticket-owner" value={draft.ownerId ?? ''}
-                  options={[{ value: '', label: 'Leave unassigned', hint: rules.autoAssign ? `auto-assigned after ${rules.autoAssignMinutes} m` : undefined }, ...staff.map((u) => ({ value: u.id, label: u.name, lead: <UserFace user={u} /> }))]}
-                  onPick={(v) => set({ ownerId: v || null })} />
+              <div className="tk-sect">
+                <h2><span className="tk-n">2</span>Issue</h2>
+                <div className="form-grid">
+                  {fSubject}
+                  {fCategory}
+                  {fChannel}
+                </div>
               </div>
-              {!existing && user && draft.ownerId !== user.id && (
-                <div className="field tk-me"><button type="button" className="btn" onClick={() => set({ ownerId: user.id })}><Plus size={14} aria-hidden="true" /> Take it myself</button></div>
-              )}
-            </div>
-          </div>
 
-          <div className="tk-sect">
-            <h2><span className="tk-n">4</span>Description and files</h2>
-            <div className="field">
-              <label className="field-label" htmlFor="ticket-description-input">What the customer told you</label>
-              <textarea id="ticket-description-input" className="input tk-ta" data-testid="ticket-description" value={draft.description}
-                placeholder="Steps, reference numbers, what they expect" onChange={(e) => set({ description: e.target.value })} />
-            </div>
-            <button type="button" className="tk-drop" onClick={() => fileInput.current?.click()}><Paperclip size={15} aria-hidden="true" /> Add a statement, screenshot or form</button>
-            <input ref={fileInput} type="file" multiple hidden onChange={addFiles} data-testid="ticket-file-input" />
-            {draft.attachments.length > 0 && (
-              <div className="tk-files">
-                {draft.attachments.map((f) => (
-                  <span key={f.id} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}
-                    <button type="button" aria-label={`Remove ${f.name}`} onClick={() => set({ attachments: draft.attachments.filter((x) => x.id !== f.id) })}><X size={12} /></button>
-                  </span>
-                ))}
+              <div className="tk-sect">
+                <h2><span className="tk-n">3</span>Priority and owner</h2>
+                {fPriority}
+                <div className="form-grid tk-gap">
+                  {fOwner}
+                  {!existing && user && draft.ownerId !== user.id && (
+                    <div className="field tk-me"><button type="button" className="btn" onClick={() => set({ ownerId: user.id })}><Plus size={14} aria-hidden="true" /> Take it myself</button></div>
+                  )}
+                </div>
               </div>
-            )}
-            <CustomFieldsSection module="tickets" target="form" mode="edit" values={draft.customFields ?? {}} onChange={(key, value) => set({ customFields: { ...(draft.customFields ?? {}), [key]: value } })} errors={customErrors} includeIds={layoutCustomIds} />
-          </div>
+
+              <div className="tk-sect">
+                <h2><span className="tk-n">4</span>Description and files</h2>
+                {fDescription}
+                {fFiles}
+                <CustomFieldsSection rules={R} module="tickets" target="form" mode="edit" values={draft.customFields ?? {}} onChange={(key, value) => set({ customFields: { ...(draft.customFields ?? {}), [key]: value } })} errors={customErrors} includeIds={layoutCustomIds} />
+              </div>
+            </>
+          )}
 
           {saveError && <div className="banner banner-error" role="alert">The ticket couldn’t be saved. Check your connection and try again.</div>}
           <div className="form-actions deal-savebar">

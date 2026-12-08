@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Wrench } from 'lucide-react';
+import { useAuth } from '../auth/AuthContext';
+
+/** Setup screens are for admins; these few set-up pages stay open to the people who work in the module. */
+const OPEN_TO_ALL = ['/setup/sla', '/setup/quote-settings'];
+export const linksFor = (links: ToolBoxLink[], role: string | undefined) =>
+  role === 'admin' ? links : links.filter((l) => !l.to.startsWith('/setup') || OPEN_TO_ALL.some((p) => l.to.startsWith(p)));
 
 export interface ToolBoxLink {
   label: string;

@@ -9,6 +9,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { findDuplicate } from '../utils/rules';
 import { getCustomFieldsAsModuleFields } from '../utils/moduleFields';
+import { forRole, useFormRules } from '../components/layoutForm';
 import { classNames } from '../utils';
 import { allContactTags, ContactFace, hueStyle, TagInput } from './contacts/contactBits';
 
@@ -21,7 +22,7 @@ export function ContactForm() {
   const accounts = getAllSync<Account>('accounts');
 
   const layouts = getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === 'contacts');
-  const layout = layouts.find((l) => l.id === params.get('layout')) ?? layouts.find((l) => l.isDefault) ?? layouts[0];
+  const layout = forRole(layouts.find((l) => l.id === params.get('layout')) ?? layouts.find((l) => l.isDefault) ?? layouts[0], user);
   const [activeTabId, setActiveTabId] = useState(layout?.tabs[0]?.id ?? '');
   const activeTab = layout?.tabs.find((t) => t.id === activeTabId) ?? layout?.tabs[0];
   const isVisible = (key: string) => !layout || (activeTab?.fieldKeys.includes(key) ?? true)
@@ -49,6 +50,7 @@ export function ContactForm() {
   const [saveError, setSaveError] = useState(false);
   const canWrite = user?.role === 'admin' || user?.role === 'rep';
   const [duplicate, setDuplicate] = useState<Contact | null>(null);
+  const R = useFormRules('contacts', layout, draft, user, ['name', 'email']);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -72,11 +74,13 @@ export function ContactForm() {
     setErrors(errs);
     const cErrs = validateCustomFields('contacts', 'form', draft.customFields ?? {}, layout?.tabs.flatMap((tab) => tab.fieldKeys));
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) {
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) {
       const invalidCustomIds = getAllSync<CustomFieldDef>('customFieldDefs')
         .filter((field) => cErrs[field.key]).map((field) => field.id);
       const invalidTab = layout?.tabs.find((tab) => tab.fieldKeys.some((key) => key in errs || invalidCustomIds.includes(key)));
       if (invalidTab) setActiveTabId(invalidTab.id);
+      else if (missing) setActiveTabId(R.tabOf(missing) ?? activeTabId);
       return;
     }
     setBusy(true);
@@ -161,7 +165,7 @@ export function ContactForm() {
           </div>
         )}
         <div className="form-grid" aria-live="polite">
-          {isVisible('name') && (
+          {R.put('name', isVisible('name'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-name">Full name *</label>
               <input
@@ -176,7 +180,7 @@ export function ContactForm() {
               {errors.name && <span className="field-error" id="contact-name-error">{errors.name}</span>}
             </div>
           )}
-          {isVisible('email') && (
+          {R.put('email', isVisible('email'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-email">Email *</label>
               <input
@@ -191,19 +195,19 @@ export function ContactForm() {
               {errors.email && <span className="field-error" id="contact-email-error">{errors.email}</span>}
             </div>
           )}
-          {isVisible('phone') && (
+          {R.put('phone', isVisible('phone'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-phone">Phone</label>
               <input id="contact-phone" className="input" data-testid="contact-phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
             </div>
           )}
-          {isVisible('title') && (
+          {R.put('title', isVisible('title'), 
             <div className="field">
               <label className="field-label" htmlFor="contact-title">Job title</label>
               <input id="contact-title" className="input" data-testid="contact-title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             </div>
           )}
-          {isVisible('accountId') && (
+          {R.put('accountId', isVisible('accountId'), 
             <div className="field field-span">
               <label className="field-label" htmlFor="contact-account">Account</label>
               <SearchableSelect
@@ -216,7 +220,7 @@ export function ContactForm() {
               />
             </div>
           )}
-          {isVisible('tags') && <div className="field field-span">
+          {R.put('tags', isVisible('tags'), <div className="field field-span">
             <label className="field-label" htmlFor="contact-tags">Tags</label>
             <TagInput
               id="contact-tags"
@@ -225,8 +229,9 @@ export function ContactForm() {
               suggestions={allContactTags(getAllSync<Contact>('contacts'))}
               onChange={(tags) => setDraft({ ...draft, tags })}
             />
-          </div>}
+          </div>)}
           <CustomFieldsSection
+            rules={R}
             module="contacts"
             target="form"
             mode="edit"
@@ -235,6 +240,10 @@ export function ContactForm() {
             errors={customErrors}
             includeIds={layout ? activeTabCustomIds : undefined}
           />
+          {R.render({
+            tabId: activeTab?.id ?? '',
+            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+          })}
         </div>
 
         </fieldset>

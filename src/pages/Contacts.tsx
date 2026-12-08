@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ChevronDown, ChevronRight, LayoutGrid, List, Mail, Phone, Plus, Search, X } from 'lucide-react';
@@ -14,12 +15,7 @@ import { classNames, formatDate } from '../utils';
 import { allContactTags, ContactFace, filterByTags, groupContacts, hueStyle, TagPicker } from './contacts/contactBits';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
-export const CONTACT_TOOLBOX_LINKS = [
-  { label: 'Dedupe Rule', to: '/setup/dedupe-rules' },
-  { label: 'Import Data', to: '/setup/import' },
-  { label: 'Custom Fields', to: '/admin/objects/contacts' },
-  { label: 'Customise Page Layout', to: '/setup/layouts/contacts' },
-];
+export const CONTACT_TOOLBOX_LINKS = toolboxLinks('contacts');
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 

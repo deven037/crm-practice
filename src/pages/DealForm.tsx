@@ -9,6 +9,7 @@ import { CustomFieldsSection, validateCustomFields } from '../components/CustomF
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { getCustomFieldsAsModuleFields } from '../utils/moduleFields';
+import { forRole, useFormRules } from '../components/layoutForm';
 import { applyAssignmentRule } from '../utils/rules';
 import { autoCloseDate, classNames } from '../utils';
 import { runRecoverable } from './accountRecovery';
@@ -34,9 +35,9 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
   const firstOpen = stages.find((s) => s.kind === 'open') ?? stages[0];
 
   const layouts = getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === 'deals');
-  const layout = layouts.find((l) => l.id === params.get('layout'))
+  const layout = forRole(layouts.find((l) => l.id === params.get('layout'))
     ?? (existing ? layouts.find((l) => l.name === existing.layoutName) : undefined)
-    ?? layouts.find((l) => l.isDefault) ?? layouts[0];
+    ?? layouts.find((l) => l.isDefault) ?? layouts[0], user);
   const placed = new Set(layout?.tabs.flatMap((t) => t.fieldKeys) ?? []);
   // The order of these states is relied on by form tests; add new ones at the end.
   const [activeTabId, setActiveTabId] = useState(layout?.tabs[0]?.id ?? '');
@@ -67,6 +68,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const R = useFormRules('deals', layout, draft, user, ['name', 'amount', 'closeDate']);
 
   useEffect(() => {
     if (Object.keys(errors).length || Object.keys(customErrors).length) {
@@ -91,10 +93,11 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('deals', 'form', draft.customFields ?? {});
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) {
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) {
       const firstStandard = ['name', 'amount', 'closeDate'].find((key) => Object.keys(errs).includes(key));
       const firstCustom = getAllSync<CustomFieldDef>('customFieldDefs').find((field) => field.module === 'deals' && cErrs[field.key]);
-      const firstKey = firstStandard ?? firstCustom?.id;
+      const firstKey = firstStandard ?? firstCustom?.id ?? missing;
       const tab = layout?.tabs.find((item) => item.fieldKeys.includes(firstKey ?? ''));
       if (tab) setActiveTabId(tab.id);
       else if (firstStandard && layout) setActiveTabId(layout.tabs[0].id);
@@ -137,7 +140,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
 
           <div className="acct-fields">
             <div className="form-grid">
-              {isVisible('name') && (
+              {R.put('name', isVisible('name'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="deal-name-input">Deal name *</label>
                   <input
@@ -153,7 +156,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   {errors.name && <span className="field-error" id="deal-name-error">{errors.name}</span>}
                 </div>
               )}
-              {isVisible('accountId') && (
+              {R.put('accountId', isVisible('accountId'), 
                 <div className="field">
                   <span className="field-label" id="deal-account-label">Account</span>
                   <SearchPicker
@@ -169,7 +172,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('amount') && (
+              {R.put('amount', isVisible('amount'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-amount-input">Amount ($) *</label>
                   <input
@@ -188,7 +191,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   {errors.amount && <span className="field-error" id="deal-amount-error">{errors.amount}</span>}
                 </div>
               )}
-              {isVisible('stage') && (
+              {R.put('stage', isVisible('stage'), 
                 <div className="field">
                   <span className="field-label">Stage</span>
                   <SearchPicker
@@ -201,7 +204,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('closeDate') && (
+              {R.put('closeDate', isVisible('closeDate'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-close-input">Expected close date *</label>
                   <DatePicker
@@ -215,13 +218,13 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   {errors.closeDate && <span className="field-error" id="deal-close-error">{errors.closeDate}</span>}
                 </div>
               )}
-              {isVisible('ownerId') && (
+              {R.put('ownerId', isVisible('ownerId'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-owner-input">Owner</label>
                   <Select id="deal-owner-input" value={draft.ownerId} options={users.map((u) => ({ value: u.id, label: u.name }))} onChange={(v) => setDraft({ ...draft, ownerId: v })} testId="deal-owner" />
                 </div>
               )}
-              {isVisible('probability') && (
+              {R.put('probability', isVisible('probability'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="deal-chance-input">
                     Chance to win <b className="deal-chance-val">{draft.probability}%</b>
@@ -240,7 +243,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('campaignId') && (
+              {R.put('campaignId', isVisible('campaignId'), 
                 <div className="field">
                   <label className="field-label" htmlFor="deal-campaign-input">Campaign</label>
                   <Select
@@ -252,7 +255,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                   />
                 </div>
               )}
-              {isVisible('nextStep') && (
+              {R.put('nextStep', isVisible('nextStep'), 
                 <div className="field field-span">
                   <label className="field-label" htmlFor="deal-next-input-form">Next step</label>
                   <input
@@ -267,6 +270,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                 </div>
               )}
               <CustomFieldsSection
+                rules={R}
                 module="deals"
                 target="form"
                 mode="edit"
@@ -275,6 +279,10 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                 errors={customErrors}
                 includeIds={layout ? activeTabCustomIds : undefined}
               />
+              {R.render({
+                tabId: activeTab?.id ?? '',
+                custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+              })}
             </div>
           </div>
 

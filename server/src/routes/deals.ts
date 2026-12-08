@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Request, Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -79,6 +80,7 @@ dealsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) 
   if (deal.stage === 'Closed Won' && confirm !== 'DELETE') {
     throw conflict('confirmation_required', 'Deal is Closed Won; resend with confirm=DELETE.');
   }
+  toBin('deals', deal, deal.name, req.user!.name);
   store.deals.remove(deal.id);
   store.logAudit(req.user!.name, 'deal.delete', `Deleted deal ${deal.name} (${deal.stage})`);
   res.status(204).end();

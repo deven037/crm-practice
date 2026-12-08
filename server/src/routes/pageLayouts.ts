@@ -29,6 +29,8 @@ export const pageLayoutsRouter: Router = crudRouter<PageLayout>({
     const existing = store.pageLayouts.get(id);
     const isDefault = existing?.isDefault ?? false;
     return {
+      // 3.0 fields (pages, draft, category, who may choose it...) are kept: the 2.x editor only edits form tabs.
+      ...(existing ?? {}),
       id,
       module: existing?.module ?? body.module,
       name: isDefault ? existing!.name : body.name.trim(),

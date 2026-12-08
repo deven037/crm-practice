@@ -7,6 +7,7 @@ import { Campaign, CustomFieldDef, Deal, Lead, PageLayout, User } from '../types
 import { CustomFieldsSection, CustomFieldValues, validateCustomFields } from '../components/CustomFieldsSection';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
+import { useFormRules } from '../components/layoutForm';
 import { SearchPicker } from './deals/dealBits';
 import { Face } from './activity/activityBits';
 import { dayText, money, moneyShort, plural } from './quotes/quoteLogic';
@@ -55,6 +56,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<Map<string, CampaignStats>>(new Map());
+  const R = useFormRules('campaigns', layout, { name, channel, ownerId, audience, budget: budgetText, targetLeads: targetText, startDate: startDay, endDate: endDay, customFields }, user, ['name', 'channel', 'budget']);
 
   useEffect(() => {
     // Leads and deals give the cost per lead the preview compares with; the form works without them.
@@ -94,7 +96,8 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
     setErrors(errs);
     const cErrs = validateCustomFields('campaigns', 'form', customFields, layoutCustomIds);
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
+    const missing = R.check();
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
 
     const body = {
       name: name.trim(),
@@ -126,6 +129,81 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
     }
   };
 
+  const fName = (
+    <div className="field field-span">
+      <label className="field-label" htmlFor="campaign-name-input">Name *</label>
+      <input id="campaign-name-input" className="input" data-testid="campaign-name" value={name} placeholder="For example, Festive Business Loans"
+        aria-invalid={errors.name ? true : undefined} onChange={(e) => { setName(e.target.value); setErrors((x) => ({ ...x, name: undefined })); }} />
+      {errors.name && <span className="field-error">{errors.name}</span>}
+    </div>
+  );
+  const fChannel = (
+    <div className="field">
+      <span className="field-label">Channel *</span>
+      <SearchPicker label="Channel" find="Find a channel" testId="campaign-channel" value={channel} invalid={!!errors.channel}
+        options={channels.map((ch) => {
+          const avg = averageCpl(all, stats, ch, skip);
+          return { value: ch, label: ch, hue: channelHue(ch), hint: avg ? `${moneyShort(avg)} per lead` : undefined };
+        })}
+        onPick={(v) => { setChannel(v); setErrors((x) => ({ ...x, channel: undefined })); }} />
+      {errors.channel && <span className="field-error">{errors.channel}</span>}
+    </div>
+  );
+  const fOwner = (
+    <div className="field">
+      <span className="field-label">Owner</span>
+      <SearchPicker label="Owner" find="Find a person" testId="campaign-owner" value={ownerId}
+        options={users.map((u) => ({ value: u.id, label: u.name, lead: <Face id={u.id} name={u.name} small /> }))}
+        onPick={setOwnerId} />
+    </div>
+  );
+  const fAudience = (
+    <div className="field field-span">
+      <label className="field-label" htmlFor="campaign-audience-input">Who it is for</label>
+      <textarea id="campaign-audience-input" className="input tk-ta" data-testid="campaign-audience" value={audience} maxLength={1000}
+        placeholder="For example, SME owners in Pune with a current account elsewhere" onChange={(e) => setAudience(e.target.value)} />
+    </div>
+  );
+  const fStrip = (
+    <>
+      <p className="pq-muted pq-small cp-h-sub">Drag either end on the strip, or the whole run, or use the arrow keys on an end (Shift moves a week). The thin lines are other {channel ? `${channel} ` : ''}campaigns.</p>
+      <SeasonStrip campaigns={all.filter((c) => c.id !== skip && c.status !== 'Cancelled' && (!channel || c.channel === channel))}
+        start={startDay} end={endDay} color={col} onChange={setRun} />
+    </>
+  );
+  const fStart = (
+    <div className="field">
+      <label className="field-label" htmlFor="campaign-start-input">Starts</label>
+      <input id="campaign-start-input" type="date" className="input" data-testid="campaign-start-date" value={inputDate(startDay)}
+        onChange={(e) => { const d = daysFromInput(e.target.value); if (d !== null) setRun(d, Math.max(d, endDay)); }} />
+    </div>
+  );
+  const fEnd = (
+    <div className="field">
+      <label className="field-label" htmlFor="campaign-end-input">Ends</label>
+      <input id="campaign-end-input" type="date" className="input" data-testid="campaign-end-date" value={inputDate(endDay)}
+        aria-invalid={errors.run ? true : undefined}
+        onChange={(e) => { const d = daysFromInput(e.target.value); if (d !== null) setRun(Math.min(startDay, d), d); }} />
+      {errors.run && <span className="field-error">{errors.run}</span>}
+    </div>
+  );
+  const fBudget = (
+    <div className="field">
+      <label className="field-label" htmlFor="campaign-budget-input">Budget *</label>
+      <input id="campaign-budget-input" className="input pq-num" data-testid="campaign-budget" inputMode="decimal" value={budgetText} placeholder="0"
+        aria-invalid={errors.budget ? true : undefined} onChange={(e) => { setBudgetText(e.target.value.replace(/[^0-9.]/g, '')); setErrors((x) => ({ ...x, budget: undefined })); }} />
+      {errors.budget ? <span className="field-error">{errors.budget}</span> : <span className="pq-hint">The most you plan to spend.</span>}
+    </div>
+  );
+  const fTarget = (
+    <div className="field">
+      <label className="field-label" htmlFor="campaign-target-input">Leads wanted</label>
+      <input id="campaign-target-input" className="input pq-num" data-testid="campaign-target" inputMode="numeric" value={targetText} placeholder="0"
+        onChange={(e) => setTargetText(e.target.value.replace(/[^0-9]/g, ''))} />
+      <span className="pq-hint">Sets the planned cost per lead.</span>
+    </div>
+  );
+
   return (
     <div className="deal3 pq3 cp3 pq-form-page" data-testid="campaign-form-page">
       <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : 'Campaigns'}</Link>
@@ -136,78 +214,45 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
             <p>{layout ? `Layout: ${layout.name}` : 'Plan the run, the money and the leads you want from it.'}</p>
           </div>
 
-          <div className="pq-sect">
-            <h2>Basics</h2>
-            <div className="form-grid">
-              <div className="field field-span">
-                <label className="field-label" htmlFor="campaign-name-input">Name *</label>
-                <input id="campaign-name-input" className="input" data-testid="campaign-name" value={name} placeholder="For example, Festive Business Loans"
-                  aria-invalid={errors.name ? true : undefined} onChange={(e) => { setName(e.target.value); setErrors((x) => ({ ...x, name: undefined })); }} />
-                {errors.name && <span className="field-error">{errors.name}</span>}
+          {R.page ? (
+            <>
+              <div className="pq-sect"><h2>Run</h2>{fStrip}</div>
+              <div className="pq-sect lf-host">{R.render({
+                nodes: { name: fName, channel: fChannel, ownerId: fOwner, audience: fAudience, startDate: fStart, endDate: fEnd, budget: fBudget, targetLeads: fTarget },
+                custom: { values: customFields, onChange: (k, v) => setCustomFields({ ...customFields, [k]: v }), errors: customErrors },
+              })}</div>
+            </>
+          ) : (
+            <>
+              <div className="pq-sect">
+                <h2>Basics</h2>
+                <div className="form-grid">
+                  {fName}
+                  {fChannel}
+                  {fOwner}
+                  {fAudience}
+                </div>
               </div>
-              <div className="field">
-                <span className="field-label">Channel *</span>
-                <SearchPicker label="Channel" find="Find a channel" testId="campaign-channel" value={channel} invalid={!!errors.channel}
-                  options={channels.map((ch) => {
-                    const avg = averageCpl(all, stats, ch, skip);
-                    return { value: ch, label: ch, hue: channelHue(ch), hint: avg ? `${moneyShort(avg)} per lead` : undefined };
-                  })}
-                  onPick={(v) => { setChannel(v); setErrors((x) => ({ ...x, channel: undefined })); }} />
-                {errors.channel && <span className="field-error">{errors.channel}</span>}
-              </div>
-              <div className="field">
-                <span className="field-label">Owner</span>
-                <SearchPicker label="Owner" find="Find a person" testId="campaign-owner" value={ownerId}
-                  options={users.map((u) => ({ value: u.id, label: u.name, lead: <Face id={u.id} name={u.name} small /> }))}
-                  onPick={setOwnerId} />
-              </div>
-              <div className="field field-span">
-                <label className="field-label" htmlFor="campaign-audience-input">Who it is for</label>
-                <textarea id="campaign-audience-input" className="input tk-ta" data-testid="campaign-audience" value={audience} maxLength={1000}
-                  placeholder="For example, SME owners in Pune with a current account elsewhere" onChange={(e) => setAudience(e.target.value)} />
-              </div>
-            </div>
-          </div>
 
-          <div className="pq-sect">
-            <h2>Run</h2>
-            <p className="pq-muted pq-small cp-h-sub">Drag either end on the strip, or the whole run, or use the arrow keys on an end (Shift moves a week). The thin lines are other {channel ? `${channel} ` : ''}campaigns.</p>
-            <SeasonStrip campaigns={all.filter((c) => c.id !== skip && c.status !== 'Cancelled' && (!channel || c.channel === channel))}
-              start={startDay} end={endDay} color={col} onChange={setRun} />
-            <div className="form-grid">
-              <div className="field">
-                <label className="field-label" htmlFor="campaign-start-input">Starts</label>
-                <input id="campaign-start-input" type="date" className="input" data-testid="campaign-start-date" value={inputDate(startDay)}
-                  onChange={(e) => { const d = daysFromInput(e.target.value); if (d !== null) setRun(d, Math.max(d, endDay)); }} />
+              <div className="pq-sect">
+                <h2>Run</h2>
+                {fStrip}
+                <div className="form-grid">
+                  {fStart}
+                  {fEnd}
+                </div>
               </div>
-              <div className="field">
-                <label className="field-label" htmlFor="campaign-end-input">Ends</label>
-                <input id="campaign-end-input" type="date" className="input" data-testid="campaign-end-date" value={inputDate(endDay)}
-                  aria-invalid={errors.run ? true : undefined}
-                  onChange={(e) => { const d = daysFromInput(e.target.value); if (d !== null) setRun(Math.min(startDay, d), d); }} />
-                {errors.run && <span className="field-error">{errors.run}</span>}
-              </div>
-            </div>
-          </div>
 
-          <div className="pq-sect">
-            <h2>Money and goal</h2>
-            <div className="form-grid">
-              <div className="field">
-                <label className="field-label" htmlFor="campaign-budget-input">Budget *</label>
-                <input id="campaign-budget-input" className="input pq-num" data-testid="campaign-budget" inputMode="decimal" value={budgetText} placeholder="0"
-                  aria-invalid={errors.budget ? true : undefined} onChange={(e) => { setBudgetText(e.target.value.replace(/[^0-9.]/g, '')); setErrors((x) => ({ ...x, budget: undefined })); }} />
-                {errors.budget ? <span className="field-error">{errors.budget}</span> : <span className="pq-hint">The most you plan to spend.</span>}
+              <div className="pq-sect">
+                <h2>Money and goal</h2>
+                <div className="form-grid">
+                  {fBudget}
+                  {fTarget}
+                </div>
+                <CustomFieldsSection rules={R} module="campaigns" target="form" mode="edit" values={customFields} onChange={(k, v) => setCustomFields({ ...customFields, [k]: v })} errors={customErrors} includeIds={layoutCustomIds} />
               </div>
-              <div className="field">
-                <label className="field-label" htmlFor="campaign-target-input">Leads wanted</label>
-                <input id="campaign-target-input" className="input pq-num" data-testid="campaign-target" inputMode="numeric" value={targetText} placeholder="0"
-                  onChange={(e) => setTargetText(e.target.value.replace(/[^0-9]/g, ''))} />
-                <span className="pq-hint">Sets the planned cost per lead.</span>
-              </div>
-            </div>
-            <CustomFieldsSection module="campaigns" target="form" mode="edit" values={customFields} onChange={(k, v) => setCustomFields({ ...customFields, [k]: v })} errors={customErrors} includeIds={layoutCustomIds} />
-          </div>
+            </>
+          )}
 
           <div className="form-actions contact-form-actions">
             <Link to={backTo} className="btn">Cancel</Link>

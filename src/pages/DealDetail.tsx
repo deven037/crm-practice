@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal';
 import { Spinner } from '../components/Spinner';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
+import { LayoutRecordPages } from '../components/LayoutRecordPages';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { classNames, formatCurrency, formatDate } from '../utils';
 import { ContactFace } from './contacts/contactBits';
@@ -162,6 +163,71 @@ export function DealDetail() {
     }
   };
 
+  const stagePath = (
+    <section className="card deal-pathcard" aria-label="Stage">
+      <div className="deal-path" data-testid="deal-stage-path">
+        {open.map((s, k) => {
+          const state = wonDeal ? 'done' : stage.kind === 'lost' ? '' : k < at ? 'done' : k === at ? 'now' : '';
+          return (
+            <button
+              type="button"
+              key={s.name}
+              className={classNames('deal-step', k === 0 && 'first', state)}
+              style={{ '--c': wonDeal ? stage.hue : open[Math.max(0, at)]?.hue ?? stage.hue, animationDelay: `${k * 90}ms` } as CSSProperties}
+              aria-current={state === 'now' ? 'step' : undefined}
+              title={state === 'now' ? 'Current stage' : canWrite ? `Move to ${s.name}` : s.name}
+              disabled={!canWrite || busy}
+              onClick={(e) => moveTo(s, e)}
+            >
+              {state === 'done' && <Check size={15} aria-hidden="true" />}{s.name}
+            </button>
+          );
+        })}
+      </div>
+      {stage.kind === 'open' ? (
+        canWrite && (
+          <div className="deal-closers">
+            {stages.filter((s) => s.kind === 'won').map((s) => (
+              <button key={s.name} type="button" className="btn deal-won-btn" data-testid="mark-won" disabled={busy} onClick={(e) => moveTo(s, e)}>
+                <Trophy size={16} aria-hidden="true" /> Mark won
+              </button>
+            ))}
+            {stages.some((s) => s.kind === 'lost') && (
+              <button type="button" className="btn deal-lost-btn" data-testid="mark-lost" disabled={busy} onClick={() => setLosing(true)}>
+                <XCircle size={16} aria-hidden="true" /> Mark lost
+              </button>
+            )}
+          </div>
+        )
+      ) : (
+        <div className={classNames('deal-outcome', stage.kind)} data-testid="deal-outcome">
+          {wonDeal ? <Trophy size={17} aria-hidden="true" /> : <XCircle size={17} aria-hidden="true" />}
+          <span>{wonDeal ? 'Won' : 'Lost'} {daysUntil(deal.closeDate) === 0 ? 'today' : `on ${formatDate(deal.closeDate)}`}{!wonDeal && `: ${deal.lostReason || 'no reason given'}`}</span>
+          {canWrite && open.length > 0 && (
+            <button type="button" className="btn" data-testid="reopen-deal" disabled={busy} onClick={(e) => moveTo(open[open.length - 1], e)}>
+              <Undo2 size={15} aria-hidden="true" /> Reopen
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+  const figs = (
+    <section className="card deal-figs" aria-label="Key figures">
+      <div className="deal-fig"><b title={formatCurrency(deal.amount)}><CountUp value={deal.amount} format={shortMoney} /></b><small>Amount</small></div>
+      <div className="deal-fig deal-fig-ring">
+        <ChanceRing value={deal.probability} size={46} stroke={5} hue={stage.hue} delay={200} />
+        <div><b><CountUp value={deal.probability} format={(n) => `${Math.round(n)}%`} /></b><small>Chance to win</small></div>
+      </div>
+      <div className="deal-fig"><b><CountUp value={(deal.amount * deal.probability) / 100} format={shortMoney} /></b><small>Weighted value</small></div>
+      <div className="deal-fig">
+        <b>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b>
+        <small>{isOpenStage(deal.stage) ? 'Expected close' : 'Closed'}{deal.closeDate ? `, ${new Date(deal.closeDate).getFullYear()}` : ''}</small>
+      </div>
+    </section>
+  );
+  const side = 'card deal-box deal-side';
+
   return (
     <div className="deal3 deal-page" data-testid="deal-detail-page">
       <Link to="/deals" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Deals</Link>
@@ -192,68 +258,26 @@ export function DealDetail() {
         </div>
       </section>
 
-      <section className="card deal-pathcard" aria-label="Stage">
-        <div className="deal-path" data-testid="deal-stage-path">
-          {open.map((s, k) => {
-            const state = wonDeal ? 'done' : stage.kind === 'lost' ? '' : k < at ? 'done' : k === at ? 'now' : '';
-            return (
-              <button
-                type="button"
-                key={s.name}
-                className={classNames('deal-step', k === 0 && 'first', state)}
-                style={{ '--c': wonDeal ? stage.hue : open[Math.max(0, at)]?.hue ?? stage.hue, animationDelay: `${k * 90}ms` } as CSSProperties}
-                aria-current={state === 'now' ? 'step' : undefined}
-                title={state === 'now' ? 'Current stage' : canWrite ? `Move to ${s.name}` : s.name}
-                disabled={!canWrite || busy}
-                onClick={(e) => moveTo(s, e)}
-              >
-                {state === 'done' && <Check size={15} aria-hidden="true" />}{s.name}
-              </button>
-            );
-          })}
-        </div>
-        {stage.kind === 'open' ? (
-          canWrite && (
-            <div className="deal-closers">
-              {stages.filter((s) => s.kind === 'won').map((s) => (
-                <button key={s.name} type="button" className="btn deal-won-btn" data-testid="mark-won" disabled={busy} onClick={(e) => moveTo(s, e)}>
-                  <Trophy size={16} aria-hidden="true" /> Mark won
-                </button>
-              ))}
-              {stages.some((s) => s.kind === 'lost') && (
-                <button type="button" className="btn deal-lost-btn" data-testid="mark-lost" disabled={busy} onClick={() => setLosing(true)}>
-                  <XCircle size={16} aria-hidden="true" /> Mark lost
-                </button>
-              )}
-            </div>
-          )
-        ) : (
-          <div className={classNames('deal-outcome', stage.kind)} data-testid="deal-outcome">
-            {wonDeal ? <Trophy size={17} aria-hidden="true" /> : <XCircle size={17} aria-hidden="true" />}
-            <span>{wonDeal ? 'Won' : 'Lost'} {daysUntil(deal.closeDate) === 0 ? 'today' : `on ${formatDate(deal.closeDate)}`}{!wonDeal && `: ${deal.lostReason || 'no reason given'}`}</span>
-            {canWrite && open.length > 0 && (
-              <button type="button" className="btn" data-testid="reopen-deal" disabled={busy} onClick={(e) => moveTo(open[open.length - 1], e)}>
-                <Undo2 size={15} aria-hidden="true" /> Reopen
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+      <LayoutRecordPages
+        module="deals"
+        record={deal as unknown as Deal & { id: string; [key: string]: unknown }}
+        layout={layout}
+        user={user}
+        slots={{
+          stage: () => stagePath,
+          figures: () => figs,
+          next: () => <NextStepCard className={side} style={{}} deal={deal} canWrite={canWrite} onSave={(text) => store({ ...deal, nextStep: text }, 'Next step saved.')} />,
+          history: () => <HistoryCard className={side} style={{}} deal={deal} stages={stages} />,
+          'related:quotes': () => <QuotesCard className={side} style={{}} quotes={quotes} canWrite={canWrite} dealId={deal.id} />,
+          'related:contacts': () => <AccountCard className={side} style={{}} account={account} contacts={contacts} />,
+        }}
+      >
+        {stagePath}
 
-      <section className="card deal-figs" aria-label="Key figures">
-        <div className="deal-fig"><b title={formatCurrency(deal.amount)}><CountUp value={deal.amount} format={shortMoney} /></b><small>Amount</small></div>
-        <div className="deal-fig deal-fig-ring">
-          <ChanceRing value={deal.probability} size={46} stroke={5} hue={stage.hue} delay={200} />
-          <div><b><CountUp value={deal.probability} format={(n) => `${Math.round(n)}%`} /></b><small>Chance to win</small></div>
-        </div>
-        <div className="deal-fig"><b><CountUp value={(deal.amount * deal.probability) / 100} format={shortMoney} /></b><small>Weighted value</small></div>
-        <div className="deal-fig">
-          <b>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b>
-          <small>{isOpenStage(deal.stage) ? 'Expected close' : 'Closed'}{deal.closeDate ? `, ${new Date(deal.closeDate).getFullYear()}` : ''}</small>
-        </div>
-      </section>
+        {figs}
 
-      <div className="deal-grid">{cards.map(card)}</div>
+        <div className="deal-grid">{cards.map(card)}</div>
+      </LayoutRecordPages>
 
       {losing && <LostReasonDialog deal={deal} onCancel={() => setLosing(false)} onConfirm={confirmLost} />}
 

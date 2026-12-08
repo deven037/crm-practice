@@ -6344,20 +6344,22 @@ export const TEST_CATALOG: CatalogModule[] = [
     "cases": [
       {
         "id": "TC-API-CF-001",
-        "title": "Create a field: key auto-slugified, stays stable across later edits",
+        "title": "Settings routes are read only: fields, picklists, roles and rules change only through Setup",
         "tags": ["Smoke", "Sanity", "Regression"],
         "steps": [
-          ["POST /api/customFieldDefs { module: 'deals', label: 'Renewal Contact', type: 'text' }", "201; response.key is an auto-generated slug of the label (e.g. renewal_contact)"],
-          ["PUT the same field, changing only its label to 'Renewal POC'", "200; response.key is UNCHANGED from creation — only the label changed"]
+          ["GET /api/customFieldDefs, /api/statusCodeSets, /api/roleDefs, /api/assignmentRules and /api/dedupeRules", "200 each"],
+          ["POST, PUT, PATCH or DELETE on any of them (e.g. POST /api/customFieldDefs { module: 'deals', label: 'Renewal Contact', type: 'text' })", "405 { code: 'use_setup' }; GET shows nothing changed"],
+          ["GET /api/setup/draft, add the field to settings.customFieldDefs, PUT /api/setup/draft { revision, settings }, then POST /api/setup/publish { revision, note }", "200 then 201; GET /api/customFieldDefs now lists the field"]
         ]
       },
       {
         "id": "TC-API-CF-002",
-        "title": "Dropdown fields require at least one option",
+        "title": "Dropdown fields need a list of values before they can be published",
         "tags": ["Sanity", "Regression"],
         "steps": [
-          ["POST /api/customFieldDefs { module: 'deals', label: 'Risk', type: 'dropdown' } with no options", "422; fieldErrors.options"],
-          ["Resubmit with options: ['Low', 'Medium', 'High']", "201"]
+          ["PUT /api/setup/draft with a new field { module: 'deals', label: 'Risk', type: 'dropdown' } and no options", "200; the draft is saved"],
+          ["POST /api/setup/publish", "422; details name 'Risk needs a list of values.'"],
+          ["Add options ['Low', 'Medium', 'High'] in the draft, save, publish again", "201"]
         ]
       },
       {
@@ -6365,9 +6367,9 @@ export const TEST_CATALOG: CatalogModule[] = [
         "title": "Deleting a field unlinks its value from every record AND strips it from every layout",
         "tags": ["Smoke", "Sanity", "Regression"],
         "steps": [
-          ["Create a custom field on 'deals'; PUT a real deal setting customFields[<key>] to a value", "200"],
+          ["Publish a custom field on 'deals' through the Setup draft; PUT a real deal setting customFields[<key>] to a value", "201, then 200"],
           ["POST /api/layouts to include that field in the deals Form layout", "200/201"],
-          ["DELETE /api/customFieldDefs/:id", "204"],
+          ["Remove the field from the Setup draft and publish", "201"],
           ["GET the deal", "customFields no longer contains that key — the rest of its custom data (if any) is untouched"],
           ["GET /api/layouts (deals, form target)", "fieldIds no longer includes the deleted field's id"]
         ]
@@ -6377,7 +6379,7 @@ export const TEST_CATALOG: CatalogModule[] = [
         "title": "Layout fieldIds are validated against the target module",
         "tags": ["Feature", "Regression"],
         "steps": [
-          ["Create a custom field on 'leads'; POST /api/layouts { module: 'accounts', target: 'form', fieldIds: [<that leads field's id>] }", "422 { code: 'invalid_field_ids' } — the field belongs to a different module"],
+          ["Take a custom field on 'leads' (publish one through the Setup draft if there is none); POST /api/layouts { module: 'accounts', target: 'form', fieldIds: [<that leads field's id>] }", "422 { code: 'invalid_field_ids' } — the field belongs to a different module"],
           ["Retry with a field id that actually belongs to 'accounts'", "200/201"]
         ]
       },
@@ -6398,11 +6400,11 @@ export const TEST_CATALOG: CatalogModule[] = [
         "tags": ["E2E"],
         "steps": [
           ["POST /api/reset", "Baseline"],
-          ["Create a dropdown field on 'accounts' with options", "201"],
+          ["Add a dropdown field on 'accounts' with options to the Setup draft and publish", "201"],
           ["Add it to both the accounts Form and Detail layouts", "200/201 each"],
           ["PUT an account setting that field's value", "200"],
           ["GET the account", "Value present under customFields"],
-          ["DELETE the field", "204"],
+          ["Remove the field from the Setup draft and publish", "201"],
           ["GET the account and both layouts again", "Value gone from the account; field id gone from both layouts — full cleanup, nothing dangling"],
           ["POST /api/reset", "Clean for the next run"]
         ]

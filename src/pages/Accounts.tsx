@@ -1,3 +1,4 @@
+import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronDown, ChevronRight, LayoutDashboard, List, Plus, Search } from 'lucide-react';
@@ -14,11 +15,7 @@ import { TagPicker } from './contacts/contactBits';
 import { AccountCrest, AccountSort, filterByIndustry, industryStyle, isOpenDeal, openPipeline, PortfolioMap, shortMoney, sortAccounts, useNarrow } from './accounts/accountBits';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
-export const ACCOUNT_TOOLBOX_LINKS = [
-  { label: 'Import Data', to: '/setup/import' },
-  { label: 'Custom Fields', to: '/admin/objects/accounts' },
-  { label: 'Customise Page Layout', to: '/setup/layouts/accounts' },
-];
+export const ACCOUNT_TOOLBOX_LINKS = toolboxLinks('accounts');
 
 const SORT_OPTIONS: { value: AccountSort; label: string }[] = [
   { value: 'revenue', label: 'Largest revenue' },

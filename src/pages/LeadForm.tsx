@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { applyAssignmentRule, findDuplicate, getStatusOptions, matchesCondition } from '../utils/rules';
 import { getCustomFieldsAsModuleFields } from '../utils/moduleFields';
+import { forRole, useFormRules } from '../components/layoutForm';
 import { classNames, formatCurrency, initials } from '../utils';
 import { canCreateLeads } from './leads/leadsGuards';
 
@@ -53,7 +54,7 @@ export function LeadForm() {
   const campaigns = getAllSync<Campaign>('campaigns');
 
   const layouts = getAllSync<PageLayout>('pageLayouts').filter((l) => l.module === 'leads');
-  const layout = layouts.find((l) => l.id === params.get('layout')) ?? layouts.find((l) => l.isDefault) ?? layouts[0];
+  const layout = forRole(layouts.find((l) => l.id === params.get('layout')) ?? layouts.find((l) => l.isDefault) ?? layouts[0], user);
   const allLayoutKeys = new Set(layout?.tabs.flatMap((t) => t.fieldKeys) ?? []);
   const [activeTabId, setActiveTabId] = useState(layout?.tabs[0]?.id ?? '');
   const activeTab = layout?.tabs.find((t) => t.id === activeTabId) ?? layout?.tabs[0];
@@ -86,6 +87,7 @@ export function LeadForm() {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [duplicate, setDuplicate] = useState<Lead | null>(null);
+  const R = useFormRules('leads', autoflowProcess ? undefined : layout, draft, user, ['name', 'email']);
 
   const step = autoflowProcess && cursor ? resolveStep(autoflowProcess, cursor, draft) : null;
   const currentNode = step?.kind === 'state' ? step.node : null;
@@ -113,7 +115,9 @@ export function LeadForm() {
     setErrors(errs);
     const cErrs = validateCustomFields('leads', 'form', draft.customFields ?? {});
     setCustomErrors(cErrs);
-    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
+    const missing = R.check();
+    if (missing) setActiveTabId(R.tabOf(missing) ?? activeTabId);
+    if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
 
     // Setup → Assignment Rules: first active, priority-ordered match sets the owner.
     const assignedTo = applyAssignmentRule('leads', draft);
@@ -260,7 +264,7 @@ export function LeadForm() {
         <section className="lead-form-part">
           <h2>Who is it</h2>
           <div className="form-grid">
-          {isVisible('name') && (
+          {R.put('name', isVisible('name'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-name-input">Full name *</label>
               <input
@@ -275,13 +279,13 @@ export function LeadForm() {
               {errors.name && <span className="field-error" id="lead-name-error">{errors.name}</span>}
             </div>
           )}
-          {isVisible('company') && (
+          {R.put('company', isVisible('company'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-company-input">Company</label>
               <input id="lead-company-input" className="input" data-testid="lead-company" value={draft.company} onChange={(e) => setDraft({ ...draft, company: e.target.value })} />
             </div>
           )}
-          {isVisible('email') && (
+          {R.put('email', isVisible('email'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-email-input">Email *</label>
               <input
@@ -296,7 +300,7 @@ export function LeadForm() {
               {errors.email && <span className="field-error" id="lead-email-error">{errors.email}</span>}
             </div>
           )}
-          {isVisible('phone') && (
+          {R.put('phone', isVisible('phone'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-phone-input">Phone</label>
               <input id="lead-phone-input" className="input" data-testid="lead-phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
@@ -310,7 +314,7 @@ export function LeadForm() {
         <section className="lead-form-part">
           <h2>About the lead</h2>
           <div className="form-grid">
-          {isVisible('status') && (
+          {R.put('status', isVisible('status'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-status-input">Status</label>
               <SearchableSelect
@@ -323,7 +327,7 @@ export function LeadForm() {
               />
             </div>
           )}
-          {isVisible('source') && (
+          {R.put('source', isVisible('source'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-source-input">Source</label>
               <Select
@@ -334,7 +338,7 @@ export function LeadForm() {
               />
             </div>
           )}
-          {isVisible('ownerId') && (
+          {R.put('ownerId', isVisible('ownerId'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-owner-input">Owner</label>
               <Select
@@ -345,7 +349,7 @@ export function LeadForm() {
               />
             </div>
           )}
-          {isVisible('value') && (
+          {R.put('value', isVisible('value'), 
             <div className="field">
               <label className="field-label" htmlFor="lead-value-input">Estimated value ($)</label>
               <input
@@ -388,6 +392,7 @@ export function LeadForm() {
             />
           </div>
           <CustomFieldsSection
+            rules={R}
             module="leads"
             target="form"
             mode="edit"
@@ -396,6 +401,10 @@ export function LeadForm() {
             errors={customErrors}
             includeIds={currentNode ? currentNodeCustomIds : layout ? activeTabCustomIds : undefined}
           />
+          {R.render({
+            tabId: activeTab?.id ?? '',
+            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+          })}
           </div>
         </section>
 

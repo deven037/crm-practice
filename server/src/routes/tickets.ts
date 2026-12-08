@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Request, Router } from 'express';
 import { z } from 'zod';
 import { store, newId } from '../db.js';
@@ -168,6 +169,7 @@ ticketsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res
   if (ticket.status !== 'Closed') {
     throw conflict('not_closed', 'Only Closed tickets can be deleted.');
   }
+  toBin('tickets', ticket, ticket.subject, req.user!.name);
   store.tickets.remove(ticket.id);
   store.logAudit(req.user!.name, 'ticket.delete', `Deleted ticket "${ticket.subject}"`);
   res.status(204).end();

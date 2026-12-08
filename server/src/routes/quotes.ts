@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Request, Router } from 'express';
 import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -120,6 +121,7 @@ export const quotesRouter: Router = crudRouter<Quote>({
 quotesRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const quote = store.quotes.get(req.params.id);
   if (!quote) throw notFound('Quote');
+  toBin('quotes', quote, quote.quoteNumber, req.user!.name);
   store.quotes.remove(quote.id);
   store.logAudit(req.user!.name, 'quote.delete', `Deleted quote ${quote.quoteNumber}`);
   res.status(204).end();

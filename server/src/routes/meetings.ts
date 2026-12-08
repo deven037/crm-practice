@@ -1,3 +1,4 @@
+import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { newId, store } from '../db.js';
 import { crudRouter } from './crud.js';
@@ -42,6 +43,7 @@ export const meetingsRouter: Router = crudRouter<Meeting>({
 meetingsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const meeting = store.meetings.get(req.params.id);
   if (!meeting) throw notFound('Meeting');
+  toBin('meetings', meeting, meeting.title, req.user!.name);
   store.meetings.remove(meeting.id);
   store.logAudit(req.user!.name, 'meeting.delete', `Deleted meeting ${meeting.title}`);
   res.status(204).end();

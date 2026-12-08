@@ -5,8 +5,142 @@ tags:
     description: Bank registration and the platform owner's console.
   - name: Bank
     description: The signed-in user's own bank.
+  - name: Setup
+    description: Setup draft and publish, its checks and helpers, and the recycle bin (admins).
+  - name: Page layouts
+    description: Customise page layout in each module's ToolBox, and Choose a layout on New.
 
 schemas:
+  SetupSettings:
+    type: object
+    description: The whole Setup as one publishable snapshot. Every part is a full list; send back what GET /setup/draft returned, changed.
+    required: [statusCodeSets]
+    properties:
+      statusCodeSets:
+        type: array
+        description: Picklists and stages. colors, meanings (won/lost), recordTypes (value -> record type ids) and dependsOn (parent list + allowed values per parent value) are optional.
+        items:
+          type: object
+          required: [id, module, field, name, options]
+          properties:
+            id: { type: string }
+            module: { type: string, enum: [leads, deals, campaigns, activities, tickets, products, quotes] }
+            field: { type: string }
+            name: { type: string }
+            options: { type: array, minItems: 1, items: { type: string } }
+            isSystem: { type: boolean, default: false }
+            colors: { type: object, additionalProperties: { type: string, pattern: '^#[0-9a-fA-F]{6}$' } }
+            meanings: { type: object, additionalProperties: { type: string, enum: [won, lost] } }
+            recordTypes: { type: object, additionalProperties: { type: array, items: { type: string } } }
+            dependsOn: { type: object, nullable: true, properties: { setId: { type: string }, map: { type: object, additionalProperties: { type: array, items: { type: string } } } } }
+      customFieldDefs:
+        type: array
+        description: Fields made in Setup. Kinds text, number, currency, date, dropdown (picklist), multi, checkbox, lookup (target), formula (formula), rollup (rollup), auto (autoFormat such as {RT}-{YYYY}-{0000}), file. Formula and roll-up values are worked out when shown, never stored.
+        items:
+          type: object
+          required: [id, module, key, label, type]
+          properties:
+            id: { type: string }
+            module: { type: string }
+            key: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' }
+            label: { type: string }
+            type: { type: string, enum: [text, number, date, dropdown, checkbox, currency, multi, lookup, formula, rollup, auto, file] }
+            options: { type: array, items: { type: string } }
+            required: { type: boolean }
+            listId: { type: string, description: A shared picklist instead of own options. }
+            target: { type: string }
+            formula: { type: string, maxLength: 2000 }
+            rollup: { type: object, properties: { module: { type: string }, op: { type: string, enum: [count, sum, min, max, avg] }, field: { type: string } } }
+            autoFormat: { type: string }
+            help: { type: string }
+            recordTypes: { type: array, items: { type: string } }
+            access: { type: object, description: 'Role id -> edit, read, masked or hidden.', additionalProperties: { type: string, enum: [edit, read, masked, hidden] } }
+      recordTypes:
+        type: array
+        items:
+          type: object
+          required: [id, module, name, code]
+          properties:
+            id: { type: string }
+            module: { type: string }
+            name: { type: string }
+            code: { type: string, pattern: '^[A-Z0-9]{1,6}$' }
+            description: { type: string }
+            active: { type: boolean }
+            order: { type: integer }
+      roleDefs:
+        type: array
+        description: Roles. scopes holds none, own, branch or all per module for view, create, edit, delete and export. Built-in roles cannot be deleted.
+        items:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            description: { type: string }
+            isSystem: { type: boolean }
+            baseRole: { type: string, enum: [admin, rep, viewer] }
+            scopes: { type: object, additionalProperties: { type: object } }
+      orgUnits:
+        type: array
+        description: Regions hold branches, branches hold teams.
+        items:
+          type: object
+          required: [id, kind, name, parentId]
+          properties:
+            id: { type: string }
+            kind: { type: string, enum: [region, branch, team] }
+            name: { type: string }
+            parentId: { type: string, nullable: true }
+            code: { type: string }
+            city: { type: string }
+            managerId: { type: string, nullable: true }
+      setupRules:
+        type: array
+        description: 'WHEN event IF all conditions THEN action. Kinds: assignment (then.assign), duplicate (then.duplicate), validation and stage (then.block), approval (then.approval).'
+        items:
+          type: object
+          required: [id, kind, module, name, when, then]
+          properties:
+            id: { type: string }
+            kind: { type: string, enum: [assignment, duplicate, validation, stage, approval] }
+            module: { type: string }
+            name: { type: string }
+            active: { type: boolean }
+            when: { type: object, properties: { event: { type: string, enum: [create, save, stage-enter, stage-leave, delete] }, stage: { type: string } } }
+            conditions: { type: array, items: { type: object, properties: { field: { type: string }, op: { type: string }, value: { type: string } } } }
+            formula: { type: string }
+            then: { type: object }
+            order: { type: integer }
+  LayoutPage:
+    type: object
+    description: One page of a layout. kind form = New/Edit (tabs of sections of fields); record = Detail, History and added pages (tabs of cards on a 12-column grid).
+    required: [id, name, kind, tabs]
+    properties:
+      id: { type: string }
+      name: { type: string }
+      kind: { type: string, enum: [form, record] }
+      tabs:
+        type: array
+        items:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            roles: { type: array, items: { type: string }, description: Role ids; empty = everyone. }
+            sections: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string }, columns: { type: integer, enum: [1, 2, 3] }, fields: { type: array, items: { type: object, properties: { key: { type: string }, required: { type: boolean }, readOnly: { type: boolean }, help: { type: string }, showWhen: { type: object, nullable: true } } } } } } }
+            cards: { type: array, items: { type: object, properties: { id: { type: string }, kind: { type: string }, w: { type: integer, minimum: 1, maximum: 12 }, h: { type: integer }, fields: { type: array, items: { type: string } } } } }
+  LayoutDetails:
+    type: object
+    required: [name, categoryId]
+    properties:
+      name: { type: string }
+      description: { type: string }
+      categoryId: { type: string }
+      products: { type: array, items: { type: string } }
+      roles: { type: array, items: { type: string } }
+      branches: { type: array, items: { type: string } }
+      isDefault: { type: boolean }
   PublicBank:
     type: object
     description: What anyone may know about a bank; enough to draw its login page. Colour and images are null unless the bank is active.
@@ -68,6 +202,397 @@ schemas:
       mustChangePassword: { type: boolean, description: 'true: every route except /auth/me, /auth/change-password and /auth/logout-all answers 403 password_change_required until the password is changed.' }
 
 paths:
+  /setup/draft:
+    get:
+      tags: [Setup]
+      summary: Read the draft or current settings
+      responses:
+        '200': { description: Draft state with revision and dirty flag and settings. }
+        '403': { description: Bank administrator access required. }
+    put:
+      tags: [Setup]
+      summary: Save picklists and stages to the draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, settings]
+              properties:
+                revision: { type: string, description: Revision returned by the draft endpoint. }
+                settings: { $ref: '#/components/schemas/SetupSettings' }
+      responses:
+        '200': { description: Draft state with revision and dirty flag and settings. }
+        '403': { description: Bank administrator access required. }
+        '409': { description: Revision or live settings changed. }
+    delete:
+      tags: [Setup]
+      summary: Discard the draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: string, description: Revision returned by the draft endpoint. }
+      responses:
+        '204': { description: Discard the draft. }
+        '403': { description: Bank administrator access required. }
+        '409': { description: Revision or live settings changed. }
+  /setup/publish:
+    post:
+      tags: [Setup]
+      summary: Publish the draft and retain the last twenty versions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, note]
+              properties:
+                revision: { type: string, description: Revision returned by the draft endpoint. }
+                note: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '201': { description: Publish the draft and retain the last twenty versions. }
+        '403': { description: Bank administrator access required. }
+        '409': { description: Revision or live settings changed. }
+  /setup/versions:
+    get:
+      tags: [Setup]
+      summary: List version metadata, newest first
+      responses:
+        '200': { description: List version metadata newest first. }
+        '403': { description: Bank administrator access required. }
+  /setup/versions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Setup]
+      summary: Read a version with its settings
+      responses:
+        '200': { description: Read a version with its settings. }
+        '403': { description: Bank administrator access required. }
+  /setup/versions/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: Restore a saved version into the draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: string, description: Revision returned by the draft endpoint. }
+      responses:
+        '200': { description: Draft state with revision and dirty flag and settings. }
+        '403': { description: Bank administrator access required. }
+        '409': { description: Revision or live settings changed. }
+  /setup/checks:
+    get:
+      tags: [Setup]
+      summary: Problems in the draft (errors block publishing, warnings are shown)
+      responses:
+        '200': { description: 'List of { level, area, itemId, message }.' }
+        '403': { description: Bank administrator access required. }
+  /setup/fields/{module}:
+    parameters:
+      - { name: module, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Setup]
+      summary: A module's fields (its own and those made in Setup) with where each is used, from the draft
+      responses:
+        '200': { description: 'List of { key, label, type, core, def, usedIn }.' }
+        '403': { description: Bank administrator access required. }
+  /setup/formula/test:
+    post:
+      tags: [Setup]
+      summary: Try a formula on a record or on typed values
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [module, formula]
+              properties:
+                module: { type: string }
+                formula: { type: string, maxLength: 2000 }
+                recordId: { type: string }
+                values: { type: object, additionalProperties: true }
+                fieldKey: { type: string, description: The formula field being edited; it may not read itself. }
+      responses:
+        '200': { description: '{ value } or { error, pos }.' }
+        '403': { description: Bank administrator access required. }
+  /recycleBin:
+    get:
+      tags: [Setup]
+      summary: Records deleted in the last 30 days (filters module, q)
+      responses:
+        '200': { description: 'List of { id, module, label, deletedBy, deletedAt, withIt, daysLeft }.' }
+        '403': { description: Bank administrator access required. }
+  /recycleBin/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Setup]
+      summary: One deleted record with what was deleted along with it
+      responses:
+        '200': { description: The bin entry. }
+        '404': { description: Not in the bin. }
+    delete:
+      tags: [Setup]
+      summary: Delete for good
+      responses:
+        '204': { description: Gone. }
+  /recycleBin/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: Put the record back, with what went with it, and relink what the delete unlinked
+      responses:
+        '200': { description: '{ restored, skipped }.' }
+  /pageLayouts/studio/{module}:
+    parameters:
+      - { name: module, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Page layouts]
+      summary: The Layouts screen of a module's ToolBox (layouts with draft and published pages, categories)
+      responses:
+        '200': { description: '{ categories, layouts }.' }
+        '403': { description: Bank administrator access required. }
+    post:
+      tags: [Page layouts]
+      summary: New layout (details, start from basic or a copy, extra pages)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/LayoutDetails'
+                - type: object
+                  properties:
+                    startFrom: { type: string, default: basic }
+                    pages: { type: array, items: { type: string }, default: [History] }
+      responses:
+        '201': { description: The layout, unpublished. }
+        '409': { description: Name taken. }
+  /pageLayouts/{id}/details:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Page layouts]
+      summary: Edit details (applies at once; records follow a rename)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LayoutDetails' } } } }
+      responses:
+        '200': { description: The layout. }
+  /pageLayouts/{id}/draft:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Page layouts]
+      summary: Save the draft pages (one New/Edit page and a Detail page are always there)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [pages], properties: { pages: { type: array, items: { $ref: '#/components/schemas/LayoutPage' } } } }
+      responses:
+        '200': { description: The layout. }
+  /pageLayouts/{id}/checks:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Page layouts]
+      summary: Checks on the draft pages
+      responses:
+        '200': { description: 'List of { level, page, message }.' }
+  /pageLayouts/{id}/publish:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Page layouts]
+      summary: Publish the draft pages as a new version (last 20 kept)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [note], properties: { note: { type: string } } } } } }
+      responses:
+        '201': { description: The layout. }
+        '422': { description: The checks found errors (in error.details). }
+  /pageLayouts/{id}/versions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Page layouts]
+      summary: The layout's published versions, newest first
+      responses:
+        '200': { description: Versions without their pages. }
+  /pageLayouts/{id}/versions/{versionId}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: versionId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Page layouts]
+      summary: Put a version's pages into the draft
+      responses:
+        '200': { description: The layout. }
+  /pageLayouts/{id}/duplicate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Page layouts]
+      summary: Copy a layout (unpublished, not default)
+      responses:
+        '201': { description: The copy. }
+  /pageLayouts/{id}/default:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Page layouts]
+      summary: Make a published, switched-on layout the module's default
+      responses:
+        '200': { description: The layout. }
+  /pageLayouts/{id}/active:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Page layouts]
+      summary: Switch a layout on or off (the default stays on)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } } }
+      responses:
+        '200': { description: The layout. }
+  /pageLayouts/order/{module}:
+    parameters:
+      - { name: module, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Page layouts]
+      summary: The order of Choose a layout (the default always last)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [ids], properties: { ids: { type: array, items: { type: string } } } } } } }
+      responses:
+        '200': { description: The module's layouts. }
+  /pageLayouts/choices/{module}:
+    parameters:
+      - { name: module, in: path, required: true, schema: { type: string } }
+      - { name: asRole, in: query, schema: { type: string }, description: Admins only, Preview as. }
+      - { name: asBranch, in: query, schema: { type: string }, description: Admins only, Preview as. }
+    get:
+      tags: [Page layouts]
+      summary: Choose a layout on New - the layouts this person may choose, by category
+      responses:
+        '200': { description: '{ groups, defaultId, skip, notOffered? }.' }
+  /pageLayouts/{id}/pages:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Page layouts]
+      summary: A layout's published pages, with tabs limited to the person's role
+      responses:
+        '200': { description: '{ id, name, version, pages }.' }
+  /layoutCategories:
+    post:
+      tags: [Page layouts]
+      summary: New category (only made on the Categories page)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [module, name], properties: { module: { type: string }, name: { type: string }, description: { type: string }, color: { type: string } } } } } }
+      responses:
+        '201': { description: The category. }
+        '409': { description: Name taken. }
+  /layoutCategories/{module}:
+    parameters:
+      - { name: module, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Page layouts]
+      summary: A module's categories in order, with how many layouts each holds
+      responses:
+        '200': { description: Categories. }
+  /layoutCategories/order/{module}:
+    parameters:
+      - { name: module, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Page layouts]
+      summary: Order of the category headings
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [ids], properties: { ids: { type: array, items: { type: string } } } } } } }
+      responses:
+        '200': { description: Categories. }
+  /layoutCategories/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Page layouts]
+      summary: Rename or recolour a category
+      responses:
+        '200': { description: The category. }
+    delete:
+      tags: [Page layouts]
+      summary: Delete a category; its layouts move to moveTo. The last category stays.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [moveTo], properties: { moveTo: { type: string } } } } } }
+      responses:
+        '204': { description: Deleted. }
+        '409': { description: The module's last category. }
+  /approvals:
+    get:
+      tags: [Setup]
+      summary: 'Maker-checker requests: what I may decide (default), ?mine=1 what I asked for, ?status='
+      responses:
+        '200': { description: 'Requests with canDecide and escalated.' }
+  /approvals/policy:
+    get:
+      tags: [Setup]
+      summary: Whether maker-checker approvals are on for the bank
+      responses:
+        '200': { description: '{ approvalsOn, changedBy, changedAt }.' }
+    put:
+      tags: [Setup]
+      summary: Switch approvals on or off for the whole bank, at once (admins). Off skips every approval rule; waiting requests stay.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approvalsOn], properties: { approvalsOn: { type: boolean } } } } } }
+      responses:
+        '200': { description: The policy. }
+        '403': { description: Bank administrator access required. }
+  /approvals/{id}/approve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: Approve (never the person who asked). The same change then goes through once.
+      requestBody: { content: { application/json: { schema: { type: object, properties: { note: { type: string } } } } } }
+      responses:
+        '200': { description: The request. }
+        '403': { description: Not an approver, or the person who asked. }
+        '409': { description: Already decided. }
+  /approvals/{id}/reject:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: Reject with a reason
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [note], properties: { note: { type: string } } } } } }
+      responses:
+        '200': { description: The request. }
+  /approvals/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Setup]
+      summary: The person who asked takes it back
+      responses:
+        '200': { description: The request. }
+  /users/{id}/placement:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Setup]
+      summary: A person's Setup role, branch and team (the role's sign-in tier becomes their role)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [roleId], properties: { roleId: { type: string }, branchId: { type: string, nullable: true }, teamId: { type: string, nullable: true } } } } } }
+      responses:
+        '200': { description: The user. }
+        '409': { description: An admin cannot take away their own admin access. }
+        '422': { description: Unknown role, branch or team. }
   /auth/identify:
     post:
       tags: [Auth]

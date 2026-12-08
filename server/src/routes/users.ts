@@ -92,11 +92,44 @@ usersRouter.put(
       phone: body.phone,
       role: isPrivileged ? body.role ?? existing.role : existing.role,
       active: isPrivileged ? body.active ?? existing.active : existing.active,
+      // A new sign-in tier set here drops the Setup role, which would no longer match it.
+      ...(isPrivileged && body.role && body.role !== existing.role ? { roleId: undefined } : {}),
     })!;
     store.logAudit(req.user!.name, 'user.save', `Saved user ${updated.name}`);
     res.json(publicUser(updated));
   }
 );
+
+const placementSchema = z.object({
+  roleId: z.string().min(1),
+  branchId: z.string().min(1).nullable().default(null),
+  teamId: z.string().min(1).nullable().default(null),
+});
+
+/**
+ * Setup › Users & roles: a person's role (from the published roles), branch and team.
+ * The role's sign-in tier becomes the person's `role`; an admin cannot take their own admin away.
+ */
+usersRouter.put('/:id/placement', requireAuth, requireRole('admin'), validateBody(placementSchema), (req, res) => {
+  const user = store.users.get(req.params.id);
+  if (!user) throw notFound('User');
+  const body = req.body as z.infer<typeof placementSchema>;
+  const role = store.roleDefs.get(body.roleId);
+  if (!role) throw new ApiError(422, 'validation_error', 'That role does not exist (publish Setup first if it is new).');
+  const branch = body.branchId ? store.orgUnits.get(body.branchId) : null;
+  if (body.branchId && branch?.kind !== 'branch') throw new ApiError(422, 'validation_error', 'That branch does not exist.');
+  const team = body.teamId ? store.orgUnits.get(body.teamId) : null;
+  if (body.teamId && (team?.kind !== 'team' || (body.branchId && team.parentId !== body.branchId))) {
+    throw new ApiError(422, 'validation_error', 'That team is not in the chosen branch.');
+  }
+  const tier = role.baseRole ?? (role.id === 'role-admin' ? 'admin' : role.id === 'role-viewer' ? 'viewer' : 'rep');
+  if (user.id === req.user!.id && tier !== 'admin') throw conflict('own_admin', 'You cannot take away your own admin access.');
+  const updated = store.users.update(user.id, {
+    roleId: role.id, role: tier, branchId: body.branchId ?? team?.parentId ?? null, teamId: body.teamId,
+  })!;
+  store.logAudit(req.user!.name, 'user.placement', `${user.name}: role ${role.name}${branch ? `, branch ${branch.name}` : ''}${team ? `, team ${team.name}` : ''}`);
+  res.json(publicUser(updated));
+});
 
 usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const user = store.users.get(req.params.id);

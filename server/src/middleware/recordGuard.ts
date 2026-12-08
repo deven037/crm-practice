@@ -1,0 +1,174 @@
+import { NextFunction, Request, Response } from 'express';
+import { newId, store } from '../db.js';
+import { ApiError, forbidden, notFound } from '../errors.js';
+import { GuardedModule, Viewer, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
+import { nextAutoNumber } from '../fieldValues.js';
+import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
+import { ApprovalRequest, CustomFieldModule } from '../types.js';
+import { requireAuth } from './auth.js';
+
+type Rec = { id: string } & Record<string, unknown>;
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      /** Set by recordGuard: the records of the module this person may see (used by list routes). */
+      scopeFilter?: (row: any) => boolean;
+    }
+  }
+}
+
+const collection = (module: string) =>
+  (store as unknown as Record<string, { get: (id: string) => Rec | undefined; all: () => Rec[] }>)[module];
+
+/** Shapes every record in a JSON answer: one record, a list, or a page of a list. */
+function shapeAnswers(res: Response, v: Viewer, module: string) {
+  const send = res.json.bind(res);
+  res.json = (body: unknown) => {
+    const one = (x: unknown) => (x && typeof x === 'object' && 'id' in (x as object) ? shapeRecord(v, module, x as Rec) : x);
+    if (Array.isArray(body)) return send(body.map(one));
+    if (body && typeof body === 'object' && Array.isArray((body as { data?: unknown }).data)) {
+      return send({ ...(body as object), data: (body as { data: unknown[] }).data.map(one) });
+    }
+    return send(one(body));
+  };
+}
+
+const label = (r: Rec) => String(r.name ?? r.subject ?? r.title ?? r.quoteNumber ?? r.id);
+
+/**
+ * An approved, unused request lets the change through once. Otherwise a pending request is made
+ * (or the one already waiting is returned) and the change stops with 409 approval_needed.
+ */
+function needApproval(ch: Change, rule: NonNullable<ReturnType<typeof judge>['approval']>, req: Request) {
+  const field = STAGE_FIELD[ch.module];
+  const action: ApprovalRequest['action'] = ch.kind === 'delete' ? 'delete' : 'stage';
+  const to = action === 'stage' && field ? String(ch.next[field] ?? '') : undefined;
+  const same = (a: ApprovalRequest & { usedAt?: string }) => a.ruleId === rule.id && a.recordId === ch.next.id && a.action === action && (a.to ?? '') === (to ?? '');
+  const all = store.approvals.all() as (ApprovalRequest & { usedAt?: string })[];
+  const approved = all.find((a) => same(a) && a.status === 'approved' && !a.usedAt);
+  if (approved) {
+    store.approvals.update(approved.id, { usedAt: new Date().toISOString() } as Partial<ApprovalRequest>);
+    return;
+  }
+  let pending = all.find((a) => same(a) && a.status === 'pending');
+  if (!pending) {
+    const ap = rule.then.approval!;
+    pending = store.approvals.create({
+      id: newId('approval'), ruleId: rule.id, ruleName: rule.name, module: ch.module, recordId: ch.next.id, label: label(ch.next),
+      action, field: action === 'stage' ? field : undefined, from: ch.before && field ? String(ch.before[field] ?? '') : undefined, to,
+      requestedBy: req.user!.name, requestedById: req.user!.id, requestedAt: new Date().toISOString(),
+      approverRoleIds: ap.approverRoleIds, escalateRoleId: ap.escalateRoleId ?? null, escalateAfterHours: ap.escalateAfterHours,
+      status: 'pending',
+    });
+    // Keep the queue bounded: decided requests older than 90 days go.
+    const old = Date.now() - 90 * 86_400_000;
+    store.approvals.removeMany(store.approvals.all().filter((a) => a.status !== 'pending' && Date.parse(a.decidedAt ?? a.requestedAt) < old).map((a) => a.id));
+    store.logAudit(req.user!.name, 'approval.request', `Asked for approval: ${rule.name} (${pending.label})`);
+  }
+  throw new ApiError(409, 'approval_needed', `${rule.name}: sent for approval. It goes ahead once it is approved.`, { approvalId: pending.id });
+}
+
+function applyRules(ch: Change, v: Viewer, req: Request, res: Response) {
+  const verdict = judge(ch, v);
+  if (verdict.blocked) throw new ApiError(422, 'rule_blocked', verdict.blocked.message, { ruleId: verdict.blocked.rule.id, rule: verdict.blocked.rule.name });
+  if (verdict.duplicates) {
+    if (verdict.duplicates.block) {
+      throw new ApiError(409, 'duplicate', `${verdict.duplicates.rule.name}: this looks like a record that already exists.`, { ids: verdict.duplicates.ids });
+    }
+    res.setHeader('X-Possible-Duplicates', verdict.duplicates.ids.join(','));
+  }
+  if (verdict.approval && ch.kind === 'create') {
+    throw new ApiError(422, 'rule_blocked', `${verdict.approval.name} needs approval: create the record at an earlier stage, then move it.`, { ruleId: verdict.approval.id, rule: verdict.approval.name });
+  }
+  if (verdict.approval) needApproval(ch, verdict.approval, req);
+  return verdict;
+}
+
+/** Fills auto-number fields on a new record. */
+function autoNumbers(module: CustomFieldModule, body: Rec) {
+  const defs = store.customFieldDefs.all().filter((d) => d.module === module && d.type === 'auto');
+  if (!defs.length) return;
+  const rt = body.recordTypeId ? store.recordTypes.get(String(body.recordTypeId)) : undefined;
+  const cf = { ...((body.customFields as Record<string, unknown>) ?? {}) };
+  for (const d of defs) cf[d.key] = nextAutoNumber(d, module, rt?.code ?? '');
+  body.customFields = cf;
+}
+
+function guard(module: GuardedModule, req: Request, res: Response) {
+  const v = viewerOf(req.user!);
+  const segs = req.path.split('/').filter(Boolean);
+  const col = collection(module);
+  const m = module as CustomFieldModule;
+
+  if (!segs.length) {
+    if (req.method === 'GET') {
+      const level = levelOf(v, module, 'view');
+      if (level !== 'all') req.scopeFilter = (r: Rec) => inScope(v, module, level, r);
+      shapeAnswers(res, v, module);
+      return;
+    }
+    if (req.method === 'POST') {
+      const level = levelOf(v, module, 'create');
+      if (level === 'none') throw forbidden('Your role cannot create these records.');
+      const body = (req.body ?? {}) as Rec;
+      body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, undefined);
+      if (body.customFields === undefined) delete body.customFields;
+      if (level !== 'all' && 'ownerId' in body === false && module !== 'contacts' && module !== 'products') body.ownerId = v.id;
+      const next = { ...body, id: String(body.id ?? '(new)') } as Rec;
+      const verdict = applyRules({ module: m, next, kind: 'create' }, v, req, res);
+      if (verdict.ownerId && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
+      if (!inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
+      autoNumbers(m, body);
+      req.body = body;
+      shapeAnswers(res, v, module);
+    }
+    return;
+  }
+
+  const record = col.get(segs[0]);
+  // Paths that are not a record (e.g. /refresh) are the module router's own business.
+  if (!record) return;
+  if (!can(v, module, 'view', record)) throw notFound('Record');
+  shapeAnswers(res, v, module);
+  if (req.method === 'GET') return;
+
+  if (req.method === 'DELETE') {
+    if (!can(v, module, 'delete', record)) throw forbidden('Your role cannot delete this record.');
+    applyRules({ module: m, next: record, before: record, kind: 'delete' }, v, req, res);
+    return;
+  }
+
+  if (!can(v, module, 'edit', record)) throw forbidden('Your role cannot change this record.');
+  const body = (req.body ?? {}) as Rec;
+  if (segs.length === 1 && (req.method === 'PUT' || req.method === 'PATCH')) {
+    body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, record.customFields as Record<string, unknown>);
+    const next = { ...record, ...body, id: record.id } as Rec;
+    if (!can(v, module, 'edit', next)) throw forbidden('You cannot give this record to someone outside what you may change.');
+    applyRules({ module: m, next, before: record, kind: 'update' }, v, req, res);
+    req.body = body;
+    return;
+  }
+  // Moves made through a sub-route: /transition, /status.
+  const field = STAGE_FIELD[m];
+  if (req.method === 'POST' && field && typeof body.status === 'string' && ['transition', 'status'].includes(segs[1] ?? '')) {
+    applyRules({ module: m, next: { ...record, [field]: body.status }, before: record, kind: 'update' }, v, req, res);
+  }
+}
+
+/** Put in front of a module's routes: scopes, field access, auto-numbers and rules. */
+export function recordGuard(module: GuardedModule) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'OPTIONS') return next();
+    requireAuth(req, res, (err?: unknown) => {
+      if (err) return next(err);
+      try {
+        guard(module, req, res);
+        next();
+      } catch (e) {
+        next(e);
+      }
+    });
+  };
+}
