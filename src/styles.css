@@ -442,17 +442,6 @@ div.empty-cell { border: 1px dashed var(--border); border-radius: var(--radius-l
 .chart-label { font-size: 3.5px; fill: var(--text-muted); }
 .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 
-/* ---------- Settings: local analysis bridge ---------- */
-.settings-bridge-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.settings-bridge-heading h3 { margin-bottom: 4px; }
-.settings-bridge-heading p { max-width: 780px; margin: 0; font-size: 12px; line-height: 1.5; }
-.settings-bridge-grid { margin-bottom: 12px; }
-.settings-bridge-wide { grid-column: 1 / -1; }
-.settings-bridge-grid .input-icon-wrap .input { padding-left: 34px; }
-.field-hint { display: block; margin-top: 4px; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
-.settings-bridge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.settings-bridge-message { margin: 10px 0; padding: 9px 11px; border-left: 3px solid var(--accent); background: var(--surface-2); font-size: 12px; overflow-wrap: anywhere; }
-
 /* ---------- toast ---------- */
 .toast-container { position: fixed; top: 16px; right: 16px; z-index: 1100; display: flex; flex-direction: column; gap: 8px; }
 .toast {
