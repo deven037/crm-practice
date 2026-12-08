@@ -348,7 +348,8 @@ describe('one bank cannot reach another bank\'s data', () => {
   it('holds every collection apart in the database, and keeps it across a restart', async () => {
     const axisStore = await getBankStore(axis.id);
     for (const name of COLLECTION_NAMES) {
-      (axisStore.store[name] as any).create({ id: `marker-${name}`, name: 'marker', email: 'marker@axisbank.test', active: false });
+      // Links point at the marker user and run, which are saved in the same transaction.
+      (axisStore.store[name] as any).create({ id: `marker-${name}`, name: 'marker', email: 'marker@axisbank.test', active: false, userId: 'marker-users', runId: 'marker-dsRuns' });
     }
     await axisStore.flush();
 

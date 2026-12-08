@@ -119,6 +119,13 @@ contained change — no route or OpenAPI-spec changes needed.
 - **Local PostgreSQL.** `powershell -File scripts/local-postgres.ps1` creates `harbor_crm` and
   `harbor_crm_test` and writes `.env.pg` (git-ignored). `npm run dev:pg` then runs the app on
   `harbor_crm`, and `npm test` also checks the migrations on `harbor_crm_test`, emptying it each run.
+  `npm run test:pg` runs every test file on `harbor_crm_test`, one file at a time.
+- **Where records live.** Each module has its own table; Setup collections are documents in
+  `bank_settings`. `src/tables.ts` maps record fields to columns. A bank's data is read into
+  memory when the bank is first used and every change is written back before the response.
+  The first time a bank loads after the move, its rows in the old `records` table are copied
+  into the tables in one transaction and checked record by record (`banks.data_in_tables`);
+  `records` itself is left as it was.
 - **Banks.** Every bank has its own data; a token is good for one bank. A bank registers with
   `POST /api/platform/banks` and can be used once the platform owner approves it.
 - **Platform owner.** Set `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` to enable
