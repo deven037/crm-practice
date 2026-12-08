@@ -3,6 +3,7 @@ import { env } from './env.js';
 import { buildSeedData } from './seed.js';
 import { hashPassword, UNUSABLE_PASSWORD } from './passwords.js';
 import { forgetBankStore, getBankStore } from './tenancy.js';
+import { TABLE_MAPS } from './tables.js';
 import { User } from './types.js';
 
 export type BankStatus = 'pending' | 'active' | 'rejected' | 'suspended';
@@ -270,9 +271,14 @@ export async function databaseSize(): Promise<number | null> {
 
 export async function recordCounts(): Promise<Map<string, Record<string, number>>> {
   const db = await getDb();
-  const { rows } = await db.query<{ bank_id: string; collection: string; n: number }>(
-    'SELECT bank_id, collection, count(*) AS n FROM records GROUP BY bank_id, collection'
-  );
+  // Each module's table, the Setup documents, and banks not yet moved out of records.
+  const parts = [
+    ...TABLE_MAPS.map((m) => `SELECT bank_id, '${m.collection}' AS collection, count(*) AS n FROM ${m.table} GROUP BY bank_id`),
+    'SELECT bank_id, kind AS collection, count(*) AS n FROM bank_settings GROUP BY bank_id, kind',
+    `SELECT r.bank_id, r.collection, count(*) AS n FROM records r JOIN banks b ON b.id = r.bank_id
+      WHERE NOT b.data_in_tables GROUP BY r.bank_id, r.collection`,
+  ];
+  const { rows } = await db.query<{ bank_id: string; collection: string; n: number }>(parts.join(' UNION ALL '));
   const counts = new Map<string, Record<string, number>>();
   for (const row of rows) {
     if (!counts.has(row.bank_id)) counts.set(row.bank_id, {});
