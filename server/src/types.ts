@@ -920,3 +920,73 @@ export interface SearchHistory {
   terms: string[];
   updatedAt: string;
 }
+
+/* ---------- Data Studio (module 13): datasets built here, analysed by the bank's pipeline repo ---------- */
+
+/** One filter of a saved dataset: field key, test, value. */
+export interface DsFilter {
+  field: string;
+  op: 'is' | 'is not' | 'contains' | 'is empty' | 'is not empty' | 'over' | 'under' | 'after' | 'before';
+  value: string;
+}
+
+/** A saved dataset recipe: a module, its fields and filters. Each run takes the records of that moment. */
+export interface DsDataset {
+  id: string;
+  name: string;
+  module: string;
+  fields: string[];
+  filters: DsFilter[];
+  ownerId: string;
+  ownerName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A chart copied from a report onto a person's Dashboard. */
+export interface DsChart {
+  title: string;
+  type: 'bar' | 'line';
+  labels: string[];
+  values: number[];
+  money?: boolean;
+}
+
+export interface DsPin {
+  id: string;
+  userId: string;
+  runId: string;
+  datasetName: string;
+  chart: DsChart;
+  pinnedAt: string;
+}
+
+/** One run of the pipeline: what was sent, how far it got, and the report it sent back. */
+export interface DsRun {
+  id: string;
+  name: string;
+  module: string;
+  datasetId: string | null;
+  startedById: string;
+  startedBy: string;
+  /** A saved cleaned file analysed again: nothing left the CRM. */
+  again: boolean;
+  /** Keep the cleaned file in the repo for 90 days. */
+  keep: boolean;
+  rows: number;
+  cols: number;
+  /** Currency fields in the dataset (labels), so the report can show them as money. */
+  moneyColumns: string[];
+  sourceArtifactId?: number;
+  sourceRunId?: number;
+  status: 'queued' | 'running' | 'complete' | 'failed';
+  error?: string;
+  /** Where it stopped: 'send', 'fetch' or 'analyse'. */
+  failedAt?: 'send' | 'fetch' | 'analyse';
+  report?: Record<string, unknown>;
+  artifactId?: number;
+  createdAt: string;
+  dispatchedAt?: string;
+  fetchedAt?: string;
+  completedAt?: string;
+}

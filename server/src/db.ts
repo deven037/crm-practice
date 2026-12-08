@@ -34,6 +34,9 @@ import {
   BinEntry,
   ApprovalRequest,
   BankPolicies,
+  DsDataset,
+  DsPin,
+  DsRun,
   LayoutCategory,
   LayoutVersion,
   TaskItem,
@@ -163,6 +166,7 @@ export const COLLECTION_NAMES = [
   'users', 'leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes', 'tasks', 'meetings',
   'activities', 'notifications', 'customFieldDefs', 'layouts', 'pageLayouts', 'roleDefs', 'assignmentRules',
   'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
+  'dsDatasets', 'dsRuns', 'dsPins',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
@@ -199,6 +203,9 @@ export class Store {
   layoutVersions = new Collection<LayoutVersion>('layoutVersions', []);
   approvals = new Collection<ApprovalRequest>('approvals', ['label']);
   policies = new Collection<BankPolicies>('policies', []);
+  dsDatasets = new Collection<DsDataset>('dsDatasets', ['name']);
+  dsRuns = new Collection<DsRun>('dsRuns', ['name']);
+  dsPins = new Collection<DsPin>('dsPins', []);
   slaConfigs = new Collection<SlaConfig>('slaConfigs', []);
   slaRules = new Collection<SlaRules>('slaRules', []);
   quoteSettings = new Collection<QuoteSettings>('quoteSettings', []);
@@ -242,6 +249,9 @@ export class Store {
     this.layoutVersions.seed([]);
     this.approvals.seed([]);
     this.policies.seed([]);
+    this.dsDatasets.seed([]);
+    this.dsRuns.seed([]);
+    this.dsPins.seed([]);
     this.slaConfigs.seed(data.slaConfigs);
     this.slaRules.seed(data.slaRules);
     this.quoteSettings.seed(data.quoteSettings);

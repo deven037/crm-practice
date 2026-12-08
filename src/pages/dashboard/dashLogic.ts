@@ -368,12 +368,12 @@ export function teamRows(users: User[], deals: Deal[], tasks: TaskItem[], ticket
 }
 
 // ---------- layout ----------
-export type CardId = 'needs' | 'month' | 'pulse' | 'day' | 'pipe' | 'team' | 'leads' | 'feed';
+export type CardId = 'needs' | 'month' | 'pulse' | 'day' | 'pipe' | 'team' | 'leads' | 'feed' | 'studio';
 export const CARD_TITLES: Record<CardId, string> = {
-  needs: 'Needs you', month: 'Month so far', pulse: 'Pulse', day: 'Your day', pipe: 'Deals by stage', team: 'Team this month', leads: 'Leads by status', feed: 'Recent activity',
+  needs: 'Needs you', month: 'Month so far', pulse: 'Pulse', day: 'Your day', pipe: 'Deals by stage', team: 'Team this month', leads: 'Leads by status', feed: 'Recent activity', studio: 'From Data Studio',
 };
 /** Smallest size each card can take: [columns of 12, rows]. */
-export const CARD_MIN: Record<CardId, [number, number]> = { needs: [4, 9], month: [4, 8], pulse: [6, 4], day: [3, 6], pipe: [4, 6], team: [5, 6], leads: [3, 7], feed: [4, 5] };
+export const CARD_MIN: Record<CardId, [number, number]> = { needs: [4, 9], month: [4, 8], pulse: [6, 4], day: [3, 6], pipe: [4, 6], team: [5, 6], leads: [3, 7], feed: [4, 5], studio: [4, 6] };
 export const DEFAULT_CARDS: DashboardCard[] = [
   { id: 'needs', span: 5, rows: null, hidden: false },
   { id: 'month', span: 7, rows: null, hidden: false },
@@ -383,6 +383,8 @@ export const DEFAULT_CARDS: DashboardCard[] = [
   { id: 'team', span: 8, rows: null, hidden: false },
   { id: 'leads', span: 4, rows: null, hidden: false },
   { id: 'feed', span: 12, rows: null, hidden: false },
+  /** Charts pinned from Data Studio reports; shown only when the person has some. */
+  { id: 'studio', span: 12, rows: null, hidden: false },
 ];
 /** One row is 20px plus a 14px gap. */
 export const ROW = 34;

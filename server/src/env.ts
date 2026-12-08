@@ -8,10 +8,13 @@ export const env = {
     .filter(Boolean),
   loginRateLimitMax: Number(process.env.LOGIN_RATE_LIMIT_MAX ?? 50),
   resetRateLimitMax: Number(process.env.RESET_RATE_LIMIT_MAX ?? 10),
+  analysisRateLimitMax: Number(process.env.ANALYSIS_RATE_LIMIT_MAX ?? 10),
   disableLatency: process.env.DISABLE_LATENCY === 'true',
   analysisGithubRepository: process.env.ANALYSIS_GITHUB_REPOSITORY ?? 'deven037/crm-data-science-lab',
   analysisGithubToken: process.env.ANALYSIS_GITHUB_TOKEN ?? '',
   analysisGithubRef: process.env.ANALYSIS_GITHUB_REF ?? 'main',
+  /** GitHub's API address: GitHub Enterprise, or a stand-in when testing on a computer. */
+  analysisGithubApiUrl: (process.env.ANALYSIS_GITHUB_API_URL ?? 'https://api.github.com').replace(/\/+$/, ''),
   analysisWorkflowSecret: process.env.ANALYSIS_WORKFLOW_SECRET ?? '',
   publicApiUrl: process.env.PUBLIC_API_URL ?? '',
   // PostgreSQL connection string (Neon). Empty: PGlite, a Postgres that runs inside this process.
