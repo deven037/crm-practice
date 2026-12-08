@@ -13,7 +13,7 @@ export function toolboxLinks(module: string, extra: ToolBoxLink[] = [], opts: { 
     ...(layouts ? [{ label: 'Customise page layout', to: `/setup/layouts/${module}` }] : []),
     ...(fields ? [{ label: 'Fields', to: `/setup/fields/${module}` }] : []),
     { label: 'Picklists & stages', to: '/setup/picklists' },
-    ...(fields ? [{ label: 'Rules', to: `/setup/rules?module=${module}` }] : []),
+    ...(fields ? [{ label: 'Rules', to: `/setup/rules/${module}` }] : []),
     { label: 'Import', to: IMPORTABLE.includes(module) ? `/setup/import?module=${module}` : '/setup/import' },
     { label: 'Who can do what', to: '/setup/access' },
   ];

@@ -168,7 +168,10 @@ export const ruleSchema = z.object({
   kind: z.enum(['assignment', 'duplicate', 'validation', 'stage', 'approval']),
   module: moduleEnum,
   name,
+  description: z.string().trim().max(500).optional(),
   active: z.boolean().default(true),
+  /** Layout names the rule applies to; empty = every layout of the module. */
+  layouts: z.array(z.string().trim().min(1).max(60)).max(50).default([]),
   when: z.object({ event: z.enum(['create', 'save', 'stage-enter', 'stage-leave', 'delete']), stage: z.string().max(120).optional() }),
   conditions: z.array(condition).max(20).default([]),
   formula: z.string().max(2000).optional(),
@@ -406,10 +409,23 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
   // Rules
   for (const r of s.setupRules) {
     const names = new Set(formulaNames(r.module, s.customFieldDefs).map(formulaName));
-    for (const extra of ['recordtype', 'newstage', 'newstatus', 'oldstage']) names.add(extra);
+    for (const extra of ['recordtype', 'layout', 'newstage', 'newstatus', 'oldstage']) names.add(extra);
+    const layoutNames = new Set(store.pageLayouts.all().filter((l) => l.module === r.module).map((l) => l.name.toLowerCase()));
+    for (const l of r.layouts ?? []) {
+      if (!layoutNames.has(l.toLowerCase())) err('Rules', r.id, `${r.name}: there is no ${r.module} layout called ${l}.`);
+    }
+    if (new Set((r.layouts ?? []).map((l) => l.toLowerCase())).size !== (r.layouts ?? []).length) err('Rules', r.id, `${r.name} lists the same layout twice.`);
+    for (const c of r.conditions.filter((x) => formulaName(x.field) === 'layout' && x.value)) {
+      for (const v of c.value!.split(/,|\bor\b/i).map((x) => x.trim()).filter(Boolean)) {
+        if (!layoutNames.has(v.toLowerCase())) err('Rules', r.id, `${r.name}: there is no ${r.module} layout called ${v}.`);
+      }
+    }
     if (r.kind === 'approval' && !['stage-enter', 'stage-leave', 'delete'].includes(r.when.event)) {
       err('Rules', r.id, `${r.name}: approvals are asked when a record moves stage or is deleted.`);
     }
+    if (r.kind === 'stage' && !['stage-enter', 'stage-leave'].includes(r.when.event)) err('Rules', r.id, `${r.name}: a stage control runs when a record enters or leaves a stage.`);
+    if (r.kind === 'assignment' && r.when.event !== 'create') err('Rules', r.id, `${r.name}: an assignment runs when a record is created.`);
+    if (r.kind === 'duplicate' && !['create', 'save'].includes(r.when.event)) err('Rules', r.id, `${r.name}: a duplicate check runs when a record is created or saved.`);
     for (const c of r.conditions) {
       if (!names.has(formulaName(c.field))) err('Rules', r.id, `${r.name}: there is no field called ${c.field}.`);
       if (!['is empty', 'is not empty'].includes(c.op) && !c.value?.trim()) err('Rules', r.id, `${r.name}: "${c.field} ${c.op}" needs a value.`);
@@ -464,6 +480,12 @@ export function applySnapshot(s: SetupSnapshot) {
   store.setupRules.seed(copy.setupRules);
 }
 
+/** Rules saved before rules had layouts or a description count the same as ones with none. */
+function sameShape<T extends object>(x: T): T {
+  const r = x as { layouts?: string[]; description?: string };
+  return { ...x, layouts: r.layouts?.length ? r.layouts : undefined, description: r.description || undefined } as T;
+}
+
 /** A short list of what changed between two snapshots, for the version history. */
 export function diffSnapshots(before: SetupSnapshot, after: SetupSnapshot): { change: 'add' | 'change' | 'remove'; area: string; name: string }[] {
   const out: { change: 'add' | 'change' | 'remove'; area: string; name: string }[] = [];
@@ -472,8 +494,8 @@ export function diffSnapshots(before: SetupSnapshot, after: SetupSnapshot): { ch
     ['roleDefs', 'Roles'], ['orgUnits', 'Branches & teams'], ['setupRules', 'Rules'],
   ];
   for (const [key, area] of areas) {
-    const a = new Map((before[key] as { id: string }[]).map((x) => [x.id, x]));
-    const b = new Map((after[key] as { id: string }[]).map((x) => [x.id, x]));
+    const a = new Map((before[key] as { id: string }[]).map((x) => [x.id, sameShape(x)]));
+    const b = new Map((after[key] as { id: string }[]).map((x) => [x.id, sameShape(x)]));
     const label = (x: any) => x.label ?? x.name ?? x.id;
     for (const [k, x] of b) {
       if (!a.has(k)) out.push({ change: 'add', area, name: label(x) });

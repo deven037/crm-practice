@@ -147,7 +147,7 @@ export const RULE_KINDS: { kind: SetupRuleKind; name: string; plural: string }[]
   { kind: 'assignment', name: 'Assignment', plural: 'Assignments' },
   { kind: 'duplicate', name: 'Duplicate check', plural: 'Duplicate checks' },
   { kind: 'validation', name: 'Validation', plural: 'Validations' },
-  { kind: 'stage', name: 'Stage rule', plural: 'Stage rules' },
+  { kind: 'stage', name: 'Stage control', plural: 'Stage controls' },
   { kind: 'approval', name: 'Approval', plural: 'Approvals' },
 ];
 
@@ -227,7 +227,7 @@ export function indexEntries(s: SetupSnapshot, users: User[]): IndexEntry[] {
   return [
     ...s.customFieldDefs.map((f) => ({ label: f.label, where: `${moduleName(f.module)} › Field · ${kindName(f.type)}`, to: `/setup/fields/${f.module}?field=${encodeURIComponent(f.key)}` })),
     ...s.statusCodeSets.map((l) => ({ label: l.name, where: `Picklist · ${l.options.length} values · ${moduleName(l.module)}`, to: `/setup/picklists/${encodeURIComponent(l.id)}` })),
-    ...s.setupRules.map((r) => ({ label: r.name, where: `Rule · ${RULE_KINDS.find((k) => k.kind === r.kind)?.name ?? r.kind}`, to: `/setup/rules/${encodeURIComponent(r.id)}` })),
+    ...s.setupRules.map((r) => ({ label: r.name, where: `Rule · ${RULE_KINDS.find((k) => k.kind === r.kind)?.name ?? r.kind}`, to: `/setup/rules/${r.module}/${encodeURIComponent(r.id)}` })),
     ...s.roleDefs.map((r) => ({ label: r.name, where: 'Role', to: `/setup/access?role=${encodeURIComponent(r.id)}` })),
     ...s.recordTypes.map((r) => ({ label: r.name, where: `${moduleName(r.module)} › Record type`, to: `/setup/fields/${r.module}?tab=types` })),
     ...s.orgUnits.map((u) => ({ label: u.name, where: u.kind === 'region' ? 'Region' : u.kind === 'branch' ? `Branch${u.code ? ` · ${u.code}` : ''}` : 'Team', to: `/setup/branches/${encodeURIComponent(u.kind === 'team' ? u.parentId ?? '' : u.id)}` })),

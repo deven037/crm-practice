@@ -6,9 +6,9 @@ import { ApiError, conflict, notFound } from '../errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { formulaName, runFormula } from '../formula.js';
-import { STAGE_FIELD, conditionHolds, findDuplicates, pickOwner, valuesFor } from '../ruleEngine.js';
+import { STAGE_FIELD, conditionHolds, findDuplicates, inScope, layoutOf, pickOwner, valuesFor } from '../ruleEngine.js';
 import { ruleSchema } from '../setupModel.js';
-import type { RuleCondition } from '../types.js';
+import type { RuleCondition, SetupRule } from '../types.js';
 import { allValues } from '../fieldValues.js';
 import {
   applySnapshot,
@@ -58,6 +58,44 @@ function saveDraft(settings: SetupSnapshot, by: string): SetupDraft {
   };
   store.setupDrafts.seed([draft]);
   return draft;
+}
+
+/** Rules (live or in the draft) limited to this layout, by name. */
+export function rulesUsingLayout(module: CustomFieldModule, layoutName: string): string[] {
+  const draft = store.setupDrafts.get('draft');
+  const rules = [...store.setupRules.all(), ...(draft?.settings.setupRules ?? [])];
+  const want = layoutName.toLowerCase();
+  const uses = (r: SetupRule) => r.module === module && (
+    (r.layouts ?? []).some((l) => l.toLowerCase() === want) ||
+    r.conditions.some((c) => formulaName(c.field) === 'layout' && (c.value ?? '').split(/,|\bor\b/i).some((v) => v.trim().toLowerCase() === want)));
+  return [...new Set(rules.filter(uses).map((r) => r.name))];
+}
+
+/**
+ * A layout was renamed: rules (live and in the draft) follow it, as records do. The draft keeps
+ * counting as up to date with what is live, and gets a new revision so an open Setup reloads.
+ */
+export function renameLayoutInRules(module: CustomFieldModule, from: string, to: string) {
+  const swap = (v: string) => (v.toLowerCase() === from.toLowerCase() ? to : v);
+  const fix = (r: SetupRule): SetupRule => r.module !== module ? r : {
+    ...r,
+    layouts: (r.layouts ?? []).map(swap),
+    conditions: r.conditions.map((c) => (formulaName(c.field) === 'layout' && c.value
+      ? { ...c, value: c.value.split(',').map((v) => swap(v.trim())).join(', ') } : c)),
+  };
+  const draft = store.setupDrafts.get('draft');
+  const wasCurrent = draft?.baseDigest === liveDigest();
+  let liveChanged = false;
+  for (const r of store.setupRules.all()) {
+    const next = fix(r);
+    if (stableJson(next) !== stableJson(r)) { store.setupRules.replace(r.id, next); liveChanged = true; }
+  }
+  if (draft) {
+    const settings = { ...draft.settings, setupRules: draft.settings.setupRules.map(fix) };
+    if (stableJson(settings) !== stableJson(draft.settings) || (wasCurrent && liveChanged)) {
+      store.setupDrafts.seed([{ ...draft, settings, revision: randomUUID(), baseDigest: wasCurrent ? liveDigest() : draft.baseDigest }]);
+    }
+  }
 }
 
 function draftState() {
@@ -208,10 +246,15 @@ setupRouter.post('/rules/test', validateBody(ruleTest), (req, res) => {
   const extra: Record<string, string> = {};
   if (rule.when.stage) { extra.newstage = rule.when.event === 'stage-enter' ? rule.when.stage : String(field ? record[field] ?? '' : ''); extra.newstatus = extra.newstage; }
   const all = { ...values, ...extra } as Record<string, string | number | boolean | null>;
-  const checks = rule.conditions.map((c: RuleCondition) => {
+  const conds = rule.conditions.map((c: RuleCondition) => {
     const have = all[formulaName(c.field)];
     return { field: c.field, op: c.op, value: c.value ?? '', have: have === null || have === undefined || have === '' ? '(empty)' : String(have), pass: conditionHolds(rule.module, values, c, extra) };
   });
+  // A rule for chosen layouts first checks the record's layout.
+  const scope = rule.layouts.length
+    ? [{ field: 'Layout', op: 'is one of', value: rule.layouts.join(', '), have: layoutOf(rule.module, record) || '(none)', pass: inScope(rule, record) }]
+    : [];
+  const checks = [...scope, ...conds];
   let formula: { pass: boolean; error?: string } | null = null;
   if (rule.formula) {
     const r = runFormula(rule.formula, all);

@@ -54,7 +54,7 @@ import { SetupShell } from './pages/setup/SetupShell';
 import { Blueprint } from './pages/setup/Blueprint';
 import { Workbench } from './pages/setup/Workbench';
 import { Picklists } from './pages/setup/Picklists';
-import { Rules } from './pages/setup/Rules';
+import { ModuleRules, RuleEditor, Rules } from './pages/setup/Rules';
 import { Access } from './pages/setup/Access';
 import { Branches } from './pages/setup/Branches';
 import { Importer } from './pages/setup/Importer';
@@ -176,7 +176,9 @@ export function App() {
               <Route path="picklists" element={<Picklists />} />
               <Route path="picklists/:id" element={<Picklists />} />
               <Route path="rules" element={<Rules />} />
-              <Route path="rules/:id" element={<Rules />} />
+              <Route path="rules/:module" element={<ModuleRules />} />
+              <Route path="rules/:module/new" element={<RuleEditor />} />
+              <Route path="rules/:module/:id" element={<RuleEditor />} />
               <Route path="access" element={<Access />} />
               <Route path="branches" element={<Branches />} />
               <Route path="branches/:id" element={<Branches />} />

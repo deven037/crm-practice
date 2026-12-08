@@ -87,7 +87,7 @@ describe('AIO-411 restored controls', () => {
       { label: 'Customise page layout', to: '/setup/layouts/leads' },
       { label: 'Fields', to: '/setup/fields/leads' },
       { label: 'Picklists & stages', to: '/setup/picklists' },
-      { label: 'Rules', to: '/setup/rules?module=leads' },
+      { label: 'Rules', to: '/setup/rules/leads' },
       { label: 'Import', to: '/setup/import?module=leads' },
       { label: 'Who can do what', to: '/setup/access' },
     ]);

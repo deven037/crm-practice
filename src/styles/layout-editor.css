@@ -260,3 +260,19 @@ fieldset.lf-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .lrp-own .deal-figs, .lrp-own .acct-figs { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); display: grid; }
 .lrp-own .deal-figs > *, .lrp-own .acct-figs > * { min-width: 0; }
 .lf-page .lf-grid > .lf-full, .lf-page .lf-grid > fieldset > .lf-full { grid-column: 1 / -1; }
+
+/* Rules on this layout */
+.su3 .lye .lyr { margin-top: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+.su3 .lye .lyr-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .su3 .lye .lyr-h b { flex: 1; font-family: var(--font-display); font-size: 15px; }
+.su3 .lye .lyr-h .btn { height: 32px; }
+.su3 .lye .lyr-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.su3 .lye .lyr-tabs button { flex: 1; padding: 6px 8px; border-radius: 9px; font-weight: 550; font-size: 13px; color: var(--text-muted); }
+.su3 .lye .lyr-tabs button b { font-family: var(--mono); font-size: 11px; margin-left: 4px; }
+.su3 .lye .lyr-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.su3 .lye .lyr-list { display: grid; gap: 6px; } .su3 .lye .lyr-list > p { margin: 4px 2px; font-size: 13px; }
+.su3 .lye button.lyr-r { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 11px; text-align: left; background: var(--surface-2); color: var(--text-muted); transition: background var(--fast); animation: su-enter var(--base) var(--ease-out) backwards; }
+.su3 .lye button.lyr-r:hover { background: var(--bank-soft); color: var(--bank-ink); }
+.su3 .lye .lyr-r i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.su3 .lye .lyr-r b { display: block; font-size: 13px; font-weight: 600; color: var(--text); } .su3 .lye .lyr-r small { font-size: 11.5px; }
+.su3 .lye .lyr-r.off { opacity: .65; }
+.su3 .lye .lyr-all { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; justify-self: start; }

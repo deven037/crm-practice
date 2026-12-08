@@ -144,4 +144,14 @@ describe('rule previews in forms', () => {
     expect(findDuplicate('contacts', { id: 'n', email: '' }, existing)).toBeNull();
     expect(findDuplicate('leads', { id: 'n', email: 'x@y.in' }, existing)).toBeNull();
   });
+
+  it('runs a rule only for records of its layouts, older records counting as the default layout', () => {
+    store.pageLayouts = [{ id: 'l1', module: 'leads', name: 'Retail', isDefault: true }, { id: 'l2', module: 'leads', name: 'Home loan', isDefault: false }];
+    store.setupRules = [{ id: 'r', kind: 'assignment', module: 'leads', name: 'HL', active: true, when: { event: 'create' }, conditions: [], layouts: ['Home loan'], then: { assign: { method: 'person', userIds: ['user-3'] } }, order: 0 }];
+    expect(applyAssignmentRule('leads', { layoutName: 'Home loan' })).toBe('user-3');
+    expect(applyAssignmentRule('leads', { layoutName: 'Retail' })).toBeNull();
+    expect(applyAssignmentRule('leads', {})).toBeNull();
+    expect(ruleConditionHolds({}, { field: 'Layout', op: 'is', value: 'Retail' }, 'leads')).toBe(true);
+    expect(ruleConditionHolds({ layoutName: 'Home loan' }, { field: 'Layout', op: 'is', value: 'Retail' }, 'leads')).toBe(false);
+  });
 });

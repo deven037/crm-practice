@@ -16,7 +16,8 @@ import {
   whyNotOffered,
 } from '../layoutModel.js';
 import { standardPages } from '../seed.js';
-import { CUSTOM_FIELD_MODULES, CustomFieldModule, LayoutPage, PageLayout } from '../types.js';
+import { renameLayoutInRules, rulesUsingLayout, workingSettings } from './setup.js';
+import { CUSTOM_FIELD_MODULES, CustomFieldModule, LayoutPage, PageLayout, SetupRule } from '../types.js';
 
 /**
  * Customise page layout (each module's ToolBox) and "Choose a layout" on New.
@@ -140,6 +141,7 @@ layoutStudioRouter.put('/:id/details', requireAuth, requireRole('admin'), valida
   if (body.name !== l.name) {
     const col = recordCollection(l.module);
     for (const r of col.all()) if (r.layoutName === l.name) col.update(r.id, { layoutName: body.name });
+    renameLayoutInRules(l.module, l.name, body.name);
   }
   const next = save({ ...l, ...body }, req);
   if (body.isDefault) makeDefault(next);
@@ -149,6 +151,17 @@ layoutStudioRouter.put('/:id/details', requireAuth, requireRole('admin'), valida
 layoutStudioRouter.put('/:id/draft', requireAuth, requireRole('admin'), validateBody(z.object({ pages: pagesSchema })), (req, res) => {
   const l = load(req.params.id);
   res.json(save({ ...l, draft: req.body.pages }, req));
+});
+
+/** Rules that check records of this layout (as in the Setup draft, if one is open): its own, then every-layout ones. */
+layoutStudioRouter.get('/:id/rules', requireAuth, requireRole('admin'), (req, res) => {
+  const l = load(req.params.id);
+  const mine = workingSettings().setupRules.filter((r) => r.module === l.module).sort((a, b) => a.order - b.order);
+  const row = (r: SetupRule) => ({ id: r.id, name: r.name, kind: r.kind, active: r.active, when: r.when });
+  res.json({
+    only: mine.filter((r) => (r.layouts ?? []).some((x) => x.toLowerCase() === l.name.toLowerCase())).map(row),
+    every: mine.filter((r) => !(r.layouts ?? []).length).map(row),
+  });
 });
 
 layoutStudioRouter.get('/:id/checks', requireAuth, requireRole('admin'), (req, res) => {
@@ -231,6 +244,10 @@ layoutStudioRouter.put('/order/:module', requireAuth, requireRole('admin'), vali
 layoutStudioRouter.delete('/:id', requireAuth, requireRole('admin'), (req, res) => {
   const l = load(req.params.id);
   if (l.isDefault) throw conflict('default_layout', 'The default layout cannot be deleted.');
+  const rules = rulesUsingLayout(l.module, l.name);
+  if (rules.length) {
+    throw conflict('layout_in_rules', `Rules use this layout: ${rules.join(', ')}. Take it out of those rules in Rules first.`, { rules });
+  }
   const fallback = moduleLayouts(l.module).find((x) => x.isDefault);
   const col = recordCollection(l.module);
   let moved = 0;

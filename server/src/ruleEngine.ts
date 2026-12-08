@@ -79,7 +79,21 @@ export function valuesFor(module: CustomFieldModule, r: Rec): Record<string, For
   }
   const rt = r.recordTypeId ? store.recordTypes.get(String(r.recordTypeId)) : undefined;
   out.recordtype = rt?.name ?? null;
+  out.layout = layoutOf(module, r) || null;
   return out;
+}
+
+/** The layout a record was made with; records without one use the module's default layout. */
+export function layoutOf(module: CustomFieldModule, r: Rec): string {
+  if (r.layoutName) return String(r.layoutName);
+  return store.pageLayouts.all().find((l) => l.module === module && l.isDefault)?.name ?? '';
+}
+
+/** Whether a rule covers this record's layout (no layouts listed = every layout). */
+export function inScope(rule: SetupRule, r: Rec): boolean {
+  if (!rule.layouts?.length) return true;
+  const mine = norm(layoutOf(rule.module, r));
+  return rule.layouts.some((l) => norm(l) === mine);
 }
 
 function stageIndex(module: CustomFieldModule, value: string): number {
@@ -181,7 +195,7 @@ export function judge(ch: Change, who: Viewer): Verdict {
   for (const rule of rulesInForce()) {
     // Approvals switched off bank-wide (Setup › Rules): the change goes straight through.
     if (rule.kind === 'approval' && !approvalsOn) continue;
-    if (!triggered(rule, ch) || !ruleMatches(rule, ch.next, extra)) continue;
+    if (!triggered(rule, ch) || !inScope(rule, ch.next) || !ruleMatches(rule, ch.next, extra)) continue;
     if ((rule.kind === 'validation' || rule.kind === 'stage') && rule.then.block && !out.blocked) {
       if (!rule.then.block.exceptRoleIds?.includes(who.roleId)) out.blocked = { rule, message: rule.then.block.message };
     }

@@ -518,7 +518,11 @@ export interface SetupRule {
   kind: SetupRuleKind;
   module: CustomFieldModule;
   name: string;
+  /** Why the rule exists (shown on the Rules page). */
+  description?: string;
   active: boolean;
+  /** Layouts (by name) the rule applies to; empty = every layout of the module. */
+  layouts?: string[];
   when: { event: RuleEvent; stage?: string };
   /** A formula may replace or add to the conditions (all must hold). */
   conditions: RuleCondition[];

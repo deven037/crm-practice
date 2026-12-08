@@ -1,5 +1,5 @@
 import { getAllSync } from '../data/store';
-import { AssignmentRuleModule, CustomFieldDef, DedupeRuleModule, RuleCondition, SetupRule, StatusCodeModule, StatusCodeSet } from '../types';
+import { AssignmentRuleModule, CustomFieldDef, DedupeRuleModule, PageLayout, RuleCondition, SetupRule, StatusCodeModule, StatusCodeSet } from '../types';
 
 /** Setup → Status Codes: options for a module+field <Select>, falling back to the hardcoded constant if unconfigured. */
 export function getStatusOptions(module: StatusCodeModule, field: string, fallback: string[]): string[] {
@@ -44,7 +44,8 @@ function valueOf(record: object, field: string): unknown {
   return def && cf ? cf[def.key] : undefined;
 }
 
-function amount(text: string): number | null {
+/** "₹1 Cr", "45 lakh", "2.5L", "10,000" -> a number (the server reads amounts the same way). */
+export function amount(text: string): number | null {
   const m = /(-?[\d,]*\.?\d+)\s*(cr|crore|l|lakh|lac|k)?\b/i.exec(text.replace(/₹|%/g, ''));
   if (!m) return null;
   const n = Number(m[1].replace(/,/g, ''));
@@ -52,8 +53,23 @@ function amount(text: string): number | null {
   return n * (u.startsWith('cr') ? 1e7 : ['l', 'lakh', 'lac'].includes(u) ? 1e5 : u === 'k' ? 1e3 : 1);
 }
 
-export function ruleConditionHolds(record: object, c: RuleCondition): boolean {
-  const raw = valueOf(record, c.field);
+/** The layout a record was made with: its own, or the module's default layout for older records. */
+export function layoutOf(module: string, record: object): string {
+  const own = (record as { layoutName?: string | null }).layoutName;
+  if (own) return String(own);
+  return getAllSync<PageLayout>('pageLayouts').find((l) => l.module === module && l.isDefault)?.name ?? '';
+}
+
+/** Whether a rule covers this record's layout: a rule with no layouts covers every layout. */
+export function inScope(rule: SetupRule, record: object): boolean {
+  if (!rule.layouts?.length) return true;
+  const mine = layoutOf(rule.module, record).toLowerCase();
+  return rule.layouts.some((l) => l.toLowerCase() === mine);
+}
+
+/** Pass the module so a "Layout" condition can fall back to the module's default layout. */
+export function ruleConditionHolds(record: object, c: RuleCondition, module?: string): boolean {
+  const raw = module && squash(c.field) === 'layout' ? layoutOf(module, record) : valueOf(record, c.field);
   const v = String(raw ?? '').trim().toLowerCase();
   const list = (c.value ?? '').split(/,|\bor\b/i).map((x) => x.trim().toLowerCase()).filter(Boolean);
   switch (c.op) {
@@ -74,10 +90,10 @@ export function ruleConditionHolds(record: object, c: RuleCondition): boolean {
 /** The owner the first matching "one person" assignment rule gives a new record, or null (teams are assigned by the server). */
 export function applyAssignmentRule<T extends object>(module: AssignmentRuleModule, record: T): string | null {
   const rules = getAllSync<SetupRule>('setupRules')
-    .filter((r) => r.kind === 'assignment' && r.module === module && r.active && r.when.event === 'create')
+    .filter((r) => r.kind === 'assignment' && r.module === module && r.active && r.when.event === 'create' && inScope(r, record))
     .sort((a, b) => a.order - b.order);
   for (const rule of rules) {
-    if (rule.conditions.every((c) => ruleConditionHolds(record, c))) {
+    if (rule.conditions.every((c) => ruleConditionHolds(record, c, module))) {
       return rule.then.assign?.method === 'person' ? rule.then.assign.userIds?.[0] ?? null : null;
     }
   }
@@ -86,7 +102,8 @@ export function applyAssignmentRule<T extends object>(module: AssignmentRuleModu
 
 /** The first existing record a duplicate check says looks the same, or null. Empty values never match. */
 export function findDuplicate<T extends { id: string }>(module: DedupeRuleModule, draft: T, existing: T[]): T | null {
-  const rules = getAllSync<SetupRule>('setupRules').filter((r) => r.kind === 'duplicate' && r.module === module && r.active && r.then.duplicate);
+  const rules = getAllSync<SetupRule>('setupRules').filter((r) => r.kind === 'duplicate' && r.module === module && r.active && r.then.duplicate
+    && inScope(r, draft) && r.conditions.every((c) => ruleConditionHolds(draft, c, module)));
   for (const rule of rules) {
     const { fields, match } = rule.then.duplicate!;
     const found = existing.find((item) => {

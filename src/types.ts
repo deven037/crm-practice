@@ -489,7 +489,10 @@ export interface SetupRule {
   kind: SetupRuleKind;
   module: CustomFieldModule;
   name: string;
+  description?: string;
   active: boolean;
+  /** Layouts (by name) the rule applies to; empty = every layout. */
+  layouts?: string[];
   when: { event: RuleEvent; stage?: string };
   conditions: RuleCondition[];
   formula?: string;

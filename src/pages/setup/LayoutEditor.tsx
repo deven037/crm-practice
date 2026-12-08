@@ -21,6 +21,7 @@ import { getFields } from './setupApi';
 import { CommitInput, Dialog, Switch } from './setupBits';
 import { kindOf, moduleName, plural, STAGE_FIELD, stagesOf, when } from './setupLogic';
 import * as M from './layoutEditorLogic';
+import { LayoutRules } from './LayoutRules';
 import type { FieldInfo, LCard, LField, LPage, LTab } from './layoutEditorLogic';
 
 interface Layout {
@@ -466,6 +467,7 @@ export function LayoutEditor() {
                   </div>))
                 : <div className="ck ok"><span className="s"><Check size={12} /></span><span>Every required field is on New/Edit and no tab is empty.</span><span /></div>}
             </div>
+            <LayoutRules layoutId={layout.id} layoutName={layout.name} module={module} />
           </div>
           {inspector()}
         </div>

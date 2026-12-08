@@ -474,7 +474,7 @@ function ToolBoxTab({ module }: { module: CustomFieldModule }) {
     ['Customise page layout', `/setup/layouts/${module}`, `Its layouts and pages`],
     ['Fields', `/setup/fields/${module}`, name],
     ['Picklists & stages', `/setup/picklists`, name],
-    ['Rules', `/setup/rules?module=${module}`, name],
+    ['Rules', `/setup/rules/${module}`, name],
     ['Import', `/setup/import?module=${module}`, name],
     ['Who can do what', `/setup/access`, 'Users & roles'],
   ];
