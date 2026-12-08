@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor CRM 3.0 · Database tables (Phase 3c)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Design for owner approval: Phase 3c moves every bank's data out of the one `records` JSON table into proper tables.
+   Same tokens as the other v3 designs (light + dark). Everything on this page is drawn from the TABLES data below. */
+:root {
+  --bank-primary: #1d3a6e; --bank-ink-light: #1d3a6e; --bank-ink-dark: #9db8ee; --bank-ink: var(--bank-ink-light);
+  --bg: color-mix(in srgb, var(--bank-primary) 4%, #f5f6f8);
+  --surface: #ffffff;
+  --surface-2: color-mix(in srgb, var(--bank-primary) 4%, #f3f4f6);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 7%, #e8eaee);
+  --border: color-mix(in srgb, var(--bank-primary) 8%, #e2e5ea);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 10%, #cfd4dc);
+  --text: #171b26; --text-muted: #5a6272;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 10%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 26%, var(--surface));
+  --chrome-bg: color-mix(in srgb, var(--bank-primary) 26%, #0a0d15);
+  --chrome-text: #cfd5e3; --chrome-muted: #98a1b6;
+  --warn-bg: #fdf0d5; --warn-text: #8a5300; --ok-bg: #dcf5ea; --ok-text: #0c6b47; --info-bg: #e4ecfb; --info-text: #1d3a6e;
+  --shadow: 0 1px 2px rgba(16,22,38,.05), 0 4px 12px -2px rgba(16,22,38,.07);
+  --grid: color-mix(in srgb, var(--bank-primary) 7%, transparent);
+  --amber: #e0a020;
+  --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --ok-bg: #0f3327; --ok-text: #86e3b9; --info-bg: #1b2c4c; --info-text: #b6cdfa;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 12px -2px rgba(0,0,0,.4);
+  --grid: color-mix(in srgb, #9db8ee 7%, transparent);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --ok-bg: #0f3327; --ok-text: #86e3b9; --info-bg: #1b2c4c; --info-text: #b6cdfa;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 12px -2px rgba(0,0,0,.4);
+  --grid: color-mix(in srgb, #9db8ee 7%, transparent);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; color: var(--text); background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+:focus-visible { outline: 2px solid var(--bank-ink); outline-offset: 2px; border-radius: 6px; }
+
+.top { position: sticky; top: 0; z-index: 5; background: var(--chrome-bg); color: var(--chrome-text); }
+.top-in { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 17px; color: #fff; letter-spacing: -.01em; }
+.brand small { font-family: var(--font-sans); font-weight: 500; font-size: 12px; color: var(--chrome-muted); margin-left: 8px; }
+.pill { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 22%, transparent); color: #f7cf7d; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid color-mix(in srgb, #fff 16%, transparent); border-radius: 9px; padding: 2px; }
+.seg button { background: none; border: 0; color: var(--chrome-muted); padding: 4px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px; }
+.seg button[aria-pressed="true"] { background: color-mix(in srgb, #fff 14%, transparent); color: #fff; }
+.tabs { max-width: 1240px; margin: 0 auto; padding: 0 20px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--chrome-muted); padding: 9px 12px 10px; cursor: pointer; white-space: nowrap; font-weight: 500; }
+.tabs button[aria-selected="true"] { color: #fff; border-color: var(--amber); }
+
+main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
+.hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-bottom: 20px; }
+.hero h1 { font-family: var(--font-display); font-size: 28px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.02em; }
+.hero p { margin: 0; color: var(--text-muted); max-width: 62ch; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+.stat b { display: block; font-family: var(--font-display); font-size: 24px; color: var(--bank-ink); line-height: 1.1; }
+.stat span { font-size: 12.5px; color: var(--text-muted); }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.view { display: none; animation: rise .35s var(--ease-out); }
+.view.on { display: block; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .view { animation: none; } }
+
+/* Tables view */
+.tv { display: grid; grid-template-columns: 270px 1fr; gap: 16px; align-items: start; }
+.list { position: sticky; top: 108px; max-height: calc(100vh - 128px); overflow: auto; padding: 10px; }
+.list input { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface-2); margin-bottom: 8px; }
+.grp { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 12px 6px 4px; }
+.it { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.it:hover { background: var(--surface-2); }
+.it[aria-current="true"] { background: var(--bank-soft); color: var(--bank-ink); font-weight: 600; }
+.it .n { font-family: var(--mono); font-size: 12.5px; }
+.it .c { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+.it .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--bank-soft-line); }
+.it .dot.new { background: var(--amber); }
+.it .dot.same { background: var(--border-strong); }
+.mselect { display: none; }
+
+.detail { padding: 18px 20px 20px; min-width: 0; background-color: var(--surface);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 22px 22px; background-position: -1px -1px; }
+.dh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.dh h2 { font-family: var(--mono); font-size: 20px; margin: 0; }
+.from { font-size: 12.5px; color: var(--text-muted); }
+.why { margin: 6px 0 14px; color: var(--text-muted); max-width: 80ch; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--text-muted); }
+.tag.pk { background: var(--warn-bg); color: var(--warn-text); }
+.tag.fk { background: var(--info-bg); color: var(--info-text); cursor: pointer; border: 0; }
+.tag.fk:hover { text-decoration: underline; }
+.tag.uq { background: var(--ok-bg); color: var(--ok-text); }
+.tag.json { background: color-mix(in srgb, var(--amber) 18%, var(--surface)); color: var(--warn-text); }
+.cols { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.cols th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--text-muted); background: var(--surface-2); padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.cols td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.cols tr:last-child td { border-bottom: 0; }
+.cols tr.common td { color: var(--text-muted); }
+.cols td.t { font-family: var(--mono); font-size: 12px; color: var(--bank-ink); white-space: nowrap; }
+.cols td.k { white-space: nowrap; }
+.cols td.k .tag { margin-right: 3px; }
+.cols td.note { color: var(--text-muted); font-size: 13px; }
+.togrow { display: flex; gap: 8px; align-items: center; margin: 10px 0 14px; flex-wrap: wrap; }
+.btn { border: 1px solid var(--border-strong); background: var(--surface); padding: 6px 12px; border-radius: 9px; cursor: pointer; font-weight: 500; font-size: 13px; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--bank-primary); color: #fff; border-color: transparent; }
+:root[data-theme="dark"] .btn.primary { background: #2c4f8f; }
+.sub { font-size: 12.5px; font-weight: 600; margin: 16px 0 6px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.idx { display: flex; flex-direction: column; gap: 5px; }
+.idx div { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
+.idx div span { font-family: var(--font-sans); color: var(--text-muted); margin-left: 8px; font-size: 12px; }
+pre.sql { margin: 0 0 6px; background: var(--chrome-bg); color: #dfe6f5; padding: 14px 16px; border-radius: 10px; overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+pre.sql .kw { color: #8fb4ff; } pre.sql .cm { color: #7d879c; } pre.sql .ty { color: #f7cf7d; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--mono); font-size: 12px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; }
+.chip:hover { border-color: var(--bank-soft-line); color: var(--bank-ink); }
+
+/* Map view */
+.map { padding: 16px; overflow-x: auto; }
+.map svg { display: block; min-width: 860px; width: 100%; height: auto; }
+.map .box rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.2; rx: 10; }
+.map .box text { font-family: var(--mono); font-size: 12.5px; fill: var(--text); }
+.map .box.child rect { fill: var(--surface-2); stroke-dasharray: 4 3; }
+.map .box.hub rect { fill: var(--bank-soft); stroke: var(--bank-soft-line); }
+.map .box { cursor: pointer; }
+.map .box:hover rect, .map .box.hi rect { stroke: var(--amber); stroke-width: 2; }
+.map path.ln { fill: none; stroke: var(--border-strong); stroke-width: 1.3; transition: stroke .2s; }
+.map path.ln.hi { stroke: var(--amber); stroke-width: 2.2; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-muted); padding: 0 16px 14px; }
+.legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--border-strong); }
+
+/* Rules, move, sizes */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card { padding: 16px 18px; }
+.card h3 { margin: 0 0 6px; font-size: 15px; font-family: var(--font-display); }
+.card p { margin: 0 0 8px; color: var(--text-muted); }
+.card p:last-child { margin: 0; }
+.ask { border-left: 3px solid var(--amber); }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; padding: 16px 18px; }
+.step .num { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--bank-soft); color: var(--bank-ink); font-family: var(--font-display); }
+.step.now .num { background: var(--amber); color: #2a1d00; }
+.step h3 { margin: 0 0 4px; font-size: 15px; }
+.step p { margin: 0 0 6px; color: var(--text-muted); }
+.step ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-muted); }
+.bars { padding: 16px 18px; }
+.bar { display: grid; grid-template-columns: 130px 1fr 150px; gap: 12px; align-items: center; padding: 5px 0; }
+.bar .lbl { font-family: var(--mono); font-size: 12.5px; }
+.bar .tr { position: relative; height: 18px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+.bar .now { position: absolute; inset: 0 auto 0 0; background: var(--bank-soft-line); border-radius: 5px; transition: width .6s var(--ease-out); }
+.bar .aft { position: absolute; inset: 4px auto 4px 0; background: var(--bank-primary); border-radius: 3px; transition: width .6s var(--ease-out); }
+:root[data-theme="dark"] .bar .aft { background: #9db8ee; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bar .aft { background: #9db8ee; } :root:not([data-theme="light"]) .btn.primary { background: #2c4f8f; } }
+.bar .v { font-size: 12.5px; color: var(--text-muted); text-align: right; white-space: nowrap; }
+.calc { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 16px 18px; }
+.calc input[type=range] { flex: 1; min-width: 180px; accent-color: var(--bank-primary); }
+.calc output { font-family: var(--font-display); font-size: 20px; color: var(--bank-ink); }
+.meter { height: 12px; background: var(--surface-2); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); flex-basis: 100%; }
+.meter div { height: 100%; background: linear-gradient(90deg, var(--bank-primary), var(--amber)); width: 0; transition: width .4s var(--ease-out); }
+.note { font-size: 12.5px; color: var(--text-muted); }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 20px); opacity: 0; background: var(--chrome-bg); color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; transition: .25s var(--ease-out); pointer-events: none; z-index: 20; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 860px) {
+  .top { position: static; }
+  .hero { grid-template-columns: 1fr; }
+  .tv { grid-template-columns: 1fr; }
+  .list { display: none; }
+  .mselect { display: block; width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); margin-bottom: 12px; font-family: var(--mono); }
+  .cols thead { display: none; }
+  .cols, .cols tbody, .cols tr, .cols td { display: block; width: 100%; }
+  .cols tr { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .cols td { padding: 1px 0; border: 0; }
+  .cols td:first-child { font-weight: 600; }
+  .bar { grid-template-columns: 100px 1fr; }
+  .bar .v { grid-column: 1 / -1; text-align: left; }
+  .brand small { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <span class="brand">Harbor CRM 3.0 <small>Phase 3c · proper PostgreSQL tables</small></span>
+    <span class="pill" data-testid="db-status">Design · waiting for owner approval</span>
+    <span class="spacer"></span>
+    <div class="seg" role="group" aria-label="Theme" data-testid="db-theme">
+      <button data-th="auto" aria-pressed="true">Auto</button><button data-th="light" aria-pressed="false">Light</button><button data-th="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" data-v="tables" aria-selected="true" data-testid="db-tab-tables">Tables</button>
+    <button role="tab" data-v="map" aria-selected="false" data-testid="db-tab-map">How they link</button>
+    <button role="tab" data-v="rules" aria-selected="false" data-testid="db-tab-rules">Rules</button>
+    <button role="tab" data-v="move" aria-selected="false" data-testid="db-tab-move">Moving the data</button>
+    <button role="tab" data-v="sizes" aria-selected="false" data-testid="db-tab-sizes">Space on Neon</button>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <h1>From one JSON table to proper tables</h1>
+      <p>Today every record of every bank sits in one <code>records</code> table as a JSON blob. Phase 3c gives each module its own table with real columns, so you can open them in pgAdmin, filter and sort in SQL, and the database itself checks links between records. Neon stays the live database; your local PostgreSQL 19 gets the same tables for development and tests.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="view on" id="v-tables" role="tabpanel">
+    <div class="tv">
+      <aside class="panel list" aria-label="Tables">
+        <input type="search" id="q" placeholder="Find a table or column" data-testid="db-find" aria-label="Find a table or column">
+        <div id="list"></div>
+      </aside>
+      <div>
+        <select class="mselect" id="msel" aria-label="Table" data-testid="db-table-select"></select>
+        <article class="panel detail" id="detail" data-testid="db-detail"></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-map" role="tabpanel">
+    <div class="panel">
+      <div class="map" id="map"></div>
+      <div class="legend">
+        <span><i style="background:var(--bank-soft)"></i>Users and owners: almost everything points here</span>
+        <span><i style="background:var(--surface)"></i>Module table</span>
+        <span><i style="background:var(--surface-2);border-style:dashed"></i>Child table (lists that used to sit inside a record)</span>
+        <span>Hover or tap a table to see its links; double-click opens it.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-rules" role="tabpanel"><div class="cards" id="rules"></div></section>
+  <section class="view" id="v-move" role="tabpanel"><ol class="steps" id="steps"></ol></section>
+
+  <section class="view" id="v-sizes" role="tabpanel">
+    <div class="panel" style="margin-bottom:14px">
+      <div class="bars" id="bars"></div>
+      <p class="note" style="padding:0 18px 14px;margin:0">Measured on the local tickets bank (one bank, 8.3 MB database in total). Light bar: bytes per row today as JSON. Dark bar: estimate in the new tables, where column names are no longer stored in every row. Estimates are checked against real numbers in step 4.</p>
+    </div>
+    <div class="panel calc">
+      <label for="leads"><b>How many leads across all banks?</b></label>
+      <input type="range" id="leads" min="1000" max="500000" step="1000" value="50000" data-testid="db-size-slider">
+      <output id="leadsOut"></output>
+      <div class="meter" aria-hidden="true"><div id="meter"></div></div>
+      <span class="note" id="calcNote"></span>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// ---- the design ---------------------------------------------------------------------------
+// Column: [name, type, keys, note]. keys: pk, nn (not null), uq, fk:table, json
+const COMMON = [
+  ['bank_id', 'text', 'pk nn fk:banks', 'Every row belongs to one bank. Part of every key, so one bank can never see another’s rows.'],
+  ['id', 'text', 'pk nn', 'The same ids as today (no renumbering), so links and URLs keep working.'],
+];
+const STAMPS = [
+  ['created_at', 'timestamptz', 'nn', 'When the record was made.'],
+  ['updated_at', 'timestamptz', 'nn', 'Set on every save.'],
+];
+const LAYOUT = [['layout_name', 'text', '', 'Which page layout the record uses.'], ['custom', 'jsonb', 'json nn', 'Fields a bank adds in Setup (today’s customFields). Default {}.']];
+
+const TABLES = [
+  // ---- people and org
+  { name: 'users', group: 'People and org', from: 'users', why: 'Staff of a bank. Sign-in data stays here; owners on every other table point to this one.', cols: [
+    ['name', 'text', 'nn', ''], ['email', 'text', 'nn uq', 'Unique per bank, compared lower-case.'], ['phone', 'text', '', ''],
+    ['password_hash', 'text', 'nn', 'bcrypt hash, or ! when no password is set yet.'], ['role', 'text', 'nn', 'Sign-in tier (admin, manager, agent…).'],
+    ['role_id', 'text', 'fk:role_defs', 'The bank’s own role.'], ['branch_id', 'text', 'fk:org_units', ''], ['team_id', 'text', 'fk:org_units', ''],
+    ['active', 'boolean', 'nn', ''], ['must_change_password', 'boolean', 'nn', ''], ['token_version', 'integer', 'nn', 'Bumped to sign the user out everywhere.'],
+    ['invite_token_hash', 'text', '', 'Only while an invite is open.'], ['invite_expires_at', 'timestamptz', '', '']],
+    stamps: true, idx: [['users (bank_id, lower(email)) UNIQUE', 'sign-in lookup']] },
+  { name: 'role_defs', group: 'People and org', from: 'roleDefs', why: 'Roles a bank defines. A real table because users point to it.', cols: [
+    ['name', 'text', 'nn', ''], ['description', 'text', '', ''], ['is_system', 'boolean', 'nn', ''], ['base_role', 'text', '', 'The sign-in tier the role gives.'],
+    ['permissions', 'jsonb', 'json', 'Ticked permissions: always read with the role, never searched.'], ['scopes', 'jsonb', 'json', 'None / Own / Branch / All per module and action.']] },
+  { name: 'org_units', group: 'People and org', from: 'orgUnits', why: 'Regions, branches and teams. A real table because users and reports group by it.', cols: [
+    ['kind', 'text', 'nn', 'region, branch or team.'], ['name', 'text', 'nn', ''], ['parent_id', 'text', 'fk:org_units', 'Region for a branch, branch for a team.'],
+    ['code', 'text', '', ''], ['city', 'text', '', ''], ['manager_id', 'text', 'fk:users', '']] },
+  // ---- sales
+  { name: 'accounts', group: 'Sales', from: 'accounts', why: 'Companies.', cols: [
+    ['name', 'text', 'nn', 'Searchable.'], ['industry', 'text', '', ''], ['employees', 'integer', '', ''], ['revenue', 'numeric(14,2)', '', 'Money is exact numeric, never floating point.'],
+    ['website', 'text', '', ''], ['phone', 'text', '', ''], ['owner_id', 'text', 'fk:users', '']], stamps: true, layout: true,
+    idx: [['accounts USING gin (name gin_trgm_ops)', 'fast “contains” search'], ['accounts (bank_id, owner_id)', 'My accounts']] },
+  { name: 'contacts', group: 'Sales', from: 'contacts', why: 'People at accounts. Notes move to their own table; files to record_files.', cols: [
+    ['name', 'text', 'nn', 'Searchable.'], ['email', 'text', '', 'Searchable.'], ['phone', 'text', '', ''], ['account_id', 'text', 'fk:accounts', 'Cleared if the account is deleted.'],
+    ['title', 'text', '', ''], ['tags', 'text[]', '', 'A plain list; filter with tags @> …'], ['avatar', 'text', '', '']], stamps: true, layout: true,
+    children: ['contact_notes', 'record_files'], idx: [['contacts (bank_id, account_id)', 'contacts of an account'], ['contacts USING gin (name gin_trgm_ops, email gin_trgm_ops)', 'search']] },
+  { name: 'contact_notes', group: 'Sales', from: 'contacts[].notes', child: true, why: 'Notes on a contact, one row each (today a list inside the contact).', keyNote: 'contact_id', cols: [
+    ['contact_id', 'text', 'nn fk:contacts', 'Deleted with the contact.'], ['text', 'text', 'nn', ''], ['created_at', 'timestamptz', 'nn', '']] },
+  { name: 'leads', group: 'Sales', from: 'leads', why: 'The biggest table in most banks.', cols: [
+    ['name', 'text', 'nn', 'Searchable.'], ['company', 'text', '', 'Searchable.'], ['email', 'text', '', 'Searchable.'], ['phone', 'text', '', ''],
+    ['status', 'text', 'nn', 'Plain text: each bank sets its own picklist in Setup.'], ['source', 'text', '', ''], ['owner_id', 'text', 'fk:users', ''],
+    ['value', 'numeric(14,2)', '', ''], ['product_id', 'text', 'fk:products', ''], ['campaign_id', 'text', 'fk:campaigns', 'Cleared if the campaign is deleted (Recycle Bin puts it back).']],
+    stamps: true, layout: true, idx: [['leads (bank_id, status)', 'list filters'], ['leads (bank_id, owner_id)', 'My leads'], ['leads (bank_id, campaign_id)', 'campaign results'], ['leads USING gin (name gin_trgm_ops, company gin_trgm_ops, email gin_trgm_ops)', 'search']] },
+  { name: 'deals', group: 'Sales', from: 'deals', why: 'Pipeline. Stage history gets its own table so pipeline reports can count stage moves in SQL.', cols: [
+    ['name', 'text', 'nn', 'Searchable.'], ['account_id', 'text', 'fk:accounts', ''], ['amount', 'numeric(14,2)', '', ''], ['stage', 'text', 'nn', ''],
+    ['close_date', 'date', '', ''], ['probability', 'smallint', '', '0–100.'], ['owner_id', 'text', 'fk:users', ''], ['campaign_id', 'text', 'fk:campaigns', ''],
+    ['next_step', 'text', '', ''], ['lost_reason', 'text', '', '']], stamps: true, layout: true, children: ['deal_stage_history'],
+    idx: [['deals (bank_id, stage)', 'Kanban columns'], ['deals (bank_id, close_date)', 'forecast'], ['deals (bank_id, account_id)', '']] },
+  { name: 'deal_stage_history', group: 'Sales', from: 'deals[].stageHistory', child: true, why: 'One row per stage move.', cols: [
+    ['deal_id', 'text', 'nn fk:deals', 'Deleted with the deal.'], ['stage', 'text', 'nn', ''], ['at', 'timestamptz', 'nn', ''], ['by_name', 'text', '', 'Who moved it, as shown today.'], ['note', 'text', '', '']] },
+  { name: 'products', group: 'Sales', from: 'products', why: 'The bank’s product catalogue.', cols: [
+    ['name', 'text', 'nn', 'Searchable.'], ['sku', 'text', '', 'Searchable. Made unique per bank only if today’s data has no repeats (checked in step 4).'], ['category', 'text', '', ''],
+    ['price', 'numeric(14,2)', 'nn', ''], ['description', 'text', '', ''], ['active', 'boolean', 'nn', ''], ['unit', 'text', '', ''],
+    ['price_history', 'jsonb', 'json', 'Short list only ever shown with the product.']], stamps: true, layout: true },
+  { name: 'quotes', group: 'Sales', from: 'quotes', why: 'Quotes. Line items get their own table so product sales can be added up in SQL.', cols: [
+    ['quote_number', 'text', 'nn uq', 'Unique per bank.'], ['account_id', 'text', 'fk:accounts', ''], ['deal_id', 'text', 'fk:deals', ''], ['status', 'text', 'nn', ''],
+    ['valid_until', 'date', '', ''], ['owner_id', 'text', 'fk:users', ''], ['approval', 'text', '', ''], ['approved_by', 'text', '', ''], ['sent_at', 'timestamptz', '', ''],
+    ['decided_at', 'timestamptz', '', ''], ['reject_reason', 'text', '', ''], ['history', 'jsonb', 'json', 'Timeline shown on the quote.']], stamps: true, layout: true, children: ['quote_line_items'] },
+  { name: 'quote_line_items', group: 'Sales', from: 'quotes[].lineItems', child: true, why: 'One row per line on a quote; the product name and price are copied, so old quotes never change.', cols: [
+    ['quote_id', 'text', 'nn fk:quotes', 'Deleted with the quote.'], ['position', 'smallint', 'nn', 'Line order.'], ['product_id', 'text', 'fk:products', ''],
+    ['product_name', 'text', 'nn', ''], ['sku', 'text', '', ''], ['unit', 'text', '', ''], ['quantity', 'numeric(12,3)', 'nn', ''], ['unit_price', 'numeric(14,2)', 'nn', ''], ['discount_pct', 'numeric(5,2)', 'nn', '']] },
+  // ---- marketing and service
+  { name: 'campaigns', group: 'Marketing and service', from: 'campaigns', why: 'Campaigns.', cols: [
+    ['name', 'text', 'nn', 'Searchable.'], ['channel', 'text', '', ''], ['budget', 'numeric(14,2)', '', ''], ['start_date', 'date', '', ''], ['end_date', 'date', '', ''],
+    ['status', 'text', 'nn', ''], ['owner_id', 'text', 'fk:users', ''], ['audience', 'text', '', ''], ['target_leads', 'integer', '', ''], ['spent', 'numeric(14,2)', '', ''],
+    ['cancel_reason', 'text', '', ''], ['spend_log', 'jsonb', 'json', ''], ['history', 'jsonb', 'json', '']], stamps: true, layout: true },
+  { name: 'tickets', group: 'Marketing and service', from: 'tickets', why: 'Service tickets. SLA times become real timestamps so overdue lists are one SQL query.', cols: [
+    ['subject', 'text', 'nn', 'Searchable.'], ['description', 'text', '', ''], ['requester', 'text', '', ''], ['priority', 'text', 'nn', ''], ['status', 'text', 'nn', ''],
+    ['channel', 'text', '', ''], ['category', 'text', '', ''], ['contact_id', 'text', 'fk:contacts', ''], ['account_id', 'text', 'fk:accounts', ''], ['owner_id', 'text', 'fk:users', ''],
+    ['sla_due', 'timestamptz', '', ''], ['first_reply_due', 'timestamptz', '', ''], ['first_reply_at', 'timestamptz', '', ''], ['paused_at', 'timestamptz', '', ''],
+    ['paused_minutes', 'integer', 'nn', ''], ['resolved_at', 'timestamptz', '', ''], ['escalation', 'smallint', '', ''], ['warned_at', 'timestamptz', '', '']],
+    stamps: true, layout: true, children: ['ticket_comments', 'record_files'], idx: [['tickets (bank_id, status, sla_due)', 'overdue and due-soon lists'], ['tickets (bank_id, owner_id)', '']] },
+  { name: 'ticket_comments', group: 'Marketing and service', from: 'tickets[].comments', child: true, why: 'Replies and internal notes on a ticket.', cols: [
+    ['ticket_id', 'text', 'nn fk:tickets', 'Deleted with the ticket.'], ['author', 'text', 'nn', ''], ['author_id', 'text', 'fk:users', ''], ['kind', 'text', '', 'reply or internal note.'],
+    ['text', 'text', 'nn', ''], ['created_at', 'timestamptz', 'nn', '']] },
+  // ---- work
+  { name: 'tasks', group: 'Work', from: 'tasks', why: 'To-dos, optionally linked to any record.', cols: [
+    ['title', 'text', 'nn', 'Searchable.'], ['due_date', 'date', '', ''], ['due_time', 'text', '', ''], ['priority', 'text', 'nn', ''], ['completed', 'boolean', 'nn', ''],
+    ['sort_order', 'integer', 'nn', ''], ['owner_id', 'text', 'fk:users', ''], ['record_module', 'text', '', 'Which module the linked record is in.'], ['record_id', 'text', '', 'Linked record (any module, so no foreign key; checked by the app).']],
+    stamps: true, idx: [['tasks (bank_id, record_module, record_id)', 'tasks on a record'], ['tasks (bank_id, owner_id, completed, due_date)', 'My tasks']] },
+  { name: 'meetings', group: 'Work', from: 'meetings', why: 'Meetings and calls. Who attends moves to two small link tables.', cols: [
+    ['title', 'text', 'nn', 'Searchable.'], ['type', 'text', 'nn', ''], ['start_at', 'timestamptz', 'nn', ''], ['duration_min', 'integer', 'nn', ''], ['owner_id', 'text', 'fk:users', ''],
+    ['location', 'text', '', ''], ['reminder', 'text', '', ''], ['notes', 'text', '', ''], ['record_module', 'text', '', ''], ['record_id', 'text', '', '']],
+    stamps: true, children: ['meeting_attendees', 'meeting_contacts'], idx: [['meetings (bank_id, start_at)', 'calendar']] },
+  { name: 'meeting_attendees', group: 'Work', from: 'meetings[].attendeeIds', child: true, noId: true, why: 'Staff at a meeting.', cols: [
+    ['meeting_id', 'text', 'pk nn fk:meetings', ''], ['user_id', 'text', 'pk nn fk:users', '']] },
+  { name: 'meeting_contacts', group: 'Work', from: 'meetings[].contactIds', child: true, noId: true, why: 'Customers at a meeting.', cols: [
+    ['meeting_id', 'text', 'pk nn fk:meetings', ''], ['contact_id', 'text', 'pk nn fk:contacts', '']] },
+  { name: 'record_files', group: 'Work', from: 'contacts[].files, tickets[].attachments', child: true, why: 'File details for contacts and tickets (name and size, as today).', cols: [
+    ['record_module', 'text', 'nn', 'contacts or tickets.'], ['record_id', 'text', 'nn', ''], ['name', 'text', 'nn', ''], ['size', 'bigint', 'nn', 'Bytes.'], ['created_at', 'timestamptz', 'nn', '']] },
+  // ---- logs
+  { name: 'activities', group: 'Timeline and logs', from: 'activities', why: 'Timeline entries on records. Grows fast, so it is indexed by record and time.', cols: [
+    ['text', 'text', 'nn', ''], ['icon', 'text', '', ''], ['at', 'timestamptz', 'nn', ''], ['type', 'text', '', ''], ['user_id', 'text', 'fk:users', ''], ['user_name', 'text', '', ''],
+    ['record_module', 'text', '', ''], ['record_id', 'text', '', ''], ['record_name', 'text', '', ''], ['outcome', 'text', '', ''], ['duration_min', 'integer', '', ''], ['notes', 'text', '', ''], ['system', 'boolean', 'nn', '']],
+    idx: [['activities (bank_id, record_module, record_id, at DESC)', 'a record’s timeline'], ['activities (bank_id, at DESC)', 'recent activity']] },
+  { name: 'notifications', group: 'Timeline and logs', from: 'notifications', why: 'The bell list.', cols: [['text', 'text', 'nn', ''], ['read', 'boolean', 'nn', ''], ['at', 'timestamptz', 'nn', '']] },
+  { name: 'audit_log', group: 'Timeline and logs', from: 'audit', why: 'Who changed what. Never edited, only added to.', cols: [
+    ['user_name', 'text', 'nn', ''], ['action', 'text', 'nn', ''], ['detail', 'text', '', ''], ['at', 'timestamptz', 'nn', '']], idx: [['audit_log (bank_id, at DESC)', '']] },
+  { name: 'approvals', group: 'Timeline and logs', from: 'approvals', why: 'Stage moves and deletes waiting for a manager.', cols: [
+    ['rule_id', 'text', 'nn', 'The Setup rule (a settings document, so no foreign key).'], ['rule_name', 'text', 'nn', ''], ['module', 'text', 'nn', ''], ['record_id', 'text', 'nn', ''], ['label', 'text', 'nn', ''],
+    ['action', 'text', 'nn', 'stage or delete.'], ['field', 'text', '', ''], ['from_value', 'text', '', ''], ['to_value', 'text', '', ''], ['requested_by', 'text', 'nn', ''], ['requested_by_id', 'text', 'fk:users', ''],
+    ['requested_at', 'timestamptz', 'nn', ''], ['approver_role_ids', 'text[]', 'nn', ''], ['escalate_role_id', 'text', 'fk:role_defs', ''], ['escalate_after_hours', 'integer', '', ''],
+    ['status', 'text', 'nn', 'pending, approved, rejected or cancelled.'], ['decided_by', 'text', '', ''], ['decided_at', 'timestamptz', '', ''], ['note', 'text', '', '']],
+    idx: [['approvals (bank_id, status)', 'the approvals inbox']] },
+  { name: 'recycle_bin', group: 'Timeline and logs', from: 'recycleBin', why: 'Deleted records waiting to be restored. A snapshot is JSON by nature, so it stays JSON.', cols: [
+    ['module', 'text', 'nn', ''], ['label', 'text', 'nn', ''], ['record', 'jsonb', 'json nn', 'The deleted record, exactly as it was.'], ['related', 'jsonb', 'json nn', 'Child records deleted with it.'],
+    ['relink', 'jsonb', 'json', 'Links to put back on restore.'], ['deleted_by', 'text', 'nn', ''], ['deleted_at', 'timestamptz', 'nn', '']] },
+  { name: 'search_history', group: 'Timeline and logs', from: 'searchHistory', why: 'Recent searches, one row per user.', cols: [
+    ['user_id', 'text', 'nn uq fk:users', 'One row per user; deleted with the user.'], ['terms', 'text[]', 'nn', ''], ['updated_at', 'timestamptz', 'nn', '']] },
+  // ---- data studio
+  { name: 'ds_datasets', group: 'Data Studio', from: 'dsDatasets', why: 'Saved datasets.', cols: [
+    ['name', 'text', 'nn', ''], ['module', 'text', 'nn', ''], ['fields', 'text[]', 'nn', ''], ['filters', 'jsonb', 'json nn', ''], ['owner_id', 'text', 'fk:users', ''], ['owner_name', 'text', '', '']], stamps: true },
+  { name: 'ds_runs', group: 'Data Studio', from: 'dsRuns', why: 'Analysis runs. The report is the largest thing per row (about 9.6 KB) and stays JSON.', cols: [
+    ['name', 'text', 'nn', ''], ['module', 'text', 'nn', ''], ['dataset_id', 'text', 'fk:ds_datasets', 'Cleared if the dataset is deleted.'], ['started_by_id', 'text', 'fk:users', ''], ['started_by', 'text', '', ''],
+    ['again', 'boolean', 'nn', ''], ['keep', 'boolean', 'nn', ''], ['row_count', 'integer', 'nn', ''], ['col_count', 'integer', 'nn', ''], ['money_columns', 'text[]', 'nn', ''],
+    ['source_artifact_id', 'bigint', '', ''], ['source_run_id', 'bigint', '', ''], ['status', 'text', 'nn', 'queued, running, complete or failed.'], ['error', 'text', '', ''], ['failed_at', 'text', '', ''],
+    ['report', 'jsonb', 'json', 'Charts and tables from the lab.'], ['artifact_id', 'bigint', '', ''], ['created_at', 'timestamptz', 'nn', ''], ['dispatched_at', 'timestamptz', '', ''],
+    ['fetched_at', 'timestamptz', '', ''], ['completed_at', 'timestamptz', '', '']], idx: [['ds_runs (bank_id, status)', 'the poller']] },
+  { name: 'ds_pins', group: 'Data Studio', from: 'dsPins', why: 'Charts pinned to a user’s board.', cols: [
+    ['user_id', 'text', 'nn fk:users', 'Deleted with the user.'], ['run_id', 'text', 'nn fk:ds_runs', 'Deleted with the run.'], ['dataset_name', 'text', '', ''], ['chart', 'jsonb', 'json nn', 'The chart contract.'], ['pinned_at', 'timestamptz', 'nn', '']] },
+  // ---- settings
+  { name: 'bank_settings', group: 'Settings (kept as documents)', from: '18 Setup collections', noId: true, why: 'Setup screens read and save whole documents, keep drafts and published versions, and never list or sort them. Splitting these into columns would add work and nothing you could use, so they stay JSON in one tidy table, one row per document.', cols: [
+    ['bank_id', 'text', 'pk nn fk:banks', ''], ['kind', 'text', 'pk nn', 'Which setting (see the list below).'], ['id', 'text', 'pk nn', ''], ['data', 'jsonb', 'json nn', 'The document.'], ['seq', 'bigint', 'nn', 'Keeps today’s order.'], ['updated_at', 'timestamptz', 'nn', '']],
+    kinds: ['customFieldDefs', 'layouts', 'pageLayouts', 'layoutCategories', 'layoutVersions', 'recordTypes', 'setupRules', 'setupDrafts', 'setupVersions', 'assignmentRules', 'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'policies', 'dashboardLayouts', 'autoFlowProcesses'] },
+  // ---- platform
+  { name: 'banks', group: 'Platform (unchanged)', same: true, from: 'already a table', why: 'Banks on the platform. No change.', noId: true, cols: [
+    ['id', 'text', 'pk nn', ''], ['display_name', 'text', 'nn', ''], ['status', 'text', 'nn', ''], ['admin_email', 'text', 'nn', ''], ['profile', 'json', 'json nn', ''], ['keep', 'boolean', '', '']] },
+  { name: 'bank_domains', group: 'Platform (unchanged)', same: true, from: 'already a table', noId: true, why: 'Email domains that sign in to each bank. No change.', cols: [['domain', 'text', 'pk nn', ''], ['bank_id', 'text', 'pk nn fk:banks', '']] },
+  { name: 'bank_assets', group: 'Platform (unchanged)', same: true, from: 'already a table', noId: true, why: 'Logos and images. No change.', cols: [['bank_id', 'text', 'pk nn fk:banks', ''], ['kind', 'text', 'pk nn', ''], ['mime', 'text', 'nn', ''], ['data_b64', 'text', 'nn', '']] },
+  { name: 'platform_admins', group: 'Platform (unchanged)', same: true, from: 'already a table', noId: true, why: 'Platform owners. No change.', cols: [['id', 'text', 'pk nn', ''], ['email', 'text', 'nn uq', ''], ['name', 'text', 'nn', ''], ['password_hash', 'text', 'nn', '']] },
+  { name: 'schema_migrations', group: 'Platform (unchanged)', fresh: true, from: 'new', noId: true, why: 'Which numbered SQL files in server/migrations have run. The server runs any missing ones at start-up, in order, each in a transaction.', cols: [['version', 'integer', 'pk nn', 'e.g. 1 for 001_tables.sql.'], ['name', 'text', 'nn', ''], ['applied_at', 'timestamptz', 'nn', '']] },
+];
+
+const SIZES = [ // collection, rows, avg JSON bytes today (measured), est. bytes as columns
+  ['dsRuns', 5, 9606, 9200], ['setupVersions', 3, 5220, 5150], ['campaigns', 8, 1050, 560], ['tickets', 15, 920, 470], ['quotes', 15, 883, 430],
+  ['pageLayouts', 9, 753, 740], ['deals', 25, 523, 260], ['contacts', 40, 293, 160], ['leads', 76, 284, 150], ['tasks', 30, 221, 110], ['audit', 52, 167, 110], ['activities', 64, 142, 95]];
+
+const RULES = [
+  ['bank_id on every row', 'Every bank table starts with bank_id, and every key and link includes it: (bank_id, id). A lead can only point at an account in the same bank; the database refuses anything else.'],
+  ['Same ids as today', 'Records keep their current ids, so links, URLs, saved reports and the Recycle Bin all keep working after the move.'],
+  ['Real types', 'Money is numeric(14,2) (exact, never rounded), dates are date, times are timestamptz, yes/no is boolean. pgAdmin shows and sorts them properly.'],
+  ['Picklists stay text', 'Status, stage, priority and source are plain text with no fixed list in the database, because each bank edits its own picklists in Setup.'],
+  ['Bank fields go in custom', 'Fields a bank adds in Setup go in one jsonb column called custom, so a bank can add a field without a database change. Filters on them still run in SQL: custom->>’field’.'],
+  ['Lists inside records', 'If we count or report on a list, it gets its own table (notes, stage history, quote lines, ticket comments, meeting people). If it is only ever shown with its record, it stays a jsonb column (price history, campaign history).'],
+  ['Links and deletes', 'Child rows are deleted with their parent. An optional link (a lead’s campaign, a contact’s account) is cleared rather than blocking the delete, as today, and the Recycle Bin puts it back on restore.'],
+  ['Links to “any record”', 'Tasks, meetings, activities and approvals can point at a record in any module. A database link can only point at one table, so these are indexed and checked by the app.'],
+  ['Search', 'Name, email, company, subject and similar columns get trigram indexes (pg_trgm, built into Neon and PostgreSQL), so “contains” search stays fast with many rows.'],
+  ['Numbered migrations', 'Every change to tables is a numbered SQL file in server/migrations. The server runs missing ones at start-up and records them in schema_migrations. Local, test and Neon always match.'],
+  ['Settings stay documents', 'The 18 Setup collections are whole documents with drafts and versions. They go in one bank_settings table as jsonb, one row per document.'],
+  ['Owner decision needed', 'Approve the tables as shown, or tell me what to change. Changing a table after data is moved means another migration, which is why this comes first.', true],
+];
+
+const STEPS = [
+  ['Approve this design', 'You check the tables here. Nothing changes in Neon or the app.', [], true],
+  ['Create the tables', 'Migration 001 creates every table above, empty, next to the old records table. Runs on local PostgreSQL first.', ['harbor_crm and harbor_crm_test created on your PostgreSQL 19', 'Open both in pgAdmin and see the empty tables']],
+  ['Switch the app to the tables', 'The storage layer reads and writes the new tables. Lists filter, sort and page in SQL instead of in memory. Every route test runs against harbor_crm_test.', ['Local app runs on the new tables with seed data', 'The whole test suite passes on PostgreSQL']],
+  ['Move the data in Neon', 'One transaction per bank copies records into the new tables. Row counts per module are compared before it commits; if anything differs, that bank is rolled back and left as it was.', ['A short pause for the live app while it runs', 'records is renamed records_old and kept', 'You check the data in pgAdmin']],
+  ['Resets and tests', 'Seed and reset scripts write the new tables; Playwright runs on desktop, phone and dark.', ['After you confirm in pgAdmin, records_old is dropped in a later migration']],
+];
+
+// ---- rendering ----------------------------------------------------------------------------
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const byName = Object.fromEntries(TABLES.map(t => [t.name, t]));
+const allCols = t => {
+  if (t.noId || t.same) return t.cols.map(c => [...c, false]);
+  const head = COMMON.map(c => [...c, true]);
+  const tail = [...(t.layout ? LAYOUT : []), ...(t.stamps ? STAMPS : [])].map(c => [...c, true]);
+  const own = t.cols.map(c => [...c, false]);
+  if (!t.stamps && !own.some(c => c[0] === 'created_at') && !t.child) tail.push(['seq', 'bigint', 'nn', 'Keeps today’s list order.', true]);
+  return [...head, ...own, ...tail];
+};
+const fkOf = keys => (keys.match(/fk:(\w+)/) || [])[1];
+const bankTables = TABLES.filter(t => !t.same && !t.fresh);
+const fkCount = bankTables.reduce((n, t) => n + allCols(t).filter(c => fkOf(c[2]) && fkOf(c[2]) !== 'banks').length, 0);
+
+$('#stats').innerHTML = [
+  [bankTables.length, 'bank tables replace the one records table'],
+  [TABLES.filter(t => t.child).length, 'child tables for lists inside records'],
+  [fkCount, 'links the database checks for you'],
+  ['18', 'Setup collections kept as documents'],
+].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+
+let current = 'leads';
+function renderList() {
+  const q = $('#q').value.trim().toLowerCase();
+  let html = '', last = '';
+  for (const t of TABLES) {
+    const hit = !q || t.name.includes(q) || t.from.toLowerCase().includes(q) || allCols(t).some(c => c[0].includes(q)) || (t.kinds || []).some(k => k.toLowerCase().includes(q));
+    if (!hit) continue;
+    if (t.group !== last) { html += `<div class="grp">${esc(t.group)}</div>`; last = t.group; }
+    const dot = t.fresh ? 'new' : t.same ? 'same' : '';
+    html += `<button class="it" data-t="${t.name}" aria-current="${t.name === current}" data-testid="db-table-${t.name}"><span class="dot ${dot}"></span><span class="n">${t.name}</span><span class="c">${allCols(t).length}</span></button>`;
+  }
+  $('#list').innerHTML = html || '<p class="note" style="padding:6px">No table or column matches.</p>';
+}
+$('#msel').innerHTML = TABLES.map(t => `<option value="${t.name}">${t.name}</option>`).join('');
+
+function keyTags(keys) {
+  const out = [];
+  if (/\bpk\b/.test(keys)) out.push('<span class="tag pk">key</span>');
+  const fk = fkOf(keys);
+  if (fk && fk !== 'banks') out.push(`<button class="tag fk" data-go="${fk}" title="Open ${fk}">→ ${fk}</button>`);
+  if (/\buq\b/.test(keys)) out.push('<span class="tag uq">unique</span>');
+  if (/\bjson\b/.test(keys)) out.push('<span class="tag json">json</span>');
+  return out.join('');
+}
+
+function sqlFor(t) {
+  const cols = allCols(t);
+  const kw = s => `<span class="kw">${s}</span>`;
+  const lines = cols.map(c => `  ${c[0].padEnd(22)} <span class="ty">${c[1]}</span>${/\bnn\b|\bpk\b/.test(c[2]) ? ' ' + kw('NOT NULL') : ''}${c[1] === 'jsonb' && /\bnn\b/.test(c[2]) ? ' ' + kw('DEFAULT') + " '{}'" : ''}`);
+  const pk = cols.filter(c => /\bpk\b/.test(c[2])).map(c => c[0]);
+  if (t.child && !t.noId && !pk.includes('bank_id')) pk.unshift('bank_id');
+  lines.push(`  ${kw('PRIMARY KEY')} (${pk.join(', ')})`);
+  for (const c of cols) {
+    const fk = fkOf(c[2]);
+    if (!fk || c[0] === 'bank_id' && fk === 'banks') continue;
+    const onDel = /nn/.test(c[2]) ? 'CASCADE' : `SET NULL (${c[0]})`;
+    lines.push(`  ${kw('FOREIGN KEY')} (bank_id, ${c[0]}) ${kw('REFERENCES')} ${fk} (bank_id, id) ${kw('ON DELETE')} ${onDel}`);
+  }
+  if (cols.some(c => c[0] === 'bank_id' && !t.same)) lines.push(`  ${kw('FOREIGN KEY')} (bank_id) ${kw('REFERENCES')} banks (id) ${kw('ON DELETE CASCADE')}`);
+  let s = `<span class="cm">-- server/migrations/001_tables.sql (excerpt)</span>\n${kw('CREATE TABLE')} ${t.name} (\n${lines.join(',\n')}\n);`;
+  for (const [ix] of t.idx || []) s += `\n${kw('CREATE')}${/UNIQUE/.test(ix) ? ' ' + kw('UNIQUE') : ''} ${kw('INDEX')} ${kw('ON')} ${esc(ix.replace(' UNIQUE', ''))};`;
+  return s;
+}
+
+function renderDetail() {
+  const t = byName[current];
+  const cols = allCols(t);
+  const pointedBy = TABLES.filter(o => o !== t && o.cols.some(c => fkOf(c[2]) === t.name)).map(o => o.name);
+  $('#detail').innerHTML = `
+    <div class="dh"><h2>${t.name}</h2><span class="from">${t.same ? 'already a table' : t.fresh ? 'new table' : 'from <code>' + esc(t.from) + '</code>'}</span>
+      ${t.child ? '<span class="tag">child table</span>' : ''}${t.same ? '<span class="tag">unchanged</span>' : ''}</div>
+    <p class="why">${esc(t.why)}</p>
+    <table class="cols" data-testid="db-columns"><thead><tr><th>Column</th><th>Type</th><th>Key and links</th><th>Notes</th></tr></thead><tbody>
+      ${cols.map(c => `<tr class="${c[4] ? 'common' : ''}"><td class="mono">${c[0]}${/\bnn\b|\bpk\b/.test(c[2]) ? '' : ' <span class="note">(optional)</span>'}</td><td class="t">${c[1]}</td><td class="k">${keyTags(c[2])}</td><td class="note">${esc(c[3])}</td></tr>`).join('')}
+    </tbody></table>
+    ${t.kinds ? `<div class="sub">Documents kept here (kind)</div><div class="chips">${t.kinds.map(k => `<span class="chip" style="cursor:default">${k}</span>`).join('')}</div>` : ''}
+    ${t.idx ? `<div class="sub">Indexes</div><div class="idx">${t.idx.map(([i, w]) => `<div>${esc(i)}${w ? `<span>${esc(w)}</span>` : ''}</div>`).join('')}</div>` : ''}
+    ${t.children ? `<div class="sub">Its child tables</div><div class="chips">${t.children.map(c => `<button class="chip" data-go="${c}">${c}</button>`).join('')}</div>` : ''}
+    ${pointedBy.length ? `<div class="sub">Tables that link here</div><div class="chips">${pointedBy.map(c => `<button class="chip" data-go="${c}">${c}</button>`).join('')}</div>` : ''}
+    <div class="togrow"><button class="btn" id="sqlBtn" aria-expanded="false" data-testid="db-show-sql">Show the SQL</button><button class="btn" id="copyBtn" hidden data-testid="db-copy-sql">Copy</button></div>
+    <pre class="sql" id="sql" hidden data-testid="db-sql">${sqlFor(t)}</pre>`;
+}
+
+function open(name, scroll) {
+  if (!byName[name]) return;
+  current = name; $('#msel').value = name;
+  renderList(); renderDetail();
+  if (scroll) { showView('tables'); $('#detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+}
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) open(b.dataset.t); });
+$('#msel').addEventListener('change', e => open(e.target.value));
+$('#q').addEventListener('input', renderList);
+$('#detail').addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go) return open(go.dataset.go, true);
+  if (e.target.id === 'sqlBtn') {
+    const pre = $('#sql'), show = pre.hidden;
+    pre.hidden = !show; $('#copyBtn').hidden = !show;
+    e.target.textContent = show ? 'Hide the SQL' : 'Show the SQL'; e.target.setAttribute('aria-expanded', show);
+  }
+  if (e.target.id === 'copyBtn') navigator.clipboard?.writeText($('#sql').textContent).then(() => toast('SQL copied'), () => toast('Copy not allowed here'));
+});
+
+// ---- map ----------------------------------------------------------------------------------
+const MAP = { // x, y, kind
+  users: [430, 40, 'hub'], role_defs: [130, 40], org_units: [730, 40],
+  accounts: [60, 170], contacts: [60, 300], leads: [300, 170], campaigns: [540, 170], tickets: [780, 170],
+  deals: [300, 300], products: [540, 300], quotes: [430, 430],
+  contact_notes: [60, 430, 'child'], deal_stage_history: [180, 540, 'child'], quote_line_items: [430, 540, 'child'], ticket_comments: [780, 300, 'child'],
+  meetings: [780, 430], meeting_attendees: [680, 540, 'child'], meeting_contacts: [880, 540, 'child'],
+};
+function renderMap() {
+  const W = 1000, H = 600, bw = 150, bh = 34;
+  const edges = [];
+  for (const n of Object.keys(MAP)) for (const c of byName[n].cols) { const f = fkOf(c[2]); if (f && MAP[f] && f !== n) edges.push([n, f]); }
+  const uniq = [...new Set(edges.map(e => e.join('>')))].map(s => s.split('>'));
+  const mid = n => [MAP[n][0] + bw / 2, MAP[n][1] + bh / 2];
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How the main tables link">`;
+  for (const [a, b] of uniq) {
+    const [x1, y1] = mid(a), [x2, y2] = mid(b), my = (y1 + y2) / 2;
+    s += `<path class="ln" data-a="${a}" data-b="${b}" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}"/>`;
+  }
+  for (const [n, [x, y, k]] of Object.entries(MAP))
+    s += `<g class="box ${k || ''}" data-n="${n}" tabindex="0" role="button" aria-label="${n}"><rect x="${x}" y="${y}" width="${bw}" height="${bh}"/><text x="${x + bw / 2}" y="${y + 22}" text-anchor="middle">${n}</text></g>`;
+  $('#map').innerHTML = s + '</svg>';
+}
+function hi(n) {
+  document.querySelectorAll('#map .ln').forEach(l => l.classList.toggle('hi', !!n && (l.dataset.a === n || l.dataset.b === n)));
+  document.querySelectorAll('#map .box').forEach(b => b.classList.toggle('hi', b.dataset.n === n));
+}
+$('#map').addEventListener('mouseover', e => { const b = e.target.closest('.box'); hi(b && b.dataset.n); });
+$('#map').addEventListener('mouseleave', () => hi(null));
+$('#map').addEventListener('click', e => { const b = e.target.closest('.box'); if (b) hi(b.dataset.n); });
+$('#map').addEventListener('dblclick', e => { const b = e.target.closest('.box'); if (b) open(b.dataset.n, true); });
+$('#map').addEventListener('keydown', e => { const b = e.target.closest('.box'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(b.dataset.n, true); } });
+
+// ---- rules, steps, sizes ------------------------------------------------------------------
+$('#rules').innerHTML = RULES.map(([h, p, ask]) => `<div class="panel card${ask ? ' ask' : ''}"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('');
+$('#steps').innerHTML = STEPS.map(([h, p, li, now], i) => `<li class="panel step${now ? ' now' : ''}"><span class="num">${i}</span><div><h3>${esc(h)}${now ? ' <span class="tag pk">now</span>' : ''}</h3><p>${esc(p)}</p>${li.length ? `<ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div></li>`).join('');
+const maxB = Math.max(...SIZES.map(s => s[2]));
+$('#bars').innerHTML = SIZES.map(([n, r, a, b]) => `<div class="bar"><span class="lbl">${n}</span><span class="tr"><span class="now" style="width:0" data-w="${a / maxB * 100}"></span><span class="aft" style="width:0" data-w="${b / maxB * 100}"></span></span><span class="v">${a.toLocaleString()} → ~${b.toLocaleString()} B · ${r} rows</span></div>`).join('');
+function growBars() { document.querySelectorAll('#bars [data-w]').forEach(el => el.style.width = el.dataset.w + '%'); }
+function calc() {
+  const leads = +$('#leads').value;
+  // per lead across the CRM (lead + its share of contacts, deals, activities, audit, indexes), from the local bank's mix
+  const mb = leads * 0.62 / 1024;
+  $('#leadsOut').textContent = leads.toLocaleString() + ' leads ≈ ' + (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + ' MB';
+  $('#meter').style.width = Math.min(100, mb / 512 * 100) + '%';
+  $('#calcNote').textContent = `About ${Math.max(1, Math.round(mb / 512 * 100))}% of Neon’s free 0.5 GB, including indexes. Assumes each bank keeps today’s mix of contacts, deals and timeline entries per lead; logos and Data Studio reports are extra.`;
+}
+$('#leads').addEventListener('input', calc); calc();
+
+// ---- tabs, theme, toast -------------------------------------------------------------------
+function showView(v) {
+  document.querySelectorAll('.tabs [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'sizes') requestAnimationFrame(growBars);
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) showView(b.dataset.v); });
+document.querySelector('.seg').addEventListener('click', e => {
+  const b = e.target.closest('[data-th]'); if (!b) return;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (b.dataset.th === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = b.dataset.th;
+});
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800); }
+
+renderMap(); open('leads');
+</script>
+</body>
+</html>
