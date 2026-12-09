@@ -1,6 +1,6 @@
 /*
  * Harbor CRM 3.0 Setup (design/v3/setup.html, module 12): the bank's workshop, not another module.
- * Blueprint grid, IBM Plex Mono for keys and counts, a settings index on every Setup screen and an
+ * Blueprint grid, IBM Plex Mono for keys and counts, Setup's index in the app side menu (SetupMenu.tsx) and an
  * amber-striped draft bar. Every Setup screen carries "su3". Ported from the design by
  * a script (scoped under .su3; card, switch, scrim and dlg renamed su-*; keyframes prefixed su-).
  */
@@ -80,29 +80,7 @@
 :root[data-theme="dark"] .su3 { --grid: color-mix(in srgb, #9db8ee 7%, transparent); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .su3 { --grid: color-mix(in srgb, #9db8ee 7%, transparent); } }
 .su3 .mono { font-family: var(--mono); font-size: .92em; letter-spacing: -.01em; }
-.su3 .su { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 16px; align-items: start; }
-
-/* settings index */
-.su3 .su-ix { position: sticky; top: 72px; display: grid; gap: 2px; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
-.su3 .su-ix-head { display: flex; align-items: center; gap: 8px; padding: 2px 6px 10px; }
-.su3 .su-ix-head b { font-family: var(--font-display); font-size: 17px; font-weight: 700; flex: 1; }
-.su3 .su-ix-head .mono { font-size: 11px; color: var(--text-muted); }
-.su3 .su-find { position: relative; margin-bottom: 8px; }
-.su3 .su-find label { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); }
-.su3 .su-find label:focus-within { border-color: var(--bank-ink); box-shadow: 0 0 0 3px var(--bank-soft); }
-.su3 .su-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 13px; color: var(--text); }
-.su3 .su-hits { position: absolute; z-index: 9; top: 40px; left: 0; width: max(100%, 300px); padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); animation: su-pop var(--base) var(--ease-spring); }
-.su3 .su-hits button { display: grid; width: 100%; padding: 7px 9px; border-radius: 9px; text-align: left; }
-.su3 .su-hits button:hover, .su3 .su-hits button:focus-visible { background: var(--bank-soft); }
-.su3 .su-hits b { font-weight: 600; font-size: 13px; } .su3 .su-hits small { font-size: 11.5px; color: var(--text-muted); }
-.su3 .su-ix .grp { padding: 10px 8px 4px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
-.su3 .su-ix .it { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 9px; text-align: left; font-weight: 500; color: var(--text-muted); transition: background var(--fast), color var(--fast); }
-.su3 .su-ix .it:hover { background: var(--surface-2); color: var(--text); }
-.su3 .su-ix .it[aria-current="page"] { color: var(--bank-ink); background: var(--bank-soft); }
-.su3 .su-ix .it[aria-current="page"]::before { content: ''; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--bank-primary); }
-.su3 .su-ix .it .n { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
-.su3 .su-ix .it .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: auto; box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 25%, transparent); }
-.su3 .su-ix .it .out { margin-left: auto; color: var(--text-muted); }
+.su3 .su { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 
 /* headers */
 .su3 .su-h { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 14px; }
@@ -417,12 +395,6 @@
 @container (max-width: 900px) {
   .su3 .brs { grid-template-columns: minmax(0, 1fr); }
   .su3 .su { grid-template-columns: minmax(0, 1fr); }
-  .su3 .su-ix { position: static; grid-template-columns: minmax(0, 1fr); }
-  .su3 .su-ix .grp, .su3 .su-ix .gwrap { display: contents; }
-  .su3 .su-ix .strip { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-  .su3 .su-ix .strip .it { width: auto; white-space: nowrap; flex: none; }
-  .su3 .su-ix .strip .it[aria-current="page"]::before { display: none; }
-  .su3 .su-ix .strip .grp { display: none; }
   .su3 .pk, .su3 .rl, .su3 .hist, .su3 .su .cols { grid-template-columns: minmax(0, 1fr); }
   .su3 .su .cols > .su-card { overflow-x: auto; }
 }

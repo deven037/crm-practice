@@ -40,6 +40,11 @@ export function useSetup(): SetupCtx {
   return c;
 }
 
+/** The Setup context when one is open (the side menu on /setup pages), otherwise null. */
+export function useSetupMaybe(): SetupCtx | null {
+  return useContext(Ctx);
+}
+
 export function SetupProvider({ children }: { children: ReactNode }) {
   const { push } = useToast();
   const [state, setState] = useState<api.DraftState | null>(null);

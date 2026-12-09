@@ -57,7 +57,13 @@ vi.mock('react/jsx-dev-runtime', async (importOriginal) => {
     },
   };
 });
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ pathname: '/' }), Link: () => null, NavLink: () => null }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/' }),
+  // The bank logo is a link to the Dashboard: render it, so its logo and name are checked.
+  Link: ({ to, children, ...rest }: { to: string; children?: unknown } & Record<string, unknown>) => createElement('a', { href: to, ...rest }, children as never),
+  NavLink: () => null,
+}));
 vi.mock('../hooks/usePinned', () => ({ usePinned: () => ({ items: [], toggle: vi.fn() }) }));
 vi.mock('../hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ items: [] }) }));
 vi.mock('./shell/NotificationsPanel', () => ({ NotificationsPanel: () => null }));
