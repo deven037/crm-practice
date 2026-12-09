@@ -1,6 +1,7 @@
 import { Request, Router } from 'express';
 import { ZodSchema } from 'zod';
 import { Collection, ListQuery } from '../db.js';
+import { asyncRoute, listRecords } from '../lists.js';
 import { store } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
@@ -27,9 +28,9 @@ export function crudRouter<T extends { id: string }>(opts: {
   const roles = opts.mutateRoles ?? (['admin', 'rep'] as Role[]);
   const describe = opts.describe ?? ((item: T) => (item as any).name ?? (item as any).id);
 
-  router.get('/', requireAuth, (req, res) => {
-    res.json(opts.collection.list(req.query as ListQuery, req.scopeFilter));
-  });
+  router.get('/', requireAuth, asyncRoute(async (req, res) => {
+    res.json(await listRecords<T>(opts.collection.collectionName, req.query as ListQuery, req.listAccess));
+  }));
 
   router.get('/:id', requireAuth, (req, res) => {
     const item = opts.collection.get(req.params.id);

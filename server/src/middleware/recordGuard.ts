@@ -13,8 +13,8 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      /** Set by recordGuard: the records of the module this person may see (used by list routes). */
-      scopeFilter?: (row: any) => boolean;
+      /** Set by recordGuard: the records of the module this person may see, for lists worked out in SQL (lists.ts). */
+      listAccess?: import('../lists.js').ListAccess;
     }
   }
 }
@@ -105,7 +105,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   if (!segs.length) {
     if (req.method === 'GET') {
       const level = levelOf(v, module, 'view');
-      if (level !== 'all') req.scopeFilter = (r: Rec) => inScope(v, module, level, r);
+      req.listAccess = { kind: 'module', viewer: v, module, level };
       shapeAnswers(res, v, module);
       return;
     }

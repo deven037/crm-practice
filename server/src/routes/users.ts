@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { asyncRoute, listRecords } from '../lists.js';
 import { z } from 'zod';
 import { store, newId } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -13,10 +14,10 @@ import { UNUSABLE_PASSWORD } from '../passwords.js';
 
 export const usersRouter = Router();
 
-usersRouter.get('/', requireAuth, requireRole('admin', 'rep'), (req, res) => {
-  const result = store.users.list(req.query as any);
+usersRouter.get('/', requireAuth, requireRole('admin', 'rep'), asyncRoute(async (req, res) => {
+  const result = await listRecords<User>('users', req.query as any);
   res.json({ ...result, data: result.data.map(publicUser) });
-});
+}));
 
 usersRouter.get('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const user = store.users.get(req.params.id);
