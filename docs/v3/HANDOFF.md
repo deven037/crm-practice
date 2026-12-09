@@ -1,37 +1,33 @@
-# Harbor CRM 3.0: handoff (2026-11-19)
+# Harbor CRM 3.0: handoff (2026-12-09)
 
-Written for the next agent (Codex) taking over from Claude. Read this first, then `docs/v3/PLAN.md` (the full CRM 3.0 plan the owner approved) and the approved design files in `design/v3/`.
+Written for whoever picks up CRM 3.0 next. Read this first, then `docs/v3/PLAN.md` (the approved plan, including Phase 3c: PostgreSQL tables) and the approved designs in `design/v3/`.
 
 ## 1. Where things stand
 
-| # | Module | State |
-|---|--------|-------|
+| # | Part | State |
+|---|------|-------|
 | 0–2b | Platform core, front door, test data | Merged into `v3`, live on Render |
-| 3.1 | App shell | Merged |
-| 3.2–3.10 | Leads, Contacts, Accounts, Deals, Activity/Tasks/Calendar, Tickets with SLA, Products and Quotes, Campaigns, Dashboard | Merged (PRs #140–#148) |
-| 3.11 | Search | Merged (PR #149, `v3` at `6dd0125`) |
-| **3.12** | **Setup + Customise page layout** | **Designs APPROVED by the owner on 2026-11-19. Build not started.** |
-| 3.13 | Data Studio | **Wait.** The owner rejected the first design and will say what he wants. Do not design or build it until he does. |
+| 3.1–3.11 | Shell, Leads, Contacts, Accounts, Deals, Activity, Tickets, Products and Quotes, Campaigns, Dashboard, Search | Merged (PRs #139–#149) |
+| 3.12 | Setup, Customise page layout, Rules | Merged (PR #150) |
+| 3.13 | Data Studio, chart types | Merged (PRs #151, #152) |
+| 3c | **PostgreSQL tables** (replacing the single `records` JSON table) | Plan #153, design #154, tables + migrations #155, storage switch + Neon move #156, lists in SQL + Setup side menu #157 — all merged. Step 5 (resets, tests, sizes per table) is PR **`v3-resets-tests`**. |
 
-**Next job: build module 12** from the two approved designs:
-
-- `design/v3/setup.html`: the Setup module.
-- `design/v3/page-layout.html`: Customise page layout (opened from each module's ToolBox), including the layout Categories page and the "Choose a layout" sheet shown on New.
-
-Both design files are on branch **`v3-setup`** (last commit `36a54fd`), which is cut from `v3` at `6dd0125` and pushed. Build on that branch (or branches cut from it) and open PRs into **`v3`**. Open the HTML files in a browser: every screen is interactive and is the spec. The script inside each file shows the intended behaviour (validation, messages, edge cases).
+**Next job:** after the owner checks the Neon data in pgAdmin and confirms, add a migration that drops the old `records` table (and the `data_in_tables` switch on `banks`, with the code that reads `records` for banks not yet moved). Not before he confirms.
 
 ## 2. Repository and branches
 
 - Repo: `deven037/crm-practice` (private, GitHub). Local clone: `D:\AI Agents Office\workspaces\claude\crm-practice`.
 - `v3` is the long-lived 3.0 branch. `release` and `main` are the old 2.x app: **do not touch them** until the final switch.
-- One branch and one PR per module (or per part of a module) into `v3`. The **owner merges** PRs himself. Do not merge.
-- After a PR merges, the owner checks it on Render: `harbor-crm-v3` (front end) and `harbor-crm-v3-api` (API), with Neon Postgres. The free API sleeps after 15 idle minutes, so the first request is slow. That is known and the owner said to leave it.
+- One branch and one PR per step into `v3`. The **owner merges**, unless he asks for the merge to be done for him.
+- Render auto-deploys `v3`: `harbor-crm-v3` (front end) and `harbor-crm-v3-api` (API) on Neon Postgres (free, 512 MB). The free API sleeps after 15 idle minutes; the owner said to leave that.
+
+## 3. Owner rules (follow all of them)
 
 ## 3. Owner rules (follow all of them)
 
 Design and process:
-- **Design first, then build.** Every module's design is shown to the owner and approved before building. Module 12's designs are approved; do not redesign them.
-- **Every module looks different**, with its own layout and main idea, while sharing the shell, colours and components. **Setup must look like a workshop, not a module**: blueprint grid, IBM Plex Mono for keys and counts, a settings index on every Setup screen, and an amber-striped draft bar.
+- **Design first, then build.** Every module's design is shown to the owner and approved before building.
+- **Every module looks different**, with its own layout and main idea, while sharing the shell, colours and components. **Setup must look like a workshop, not a module**: blueprint grid, IBM Plex Mono for keys and counts, Setup's own options in the side menu (since PR #157), and an amber-striped draft bar.
 - Designs need depth and motion (Motion library), not flat static screens.
 - **Record create/edit forms are full pages, never slide-over panels.** The right-side sheet is only for layout selection ("Choose a layout" on New).
 - **Nothing opens by itself.** Side panels and quick-looks stay closed until clicked.
@@ -52,45 +48,25 @@ Page layouts (decided 2026-11-19, see PLAN.md, section "Customise page layout"):
 - **Categories:** every layout is in one category. "Choose a layout" shows category headings. The **"+ New category"** button beside "+ New layout" opens a Categories page, the **only** place a category is made, renamed, ordered or deleted. The New layout form has a required Category field. The Layouts screen is **one grid of cards** (no grouping), each card showing its category.
 - Every layout has **Edit details** (card menu, and a button in the editor). It opens the New layout form filled in (Category included), with no "start from".
 - Fields are created only in Setup → Modules & fields. Layouts only place them.
+- **Small UI tweaks keep the existing look**: change only what was asked (2026-12-08: "just replace the menu options and keep the same"). New modules still get their own design, shown first.
+- The owner types every database password himself. Never read `server/.env.neon` or other credential files, and never print anything read from them.
 
-## 4. What module 12 contains (from the approved designs and PLAN.md)
+## 4. How data is stored (Phase 3c)
 
-Setup (`setup.html`), screens in the settings index:
-1. **Blueprint**: map of modules (counts, health), "Needs a look" checks, versions, quick builds.
-2. **Modules & fields**: field table plus an inspector. 12 field kinds (text, number, currency, date, picklist, multi-select, checkbox, lookup, **formula**, **roll-up**, **auto-number**, file). The formula editor has a live tester. Each field has record types, "who can see it" per role (Edit / Read / Masked / Hidden), "used in", and a delete with dependency check. Tabs: Record types, ToolBox.
-3. **Picklists & stages**: shared lists, a colour per value, drag reorder, Won/Lost meaning, per record type switches, and a **dependent picklist** matrix.
-4. **Rules**: Assignment, Duplicate check, Validation, Stage rules and **Approvals** (maker-checker), written as WHEN / IF / THEN sentences with a "test on a record" panel.
-5. **Users & roles**: permission matrix (None / Own / Branch / All per module × View, Create, Edit, Delete, Export), sensitive-field masking, and the people list with an inline invite.
-6. **Branches & teams**: regions → branches → teams. Defines what "Branch" scope means.
-7. **Import**: CSV column matching with confidence, duplicates (skip / update / create), and row errors.
-8. **History & audit**: published setup versions with a diff and roll back, plus the audit log.
-9. **Recycle bin**: 30 days, restore.
-10. **Draft and publish** across all of Setup: changes stay in a draft only admins see, and "Review & publish" creates a new version.
-11. Bank profile, SLA policies and Quote settings keep their existing pages (links in the index).
-
-Customise page layout (`page-layout.html`):
-- Layouts screen (cards plus a "Choose a layout" preview with *Preview as* a role and branch), New layout form, Edit details, Categories page, and the editor:
-  - page tabs and inner tabs (with roles)
-  - New/Edit sections of 1–3 columns, with fields dragged in
-  - record pages as cards on a 12-column grid (drag from the card library, resize by edges)
-  - per-field settings on the layout: required here, read-only here, help text, show-only-when
-  - sample record, Preview as, phone view, undo/redo, compare with published, checks (a required field missing from New/Edit blocks publishing), per-layout versions and publish
-- "Choose a layout" sheet on New in **every module**, grouped by category. It is skipped when only one choice exists.
-- Existing data to migrate: `PageLayout` (`server/src/types.ts`) has `tabs` (form tabs with field keys) and optional `cards`. Records already store `layoutName`. Today's Layout Designer pages (`src/pages/LayoutDesigner*.tsx`) and old Setup pages are replaced. Keep `data-testid`s where an element survives.
-
-**Suggested build order (separate PRs into `v3`, each fully tested):**
-1. **12a Server foundations:** settings draft/publish and versions, field types incl. a safe formula evaluator (calculated when shown, not stored), record types, dependent picklists, permissions with scopes, branches/teams, approval rules, recycle bin, layout model (pages, categories, per-layout versions). Add contract tests.
-2. **12b Setup screens** from `setup.html`.
-3. **12c Customise page layout + "Choose a layout"** in every module, from `page-layout.html`.
-
-Ask the owner before merging these into one or splitting them further. Flag anything in the designs that cannot be built for free.
+- **One table per module** (`server/migrations/001_tables.sql`, `002_fit_real_records.sql`), every row keyed by `(bank_id, id)` with foreign keys to `banks` and between rows of the same bank, `ON DELETE CASCADE`. Child tables (contact notes, quote line items, deal stage history, meeting attendees, record files, ...) hang off their parent. Setup documents (roles' extras, picklists, layouts, rules, ...) sit in `bank_settings` by `kind`.
+- `server/src/tables.ts`: `TABLE_MAPS` maps each collection's fields to columns; `SETTINGS_COLLECTIONS` go to `bank_settings`.
+- `server/src/tenancy.ts`: each request works on the bank's `BankStore` in memory; `flush()` diffs it and writes the changed rows before the response. The bank comes from AsyncLocalStorage (`currentBankId`).
+- `server/src/lists.ts`: list routes filter, search, sort (ICU collation `und-x-icu`), scope and page in SQL; settings collections and JSON-field filters fall back to memory.
+- **Resets:** deleting a bank (and the console's Reset data) relies on the cascade from `banks`; the demo reset (`POST /api/reset`) reseeds the store and flushes, which deletes every row that is not in the sample data. `server/test/tenancy.isolation.ts` counts every table with a `bank_id` to prove nothing is left behind.
+- **New table checklist:** a migration (never edit a merged one), a `TABLE_MAPS` entry or a `SETTINGS_COLLECTIONS` kind, the collection in `server/src/db.ts` (`COLLECTION_NAMES`, `Store`, `reset()`) and `seed.ts`, and the parity tests in `server/test/lists.db.ts`.
+- The platform console's **Storage** chip opens *Space per table* (`GET /api/platform/database` returns `tables: [{ name, bytes, rows }]`).
 
 ## 5. How the code is organised (patterns to keep)
 
-- **Server** (`server/`): Express + zod. Each bank's data sits in memory per request and is flushed to the `records` table (Postgres on Render, PGlite locally). `server/src/db.ts`: the `Store` with one `Collection` per name. **A new collection must be added to `COLLECTION_NAMES`, the `Store` class, `reset()` and `seed.ts`.** Routes are in `server/src/routes/`, registered in `routes/index.ts`. OpenAPI for 3.0 routes is in `server/src/openapi.v3.yaml`. Contract tests are in `server/test/*.contract.ts`, and **each new test file must be added to the `test` script in `server/package.json`**.
+- **Server** (`server/`): Express + zod. Routes in `server/src/routes/`, registered in `routes/index.ts`; list routes use `asyncRoute` + `listRecords`. OpenAPI for 3.0 routes in `server/src/openapi.v3.yaml`. **Each new test file must be added to both test scripts in `server/package.json`.**
 - **Seed** (`server/src/seed.ts`): keep the existing `rand()` call order. External Playwright suites depend on the seeded data.
-- **Front end** (`src/`): React + Vite. Styles per module are in `src/styles/<module>.css`, imported in `src/main.tsx`. v3 tokens are in `src/styles/v3.css`. Each module's logic sits in `src/pages/<module>/` (`*Logic.ts`, `*Bits.tsx`, `*3.test.ts`).
-- **Front-end tests** (vitest) often call page components as **plain functions with mocked `useState`/`useEffect`**, relying on hook order. When editing an existing page, keep hook order (add new `useState` calls at the end), avoid lazy `useState` initialisers and functional `setState` in forms, and put stateful extras in sub-components.
+- **Front end** (`src/`): React + Vite. Styles per module in `src/styles/<module>.css`; v3 tokens in `src/styles/v3.css`. Module logic in `src/pages/<module>/`. On Setup pages the side menu shows Setup's own menu (`src/components/shell/SetupMenu.tsx`); the bank logo goes to the Dashboard.
+- **Front-end tests** (vitest) often call page components as plain functions with mocked `useState`/`useEffect`, relying on hook order. Add new `useState` calls at the end, avoid lazy initialisers and functional `setState` in forms.
 - Money is shown in the bank's currency via `money`/`moneyShort` in `src/pages/quotes/quoteLogic.ts`.
 - Gotchas found so far:
   - Never name a class `.ghost` (it clashes with `.btn.ghost`).
@@ -101,20 +77,18 @@ Ask the owner before merging these into one or splitting them further. Flag anyt
 ## 6. Running and checking locally
 
 - Install: `npm install` in the repo root and in `server/`.
-- API: `cd server && npx tsx --env-file=.env.local src/index.ts`.
-  - It uses PGlite in `.data/pglite` unless `PGLITE_DIR` is set.
-  - Set `CORS_ORIGIN` to the front end's address.
-  - `.env.local` is gitignored and holds local test sign-ins.
-  - Never run two API processes on the same PGlite folder: it damages the folder. The checks so far used `PGLITE_DIR=.data/pglite-tickets` on port 4002 with the front end on 5175 (`VITE_API_BASE_URL=http://localhost:4002`).
-- Front end: `npx vite` (set `VITE_API_BASE_URL` to the API).
-- Demo sign-ins: the seeded users in `server/src/seed.ts` (Harbor Demo Bank).
-- Tests: `npx vitest run` (front end, 404 tests at Search) and `cd server && npm test` (91 tests). Build: `npm run build` in both.
-- Design files are viewable through the dev server at `/design/v3/<name>.html`.
-- **Do not print secrets.** Credentials live in Render and Neon. The owner types them himself.
+- API: `cd server && npx tsx --env-file=.env.local src/index.ts`. It uses PGlite in `.data/pglite` unless `PGLITE_DIR` is set, or PostgreSQL when `DATABASE_URL` is set. Set `CORS_ORIGIN` to the front end's address. Never run two API processes on one PGlite folder.
+- Local PostgreSQL 19 and pgAdmin are installed; the owner manages their passwords.
+- Front end: `npx vite` with `VITE_API_BASE_URL` pointing at the API.
+- Tests:
+  - front end: `npx vitest run` (486 tests);
+  - server on PGlite: `cd server && npm test` (170 tests);
+  - server on PostgreSQL: `npm run test:pg` (162 tests, database \`harbor_crm_test\`, needs `server/.env.pg`).
+- Build: `npm run build` in both. Check every change in the browser at desktop and phone width, light and dark.
+- **Do not print secrets.** Credentials live in Render and Neon.
 
 ## 7. Open items with the owner
 
-- Render checks of Contacts through Search are still to be confirmed by the owner.
-- Unanswered question: should the Deals board pin the Won/Lost drop bins and auto-scroll while dragging?
-- Data Studio (module 13): wait for the owner's direction.
-- Old office notes: the office team, Jira and sprint work are paused and separate from 3.0. 3.0 is built directly, not through the office.
+- Confirm the Neon data in pgAdmin, then the `records` drop migration (section 1).
+- Unanswered: should the Deals board pin the Won/Lost drop bins and auto-scroll while dragging?
+- The office team, Jira and sprint work are paused and separate from 3.0. 3.0 is built directly.

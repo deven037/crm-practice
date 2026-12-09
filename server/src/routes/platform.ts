@@ -8,7 +8,7 @@ import { loginLimiter } from '../middleware/rateLimiter.js';
 import { validateBody } from '../middleware/validate.js';
 import { bankRegistrationSchema, decisionSchema, keepSchema, platformLoginSchema, resetDataSchema } from '../schemas/bank.js';
 import {
-  AssetKind, Bank, BankStatus, DEMO_BANK_ID, bankByName, createBank, databaseSize, deleteBank, findPlatformAdmin, getBank,
+  AssetKind, Bank, BankStatus, DEMO_BANK_ID, bankByName, createBank, databaseSize, tableSizes, deleteBank, findPlatformAdmin, getBank,
   latestRegistrationFor, listBanks, parseImage, readAsset, recordCounts, removeUnkeptBanks, saveAsset, setBankKeep, setBankStatus,
 } from '../banks.js';
 import { hashPassword, verifyPassword } from '../passwords.js';
@@ -196,12 +196,13 @@ platformRouter.post(
   })
 );
 
-/** How full the database is, for the console. usedBytes is null when the engine cannot say. */
+/** How full the database is, for the console, with the space per table. Nulls when the engine cannot say. */
 platformRouter.get(
   '/database',
   requirePlatform,
   wrap(async (_req, res) => {
-    res.json({ usedBytes: await databaseSize(), limitBytes: env.databaseLimitBytes });
+    const [usedBytes, tables] = await Promise.all([databaseSize(), tableSizes()]);
+    res.json({ usedBytes, limitBytes: env.databaseLimitBytes, tables });
   })
 );
 

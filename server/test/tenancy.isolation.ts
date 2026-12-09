@@ -8,6 +8,7 @@ import { COLLECTION_NAMES } from '../src/db.js';
 import { DEMO_BANK_ID } from '../src/banks.js';
 import { forgetBankStore, getBankStore } from '../src/tenancy.js';
 import { getDb } from '../src/pg.js';
+import { SETTINGS_COLLECTIONS, TABLE_MAPS } from '../src/tables.js';
 import { demoToken } from './helpers.js';
 
 process.env.DISABLE_LATENCY = 'true';
@@ -64,6 +65,26 @@ function registration(name: string, domain: string, over: Record<string, unknown
     ...over,
   };
 }
+
+/** Rows a bank has in each table that carries bank_id (every table but the platform's own), plus its banks row. */
+async function bankRows(bankId: string): Promise<Record<string, number>> {
+  const db = await getDb();
+  const { rows: tables } = await db.query<{ t: string }>(
+    `SELECT table_name AS t FROM information_schema.columns
+      WHERE table_schema = current_schema() AND column_name = 'bank_id' ORDER BY table_name`,
+  );
+  assert.ok(tables.length >= 33, `every table is counted (${tables.length} found)`);
+  const counted = await db.query<{ t: string; n: number }>(
+    [
+      ...tables.map(({ t }) => `SELECT '${t}' AS t, count(*)::int AS n FROM ${t} WHERE bank_id = $1`),
+      `SELECT 'banks' AS t, count(*)::int AS n FROM banks WHERE id = $1`,
+    ].join(' UNION ALL '),
+    [bankId],
+  );
+  return Object.fromEntries(counted.rows.map((r) => [r.t, Number(r.n)]));
+}
+const total = (rows: Record<string, number>) => Object.values(rows).reduce((a, b) => a + b, 0);
+const nonZero = (rows: Record<string, number>) => Object.fromEntries(Object.entries(rows).filter(([, n]) => n > 0));
 
 let owner = '';
 let axis: { id: string; token: string };
@@ -393,10 +414,39 @@ describe('suspending and removing a bank', () => {
 
   it('deletes a bank and all of its data, and never the demo bank', async () => {
     assert.equal((await api('DELETE', `/platform/banks/${DEMO_BANK_ID}`, { token: owner })).status, 409);
+    assert.ok(total(await bankRows(hdfc.id)) > 1, 'HDFC has data before it is deleted');
     assert.equal((await api('DELETE', `/platform/banks/${hdfc.id}`, { token: owner })).status, 204);
+    assert.deepEqual(nonZero(await bankRows(hdfc.id)), {}, 'no row of HDFC is left in any table');
     assert.equal((await api('GET', '/leads', { token: hdfc.token })).status, 401);
     assert.equal((await login('admin@hdfcbank.test')).status, 401);
     assert.equal((await api('GET', '/leads', { token: axis.token })).status, 200);
+  });
+
+  it('resets the demo bank to its sample data in every table, logs included', async () => {
+    const admin = demoToken('admin');
+    const lead = await api('POST', '/leads', { token: admin, body: { name: 'Reset Rita', email: 'rita@example.com', ownerId: 'user-1' } });
+    assert.equal(lead.status, 201);
+    const note = await api('POST', '/activities', { token: admin, body: { type: 'note', text: 'Before the reset', recordModule: 'leads', recordId: lead.body.id } });
+    assert.equal(note.status, 201);
+    const db = await getDb();
+    const has = async (table: string, where: string, value: string) =>
+      (await db.query(`SELECT 1 FROM ${table} WHERE bank_id = $1 AND ${where} = $2`, [DEMO_BANK_ID, value])).rows.length > 0;
+    assert.ok(await has('leads', 'id', lead.body.id), 'the new lead was saved');
+    assert.ok(await has('activities', 'id', note.body.id), 'the note was saved');
+    assert.ok(await has('audit_log', 'detail', 'Created lead Reset Rita'), 'the audit entry was saved');
+
+    assert.equal((await api('POST', '/reset')).status, 200);
+
+    assert.ok(!(await has('leads', 'id', lead.body.id)), 'the new lead is gone from the table');
+    assert.ok(!(await has('activities', 'id', note.body.id)), 'the note is gone from the table');
+    assert.ok(!(await has('audit_log', 'detail', 'Created lead Reset Rita')), 'the audit entry is gone');
+    // Every table holds exactly the sample data, nothing more and nothing less.
+    const demo = (await getBankStore(DEMO_BANK_ID)).store as any;
+    const rows = await bankRows(DEMO_BANK_ID);
+    for (const map of TABLE_MAPS) assert.equal(rows[map.table], demo[map.collection].all().length, `${map.table} matches the sample data`);
+    const settings = SETTINGS_COLLECTIONS.reduce((n, name) => n + demo[name].all().length, 0);
+    assert.equal(rows.bank_settings, settings, 'bank_settings matches the sample Setup');
+    assert.ok(rows.leads > 0 && rows.users > 0, 'the sample data is there');
   });
 
   it('only resets the demo bank through the open reset route', async () => {
@@ -411,15 +461,7 @@ describe('Reset data in the platform console', () => {
   let loose: { id: string; token: string };
   let waiting = '';
 
-  async function rowsOf(bankId: string): Promise<number> {
-    const db = await getDb();
-    const { rows } = await db.query<{ n: number }>(
-      `SELECT (SELECT count(*) FROM banks WHERE id = $1) + (SELECT count(*) FROM records WHERE bank_id = $1)
-            + (SELECT count(*) FROM bank_assets WHERE bank_id = $1) + (SELECT count(*) FROM bank_domains WHERE bank_id = $1) AS n`,
-      [bankId]
-    );
-    return Number(rows[0].n);
-  }
+  const rowsOf = async (bankId: string) => total(await bankRows(bankId));
 
   it('lets the owner tick Keep while approving, and switch it later', async () => {
     const one = await api('POST', '/platform/banks', { body: registration('Kept Bank', 'keptbank.test') });
@@ -478,7 +520,7 @@ describe('Reset data in the platform console', () => {
     assert.deepEqual(removed, [axis.id, loose.id, waiting].sort(), 'active and pending banks alike');
     assert.deepEqual(reset.body.kept.map((bank: { id: string }) => bank.id).sort(), [DEMO_BANK_ID, kept.id].sort());
 
-    for (const id of [axis.id, loose.id, waiting]) assert.equal(await rowsOf(id), 0, `no row of ${id} is left in any table`);
+    for (const id of [axis.id, loose.id, waiting]) assert.deepEqual(nonZero(await bankRows(id)), {}, `no row of ${id} is left in any table`);
     assert.equal((await api('GET', '/leads', { token: loose.token })).status, 401);
     assert.equal((await login('admin@loosebank.test')).status, 401);
     assert.deepEqual((await api('POST', '/auth/identify', { body: { email: 'someone@loosebank.test' } })).body.banks, []);
@@ -503,6 +545,15 @@ describe('Reset data in the platform console', () => {
     assert.equal(size.status, 200);
     assert.equal(size.body.limitBytes, 512 * 1024 * 1024);
     assert.ok(size.body.usedBytes === null || size.body.usedBytes > 0);
+    // Space per table, largest first, with exact row counts.
+    const tables = size.body.tables as { name: string; bytes: number; rows: number }[];
+    assert.ok(Array.isArray(tables) && tables.length >= 35, 'every table is listed');
+    for (let i = 1; i < tables.length; i++) assert.ok(tables[i - 1].bytes >= tables[i].bytes, 'largest first');
+    const leads = tables.find((t) => t.name === 'leads')!;
+    const db = await getDb();
+    const counted = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM leads');
+    assert.equal(leads.rows, Number(counted.rows[0].n));
+    assert.ok(leads.bytes > 0);
   });
 });
 

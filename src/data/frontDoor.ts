@@ -216,7 +216,9 @@ export const resetPlatformData = () =>
     method: 'POST',
     body: JSON.stringify({ confirm: RESET_PHRASE }),
   });
-export const platformDatabase = () => platformFetch<{ usedBytes: number | null; limitBytes: number }>('/database');
+export interface TableSize { name: string; bytes: number; rows: number }
+export interface DatabaseUse { usedBytes: number | null; limitBytes: number; tables?: TableSize[] | null }
+export const platformDatabase = () => platformFetch<DatabaseUse>('/database');
 export const deleteBank = (id: string) => platformFetch<void>(`/banks/${id}`, { method: 'DELETE' });
 
 /** A pending bank's images are not public yet, so the console fetches them with its own token. */
