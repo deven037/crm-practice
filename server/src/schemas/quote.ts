@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CHARGE_TYPES, QUOTE_STATUSES } from '../types.js';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
 
 const lineItemSchema = z.object({
   id: z.string().optional(),

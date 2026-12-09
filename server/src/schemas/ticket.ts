@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { TICKET_PRIORITIES, TICKET_STATUSES } from '../types.js';
+import { TICKET_PRIORITIES } from '../types.js';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
-const statusEnum = z.enum(TICKET_STATUSES as [string, ...string[]]);
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
+/** Any value of the bank's ticket status list (checked by recordGuard and the ticket routes). */
+const statusEnum = z.string().trim().min(1).max(60);
 
 export const ticketSchema = z.object({
   id: z.string().optional(),

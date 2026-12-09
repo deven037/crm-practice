@@ -11,6 +11,7 @@
  */
 import { store } from './db.js';
 import { allValues } from './fieldValues.js';
+import { formulaName, formulaRefs, parseFormula } from './formula.js';
 import { roleIdOf } from './layoutModel.js';
 import {
   COMPUTED_FIELD_TYPES,
@@ -107,6 +108,8 @@ export function fieldAccess(v: Viewer, def: CustomFieldDef): FieldAccess {
 }
 
 export function mask(value: unknown): string {
+  // Yes/No and lists cannot be partly shown.
+  if (typeof value === 'boolean' || Array.isArray(value)) return 'Hidden';
   const s = String(value ?? '');
   if (!s) return '';
   const keep = s.length > 4 ? 4 : Math.max(0, s.length - 2);
@@ -122,13 +125,50 @@ export function shapeRecord<T extends Rec>(v: Viewer, module: string, r: T): T {
   if (!defs.length) return r;
   const computed = defs.some((d) => d.type === 'formula' || d.type === 'rollup') ? allValues(module as never, r) : null;
   const out: Record<string, unknown> = { ...((r.customFields as Record<string, unknown>) ?? {}) };
+  const leaks = formulasOnLimitedFields(v, defs);
   for (const d of defs) {
     if (computed && (d.type === 'formula' || d.type === 'rollup')) out[d.key] = computed[d.key] ?? null;
-    const a = fieldAccess(v, d);
+    const a = leaks.get(d.key) ?? fieldAccess(v, d);
     if (a === 'hidden') delete out[d.key];
     else if (a === 'masked' && out[d.key] !== undefined && out[d.key] !== null) out[d.key] = mask(out[d.key]);
   }
   return { ...r, customFields: out };
+}
+
+/**
+ * Formulas that read a field this person may not see in full: they are limited the same way
+ * (hidden or masked), or the hidden value could be worked out from the result. Follows formulas
+ * that read other formulas.
+ */
+export function formulasOnLimitedFields(v: Viewer, defs: CustomFieldDef[]): Map<string, FieldAccess> {
+  const out = new Map<string, FieldAccess>();
+  const limit = (d: CustomFieldDef): FieldAccess | undefined => {
+    const a = out.get(d.key) ?? fieldAccess(v, d);
+    return a === 'hidden' || a === 'masked' ? a : undefined;
+  };
+  const formulas = defs.filter((d) => d.type === 'formula' && d.formula);
+  const refsOf = new Map<string, Set<string>>();
+  for (const f of formulas) {
+    try { refsOf.set(f.key, new Set([...formulaRefs(parseFormula(f.formula!))].map(formulaName))); } catch { refsOf.set(f.key, new Set()); }
+  }
+  for (let pass = 0; pass <= formulas.length; pass++) {
+    let changed = false;
+    for (const f of formulas) {
+      if (out.get(f.key) === 'hidden') continue;
+      const refs = refsOf.get(f.key)!;
+      let worst: FieldAccess | undefined;
+      for (const d of defs) {
+        if (d.key === f.key || (!refs.has(formulaName(d.key)) && !refs.has(formulaName(d.label)))) continue;
+        const a = limit(d);
+        if (a === 'hidden') { worst = 'hidden'; break; }
+        if (a === 'masked') worst = 'masked';
+      }
+      const own = fieldAccess(v, f);
+      if (worst && own !== 'hidden' && out.get(f.key) !== worst) { out.set(f.key, worst); changed = true; }
+    }
+    if (!changed) break;
+  }
+  return out;
 }
 
 /**

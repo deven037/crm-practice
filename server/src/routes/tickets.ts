@@ -1,3 +1,4 @@
+import { checkPicklistValue } from '../fieldChecks.js';
 import { toBin } from '../recycleBin.js';
 import { Request, Router } from 'express';
 import { z } from 'zod';
@@ -175,8 +176,21 @@ ticketsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res
   res.status(204).end();
 });
 
+/**
+ * Whether a ticket may go from one status to another. The CRM's own statuses follow its workflow;
+ * a status the bank added in Setup (for example "Waiting on bank") can be reached from, and left
+ * for, any other status.
+ */
+export function canMove(from: string, to: string): boolean {
+  if (from === to) return false;
+  const known = (s: string) => s in TICKET_TRANSITIONS;
+  if (known(from) && known(to)) return TICKET_TRANSITIONS[from as TicketStatus].includes(to as TicketStatus);
+  return true;
+}
+
 function moveStatus(ticket: Ticket, to: TicketStatus, req: Request, extra: TicketComment[] = []): Ticket {
-  if (!TICKET_TRANSITIONS[ticket.status]?.includes(to)) {
+  checkPicklistValue('tickets', 'status', to);
+  if (!canMove(ticket.status, to)) {
     throw conflict('illegal_transition', `Cannot move ticket from ${ticket.status} to ${to}.`);
   }
   const r = rules();
@@ -215,7 +229,8 @@ ticketsRouter.post('/:id/priority', requireAuth, requireRole('admin', 'rep'), va
 ticketsRouter.post('/:id/comments', requireAuth, requireRole('admin', 'rep'), validateBody(ticketCommentSchema), (req, res) => {
   const ticket = load(req.params.id);
   const { text, kind, thenStatus } = req.body as { text: string; kind: 'reply' | 'note'; thenStatus?: TicketStatus };
-  if (thenStatus && !TICKET_TRANSITIONS[ticket.status]?.includes(thenStatus) && !(ticket.status === 'New' && kind === 'reply' && TICKET_TRANSITIONS.Open.includes(thenStatus))) {
+  if (thenStatus) checkPicklistValue('tickets', 'status', thenStatus);
+  if (thenStatus && !canMove(ticket.status, thenStatus) && !(ticket.status === 'New' && kind === 'reply' && canMove('Open', thenStatus))) {
     throw conflict('illegal_transition', `Cannot move ticket from ${ticket.status} to ${thenStatus}.`);
   }
   const comment: TicketComment = { id: newId('tcomment'), author: req.user!.name, authorId: req.user!.id, text, createdAt: new Date().toISOString(), kind };

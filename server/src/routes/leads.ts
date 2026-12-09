@@ -6,6 +6,7 @@ import { leadSchema, leadConvertSchema } from '../schemas/lead.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { notFound, conflict } from '../errors.js';
+import { checkPicklistValue } from '../fieldChecks.js';
 import { Account, Contact, Deal, Lead } from '../types.js';
 
 function buildLead(body: any): Lead {
@@ -71,6 +72,7 @@ leadsRouter.post(
       dealAmount?: number;
       dealStage?: Deal['stage'];
     };
+    if (body.dealStage) checkPicklistValue('deals', 'stage', body.dealStage);
 
     let account: Account;
     if (body.accountMode === 'existing' && body.existingAccountId) {

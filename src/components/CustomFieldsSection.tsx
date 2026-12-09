@@ -1,16 +1,20 @@
 import { Fragment } from 'react';
+import { Link } from 'react-router-dom';
 import { getAllSync } from '../data/store';
 import { CustomFieldDef, CustomFieldModule, LayoutDef, LayoutTarget } from '../types';
 import { Select } from './Select';
 import { DatePicker } from './DatePicker';
-import { formatDate } from '../utils';
 import type { FormRules } from './layoutForm';
+import { choicesOf, customText, CustomValue, isComputed, lookupChoices, lookupLink } from './customFieldValue';
 
-export type CustomFieldValues = Record<string, string | number | boolean | null>;
+export type CustomFieldValues = Record<string, CustomValue>;
 
 function getModuleFields(module: CustomFieldModule): CustomFieldDef[] {
   return getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => d.module === module);
 }
+
+/** A layout names a custom field by its key (3.0 pages) or its id (older layouts): either matches. */
+export const matchesField = (d: Pick<CustomFieldDef, 'id' | 'key'>, ids: string[]) => ids.includes(d.id) || ids.includes(d.key);
 
 /**
  * Fields to render for a given module+target, in saved layout order. Falls back to
@@ -22,9 +26,10 @@ function getLayoutFields(module: CustomFieldModule, target: LayoutTarget): Custo
   const defs = getModuleFields(module);
   const layout = getAllSync<LayoutDef>('layouts').find((l) => l.module === module && l.target === target);
   if (!layout) return defs;
-  const byId = new Map(defs.map((d) => [d.id, d]));
-  return layout.fieldIds.map((id) => byId.get(id)).filter((d): d is CustomFieldDef => Boolean(d));
+  return layout.fieldIds.map((id) => defs.find((d) => d.id === id || d.key === id)).filter((d): d is CustomFieldDef => Boolean(d));
 }
+
+const isBlank = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
 export function validateCustomFields(
   module: CustomFieldModule,
@@ -34,11 +39,9 @@ export function validateCustomFields(
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const field of getLayoutFields(module, target)) {
-    if (includeIds && !includeIds.includes(field.id)) continue;
-    if (!field.required) continue;
-    const v = values[field.key];
-    const empty = v === null || v === undefined || v === '';
-    if (empty) errors[field.key] = `${field.label} is required.`;
+    if (includeIds && !matchesField(field, includeIds)) continue;
+    if (!field.required || isComputed(field)) continue;
+    if (isBlank(values[field.key])) errors[field.key] = `${field.label} is required.`;
   }
   return errors;
 }
@@ -58,9 +61,9 @@ export function CustomFieldsSection({
   target: LayoutTarget;
   mode: 'edit' | 'view';
   values: CustomFieldValues;
-  onChange?: (key: string, value: string | number | boolean | null) => void;
+  onChange?: (key: string, value: CustomValue) => void;
   errors?: Record<string, string>;
-  /** When set (e.g. by a Page Layout's tab), only these CustomFieldDef ids render — everything else is omitted, not just hidden. */
+  /** When set (e.g. by a Page Layout's tab), only these fields render (by id or key) — everything else is omitted, not just hidden. */
   includeIds?: string[];
   /** The layout's field settings (required, read-only, help, show only when), from useFormRules. */
   rules?: FormRules;
@@ -68,7 +71,7 @@ export function CustomFieldsSection({
   bare?: boolean;
 }) {
   const allFields = bare ? getModuleFields(module) : getLayoutFields(module, target);
-  const fields = includeIds ? allFields.filter((f) => includeIds.includes(f.id)) : allFields;
+  const fields = includeIds ? allFields.filter((f) => matchesField(f, includeIds)) : allFields;
   if (fields.length === 0) return null;
   // A published layout page draws custom fields inside its own sections (FormRules.render).
   if (rules?.page && mode === 'edit') return null;
@@ -82,15 +85,12 @@ export function CustomFieldsSection({
       <>
         {fields.map((f) => {
           const v = values[f.key];
-          let display: string;
-          if (v === null || v === undefined || v === '') display = '—';
-          else if (f.type === 'checkbox') display = v ? 'Yes' : 'No';
-          else if (f.type === 'date') display = formatDate(String(v));
-          else display = String(v);
+          const text = customText(f, v) || '—';
+          const to = f.type === 'lookup' ? lookupLink(f, v) : null;
           return (
             <Fragment key={f.id}>
               <dt>{f.label}</dt>
-              <dd>{display}</dd>
+              <dd>{to ? <Link className="link" to={to}>{text}</Link> : text}</dd>
             </Fragment>
           );
         })}
@@ -99,75 +99,93 @@ export function CustomFieldsSection({
   }
 
   const boxes = fields.map((f) => {
-        const raw = values[f.key];
-        const controlId = `custom-field-${f.id}`;
-        const errorId = `${controlId}-error`;
-        const error = errors?.[f.key];
-        const box = (
-          <div className="field" key={f.id}>
-            <label className="field-label" htmlFor={controlId}>
-              {f.label}
-              {f.required ? ' *' : ''}
-            </label>
-            {f.type === 'text' && (
-              <input
-                id={controlId}
-                className="input"
-                value={typeof raw === 'string' ? raw : ''}
-                onChange={(e) => onChange?.(f.key, e.target.value)}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-              />
-            )}
-            {f.type === 'number' && (
-              <input
-                id={controlId}
-                className="input"
-                type="number"
-                value={typeof raw === 'number' ? raw : ''}
-                onChange={(e) => onChange?.(f.key, e.target.value === '' ? null : Number(e.target.value))}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-              />
-            )}
-            {f.type === 'date' && (
-              <DatePicker
-                id={controlId}
-                value={typeof raw === 'string' ? raw : null}
-                onChange={(iso) => onChange?.(f.key, iso)}
-                ariaInvalid={Boolean(error)}
-                ariaDescribedby={error ? errorId : undefined}
-              />
-            )}
-            {f.type === 'dropdown' && (
-              <Select
-                id={controlId}
-                value={typeof raw === 'string' ? raw : ''}
-                options={(f.options ?? []).map((o) => ({ value: o, label: o }))}
-                onChange={(v) => onChange?.(f.key, v)}
-                ariaInvalid={Boolean(error)}
-                ariaDescribedby={error ? errorId : undefined}
-              />
-            )}
-            {f.type === 'checkbox' && (
-              <label className="switch-row">
-                <label className="switch">
-                  <input
-                    id={controlId}
-                    type="checkbox"
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? errorId : undefined}
-                    checked={Boolean(raw)}
-                    onChange={(e) => onChange?.(f.key, e.target.checked)}
-                  />
-                  <span className="switch-slider" />
-                </label>
-              </label>
-            )}
-            {error && <span className="field-error" id={errorId}>{error}</span>}
+    const raw = values[f.key];
+    const controlId = `custom-field-${f.id}`;
+    const errorId = `${controlId}-error`;
+    const error = errors?.[f.key];
+    const aria = { 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? errorId : undefined } as const;
+    const set = (v: CustomValue) => onChange?.(f.key, v);
+    const num = (s: string) => (s === '' ? null : Number(s));
+    let control: React.ReactNode;
+    switch (f.type) {
+      case 'number':
+        control = <input id={controlId} className="input" type="number" inputMode="decimal" value={typeof raw === 'number' ? raw : ''} onChange={(e) => set(num(e.target.value))} {...aria} />;
+        break;
+      case 'currency':
+        control = (
+          <div className="cf-money">
+            <span aria-hidden="true">$</span>
+            <input id={controlId} className="input" type="number" inputMode="decimal" min={0} step="any" value={typeof raw === 'number' ? raw : ''} onChange={(e) => set(num(e.target.value))} {...aria} />
           </div>
         );
-        return rules ? <Fragment key={f.id}>{rules.wrap(f.id, box)}</Fragment> : box;
+        break;
+      case 'date':
+        control = <DatePicker id={controlId} value={typeof raw === 'string' ? raw : null} onChange={(iso) => set(iso)} ariaInvalid={Boolean(error)} ariaDescribedby={error ? errorId : undefined} />;
+        break;
+      case 'dropdown': {
+        const opts = choicesOf(f);
+        control = (
+          <Select id={controlId} value={typeof raw === 'string' ? raw : ''} placeholder="Choose…"
+            options={[{ value: '', label: 'None' }, ...opts.map((o) => ({ value: o, label: o }))]}
+            onChange={(v) => set(v || null)} ariaInvalid={Boolean(error)} ariaDescribedby={error ? errorId : undefined} />
+        );
+        break;
+      }
+      case 'multi': {
+        const picked = Array.isArray(raw) ? raw : typeof raw === 'string' && raw ? raw.split(',').map((s) => s.trim()) : [];
+        control = (
+          <div id={controlId} className="cf-multi" role="group" aria-label={f.label} {...aria}>
+            {choicesOf(f).map((o) => {
+              const on = picked.includes(o);
+              return (
+                <button key={o} type="button" className={on ? 'cf-chip on' : 'cf-chip'} aria-pressed={on}
+                  onClick={() => set(on ? picked.filter((x) => x !== o) : [...picked, o])}>{o}</button>
+              );
+            })}
+          </div>
+        );
+        break;
+      }
+      case 'checkbox':
+        control = (
+          <label className="switch-row">
+            <label className="switch">
+              <input id={controlId} type="checkbox" checked={raw === true} onChange={(e) => set(e.target.checked)} {...aria} />
+              <span className="switch-slider" />
+            </label>
+          </label>
+        );
+        break;
+      case 'lookup':
+        control = (
+          <Select id={controlId} value={typeof raw === 'string' ? raw : ''} placeholder="Choose a record…"
+            options={[{ value: '', label: 'None' }, ...lookupChoices(f)]}
+            onChange={(v) => set(v || null)} ariaInvalid={Boolean(error)} ariaDescribedby={error ? errorId : undefined} />
+        );
+        break;
+      case 'formula':
+      case 'rollup':
+      case 'auto':
+        control = <output id={controlId} className="input cf-computed" aria-live="polite">{customText(f, raw) || (f.type === 'auto' ? 'Given when saved' : 'Worked out when saved')}</output>;
+        break;
+      case 'file':
+        control = <input id={controlId} className="input" type="url" placeholder="Link to the document" value={typeof raw === 'string' ? raw : ''} onChange={(e) => set(e.target.value)} {...aria} />;
+        break;
+      default:
+        control = <input id={controlId} className="input" value={typeof raw === 'string' ? raw : raw == null ? '' : String(raw)} onChange={(e) => set(e.target.value)} {...aria} />;
+    }
+    const box = (
+      <div className="field" key={f.id} data-testid={`custom-field-${f.key}`}>
+        <label className="field-label" htmlFor={controlId}>
+          {f.label}
+          {f.required && !isComputed(f) ? ' *' : ''}
+        </label>
+        {control}
+        {f.help && <span className="lf-help">{f.help}</span>}
+        {error && <span className="field-error" id={errorId}>{error}</span>}
+      </div>
+    );
+    return rules ? <Fragment key={f.id}>{rules.wrap(f.key, box)}</Fragment> : box;
   });
   return bare ? boxes[0] : <>{boxes}</>;
 }

@@ -40,7 +40,7 @@ export interface Lead {
    * afterward. Lets rule/AutoFlow conditions reference "Layout" against real record data instead
    * of a runtime-only signal, so they still evaluate correctly on later edits. */
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 /** The standard product families; a bank edits its own list in Setup → Status codes ("Products — Family"). */
@@ -74,7 +74,7 @@ export interface Product {
   /** Every price the product has had, oldest first. The server adds a point when the price changes. */
   priceHistory?: PricePoint[];
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 export interface ContactNote {
@@ -102,7 +102,7 @@ export interface Contact {
   files: FileRef[];
   createdAt: string;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 export interface Account {
@@ -116,7 +116,7 @@ export interface Account {
   ownerId: string;
   createdAt: string;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 /** The built-in stages. A bank renames them or adds its own in Setup (status codes), so any stage name is allowed. */
@@ -150,7 +150,7 @@ export interface Deal {
   /** Every stage the deal entered, oldest first. Written by the server, never by the browser. */
   stageHistory?: DealStageEvent[];
   createdAt: string;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 export type CampaignStatus = 'Planned' | 'Active' | 'Completed' | 'Cancelled';
@@ -175,7 +175,7 @@ export interface Campaign {
   status: CampaignStatus;
   createdAt: string;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
   ownerId?: string | null;
   /** Who the campaign is for, in the planner's words. */
   audience?: string;
@@ -291,7 +291,7 @@ export interface Ticket {
   createdAt: string;
   comments: TicketComment[];
   attachments: FileRef[];
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
   // 3.0 fields, all optional so older tickets keep working.
   contactId?: string | null;
   accountId?: string | null;
@@ -356,7 +356,7 @@ export interface Quote {
   status: QuoteStatus;
   validUntil: string;
   createdAt: string;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
   ownerId?: string | null;
   approval?: QuoteApproval;
   approvedBy?: string | null;

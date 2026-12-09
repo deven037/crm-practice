@@ -3,6 +3,7 @@ import { newId, store } from '../db.js';
 import { ApiError, forbidden, notFound } from '../errors.js';
 import { GuardedModule, Viewer, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
 import { nextAutoNumber } from '../fieldValues.js';
+import { applyLayoutRules, checkCustomFields, checkPicklists, checkPicklistValue } from '../fieldChecks.js';
 import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
 import { ApprovalRequest, CustomFieldModule } from '../types.js';
 import { requireAuth } from './auth.js';
@@ -114,9 +115,12 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       if (level === 'none') throw forbidden('Your role cannot create these records.');
       const body = (req.body ?? {}) as Rec;
       body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, undefined);
+      body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, undefined, 'create');
       if (body.customFields === undefined) delete body.customFields;
+      checkPicklists(module, body);
       if (level !== 'all' && 'ownerId' in body === false && module !== 'contacts' && module !== 'products') body.ownerId = v.id;
       const next = { ...body, id: String(body.id ?? '(new)') } as Rec;
+      applyLayoutRules(module, v, body, next, undefined);
       const verdict = applyRules({ module: m, next, kind: 'create' }, v, req, res);
       if (verdict.ownerId && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
       if (!inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
@@ -144,6 +148,10 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   const body = (req.body ?? {}) as Rec;
   if (segs.length === 1 && (req.method === 'PUT' || req.method === 'PATCH')) {
     body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, record.customFields as Record<string, unknown>);
+    body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, record.customFields as Record<string, unknown> | undefined, 'update');
+    if (body.customFields === undefined) delete body.customFields;
+    checkPicklists(module, body, record);
+    applyLayoutRules(module, v, body, { ...record, ...body, id: record.id } as Rec, record);
     const next = { ...record, ...body, id: record.id } as Rec;
     if (!can(v, module, 'edit', next)) throw forbidden('You cannot give this record to someone outside what you may change.');
     applyRules({ module: m, next, before: record, kind: 'update' }, v, req, res);
@@ -153,6 +161,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   // Moves made through a sub-route: /transition, /status.
   const field = STAGE_FIELD[m];
   if (req.method === 'POST' && field && typeof body.status === 'string' && ['transition', 'status'].includes(segs[1] ?? '')) {
+    checkPicklistValue(module, field, body.status);
     applyRules({ module: m, next: { ...record, [field]: body.status }, before: record, kind: 'update' }, v, req, res);
   }
 }

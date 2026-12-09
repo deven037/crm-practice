@@ -4,6 +4,9 @@
  * the admin placed on a 12-column grid. A record page keeps its own header; it passes its rich sections
  * as `slots` by card kind (for example its stage path as 'stage'), and every other card is drawn here.
  * A layout with no published pages (2.x) shows the page's own body (`children`) as before.
+ * With published pages the page's own body stays as the first page, Overview: it holds the record's
+ * actions (stage, Won/Lost, Accept/Reject, replies) that no card can replace, so a layout adds pages
+ * and never hides them.
  */
 import { CSSProperties, ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -14,8 +17,11 @@ import { STAGE_FIELD, stagesOf } from '../pages/setup/setupLogic';
 import { getAllModuleFields } from '../utils/moduleFields';
 import { classNames, formatCurrency, formatDate } from '../utils';
 import { bankStages } from '../pages/deals/dealBits';
+import { customText, lookupLink } from './customFieldValue';
 
 type Rec = Record<string, unknown> & { id: string };
+/** The page's own body, shown as the first page when a layout adds record pages. */
+const OWN_PAGE = '__own';
 /** Slot renderers get the card so they can size or title themselves; return null to fall back to the drawn card. */
 export type RecordSlots = Partial<Record<string, (card: LCard) => ReactNode>>;
 
@@ -44,7 +50,7 @@ const LOOKUPS: Record<string, [string, string]> = {
 };
 const LINK_BASE: Record<string, string> = { accounts: '/accounts', contacts: '/contacts', campaigns: '/campaigns', deals: '/deals', products: '/products' };
 
-export interface FieldShape { key: string; label: string; type: string; customKey?: string }
+export interface FieldShape { key: string; label: string; type: string; customKey?: string; def?: CustomFieldDef }
 
 const guessType = (key: string, kind?: string) =>
   MONEY_KEYS.includes(key) ? 'currency' : /date$|At$|Due$/i.test(key) ? 'date' : LOOKUPS[key] ? 'lookup' : kind === 'number' ? 'number' : kind === 'boolean' ? 'checkbox' : 'text';
@@ -60,12 +66,13 @@ export function fieldShapes(module: CustomFieldModule): FieldShape[] {
   const defs = getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => d.module === module);
   const custom = new Set(defs.map((d) => d.id));
   const core = getAllModuleFields(module).filter((f) => !custom.has(f.key)).map((f) => ({ key: f.key, label: f.label, type: guessType(f.key, f.kind) }));
-  return [...core, ...defs.map((d) => ({ key: d.id, label: d.label, type: String(d.type), customKey: d.key }))];
+  return [...core, ...defs.map((d) => ({ key: d.id, label: d.label, type: String(d.type), customKey: d.key, def: d }))];
 }
 
 /** A field's value on a record, as text ('' when empty). */
 export function valueText(record: Rec, f: FieldShape): string {
   const v = f.customKey ? (record.customFields as Record<string, unknown> | undefined)?.[f.customKey] : rawValue(record, f.key);
+  if (f.def) return customText(f.def, v);
   if (v === undefined || v === null || v === '') return '';
   if (Array.isArray(v)) return v.map(String).join(', ');
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
@@ -143,14 +150,17 @@ export function LayoutRecordPages({
   /** Show the page's own body instead (for example while the record is being edited in place). */
   off?: boolean;
 }) {
-  const pages = recordPages(layout, user);
+  const designed = recordPages(layout, user);
   const [pageId, setPageId] = useState('');
   const [tabId, setTabId] = useState('');
-  if (!pages.length || off) return <>{children}</>;
+  if (!designed.length || off) return <>{children}</>;
+  const hasOwn = children !== undefined && children !== null && children !== false;
+  const pages: LPage[] = hasOwn ? [{ id: OWN_PAGE, name: 'Overview', kind: 'record', tabs: [{ id: OWN_PAGE, name: 'Overview', roles: [] }] }, ...designed] : designed;
   const page = pages.find((p) => p.id === pageId) ?? pages[0];
   const tab = page.tabs.find((t) => t.id === tabId) ?? page.tabs[0];
   const shapes = fieldShapes(module);
-  const shape = (k: string) => shapes.find((f) => f.key === k) ?? shapeFor(k);
+  // A layout names a custom field by its key, older ones by its id.
+  const shape = (k: string) => shapes.find((f) => f.key === k) ?? shapes.find((f) => f.customKey === k) ?? shapeFor(k);
 
   const lines = (rows: Line[], empty: string) => rows.length ? (
     <ul className="lrp-lines">
@@ -169,8 +179,10 @@ export function LayoutRecordPages({
       const keys = c.fields ?? [];
       return keys.length ? (
         <dl className="lrp-kv">
-          {keys.map((k) => { const f = shape(k); const text = valueText(record, f); const base = LINK_BASE[LOOKUPS[k]?.[0] ?? '']; const v = rawValue(record, k);
-            return <div key={k} data-testid={`record-field-${k}`}><dt>{f.label}</dt><dd>{text && base && typeof v === 'string' ? <Link className="link" to={`${base}/${v}`}>{text}</Link> : text || '—'}</dd></div>; })}
+          {keys.map((k) => { const f = shape(k); const text = valueText(record, f); const base = LINK_BASE[LOOKUPS[k]?.[0] ?? ''];
+            const v = f.customKey ? (record.customFields as Record<string, unknown> | undefined)?.[f.customKey] : rawValue(record, k);
+            const to = f.def?.type === 'lookup' ? lookupLink(f.def, v) : base && typeof v === 'string' ? `${base}/${v}` : null;
+            return <div key={k} data-testid={`record-field-${k}`}><dt>{f.label}</dt><dd>{text && to ? <Link className="link" to={to}>{text}</Link> : text || '—'}</dd></div>; })}
         </dl>
       ) : <p className="muted lrp-empty">No fields on this card.</p>;
     }
@@ -233,7 +245,8 @@ export function LayoutRecordPages({
           )}
         </div>
       )}
-      {(tab.cards ?? []).length ? <div className="lrp-grid">{(tab.cards ?? []).map(cell)}</div> : <p className="muted lrp-empty">Nothing is on this tab yet.</p>}
+      {page.id === OWN_PAGE ? <div className="lrp-own-page" data-testid="record-own-page">{children}</div>
+        : (tab.cards ?? []).length ? <div className="lrp-grid">{(tab.cards ?? []).map(cell)}</div> : <p className="muted lrp-empty">Nothing is on this tab yet.</p>}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { CAMPAIGN_STATUSES } from '../types.js';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
 
 export const campaignSchema = z
   .object({
@@ -12,7 +11,8 @@ export const campaignSchema = z
     startDate: z.string().min(1, 'Start date is required.'),
     endDate: z.string().min(1, 'End date is required.'),
     // Left out, the server sets it from the dates: Active when the run has started, otherwise Planned.
-    status: z.enum(CAMPAIGN_STATUSES as [string, ...string[]]).optional(),
+    // Any value of the bank's campaign status list (checked by recordGuard).
+    status: z.string().trim().min(1).max(60).optional(),
     layoutName: z.string().nullable().optional(),
     customFields: customFieldsSchema,
     ownerId: z.string().nullable().optional(),

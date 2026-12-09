@@ -63,10 +63,19 @@ describe('logging activities', () => {
     assert.equal(body.durationMin, 12);
   });
 
-  it('accepts a type the bank added itself', async () => {
-    const { status, body } = await call('POST', '/activities', { type: 'Branch walk-in', recordModule: 'contacts', recordId: contactId });
-    assert.equal(status, 201);
-    assert.equal(body.text, 'Riya Rep logged a branch walk-in with Kavya Anand');
+  it('accepts a type the bank added to its list, and refuses one it did not', async () => {
+    const list = store.statusCodeSets.get('status-activity-type')!;
+    store.statusCodeSets.update(list.id, { options: [...list.options, 'Branch walk-in'] });
+    try {
+      const { status, body } = await call('POST', '/activities', { type: 'Branch walk-in', recordModule: 'contacts', recordId: contactId });
+      assert.equal(status, 201);
+      assert.equal(body.text, 'Riya Rep logged a branch walk-in with Kavya Anand');
+      const made = await call('POST', '/activities', { type: 'Teleport', recordModule: 'contacts', recordId: contactId });
+      assert.equal(made.status, 422);
+      assert.match(made.body.error.message, /not one of the choices/);
+    } finally {
+      store.statusCodeSets.update(list.id, { options: list.options });
+    }
   });
 
   it('refuses a record that does not exist, and viewers', async () => {

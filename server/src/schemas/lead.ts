@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { DEAL_STAGES, LEAD_STATUSES } from '../types.js';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
 
 export const leadSchema = z.object({
   id: z.string().optional(),
@@ -9,7 +8,8 @@ export const leadSchema = z.object({
   company: z.string().default(''),
   email: z.string().email('Enter a valid email.'),
   phone: z.string().default(''),
-  status: z.enum(LEAD_STATUSES as [string, ...string[]]).default('New'),
+  // Any value of the bank's lead status list (checked by recordGuard against Setup › Picklists).
+  status: z.string().trim().min(1).max(60).default('New'),
   source: z.string().default('Web'),
   ownerId: z.string().min(1, 'Owner is required.'),
   value: z.number().nonnegative().default(0),
@@ -29,5 +29,5 @@ export const leadConvertSchema = z.object({
   createDeal: z.boolean().optional().default(false),
   dealName: z.string().optional(),
   dealAmount: z.number().optional(),
-  dealStage: z.enum(DEAL_STAGES as [string, ...string[]]).optional(),
+  dealStage: z.string().trim().min(1).max(60).optional(),
 });

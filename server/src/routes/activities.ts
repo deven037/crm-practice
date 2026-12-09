@@ -1,3 +1,4 @@
+import { checkPicklistValue } from '../fieldChecks.js';
 import { viewerOf } from '../access.js';
 import { asyncRoute, listRecords } from '../lists.js';
 import { Request, Router } from 'express';
@@ -59,6 +60,8 @@ activitiesRouter.get('/', requireAuth, asyncRoute(async (req, res) => {
 // POST /api/activities: log a call, meeting, visit, email or note. Who logged it comes from the sign-in.
 activitiesRouter.post('/', requireAuth, requireRole('admin', 'rep'), validateBody(activitySchema), (req, res) => {
   const body = req.body as { type: string; recordModule: LinkedModule; recordId: string; when?: string; outcome?: string; durationMin?: number | null; notes: string };
+  checkPicklistValue('activities', 'type', body.type);
+  if (body.outcome) checkPicklistValue('activities', 'outcome', body.outcome);
   const name = recordName(body.recordModule, body.recordId);
   if (!name) throw notFound('Record');
   const who = req.user?.name ?? 'Someone';
