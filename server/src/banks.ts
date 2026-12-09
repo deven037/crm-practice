@@ -298,12 +298,10 @@ export async function tableSizes(): Promise<{ name: string; bytes: number; rows:
 
 export async function recordCounts(): Promise<Map<string, Record<string, number>>> {
   const db = await getDb();
-  // Each module's table, the Setup documents, and banks not yet moved out of records.
+  // Each module's table and the Setup documents.
   const parts = [
     ...TABLE_MAPS.map((m) => `SELECT bank_id, '${m.collection}' AS collection, count(*) AS n FROM ${m.table} GROUP BY bank_id`),
     'SELECT bank_id, kind AS collection, count(*) AS n FROM bank_settings GROUP BY bank_id, kind',
-    `SELECT r.bank_id, r.collection, count(*) AS n FROM records r JOIN banks b ON b.id = r.bank_id
-      WHERE NOT b.data_in_tables GROUP BY r.bank_id, r.collection`,
   ];
   const { rows } = await db.query<{ bank_id: string; collection: string; n: number }>(parts.join(' UNION ALL '));
   const counts = new Map<string, Record<string, number>>();

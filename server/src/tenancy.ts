@@ -3,7 +3,7 @@ import { COLLECTION_NAMES, Store } from './db.js';
 import { getDb, type Query } from './pg.js';
 import { runWithBankStore } from './context.js';
 import {
-  TABLE_MAPS, SETTINGS_COLLECTIONS, readColumns, toRows, fromRows, sameRecord, firstDifference,
+  TABLE_MAPS, SETTINGS_COLLECTIONS, readColumns, toRows, fromRows,
   type Columns, type TableMap,
 } from './tables.js';
 
@@ -14,9 +14,6 @@ import {
  * then read and change them in memory exactly as before. After every request that
  * may have changed something, flush() compares memory with what was last saved and
  * writes only the difference, in one transaction, before the response is sent.
- *
- * The first time a bank is loaded after the move to proper tables, its rows in the old
- * records table are copied into the tables (moveBank). records itself is not changed.
  *
  * This assumes one API process (which the free hosting plan provides): a second
  * process would not see the first one's changes until it restarted.
@@ -33,8 +30,6 @@ export class BankStore {
   async load(): Promise<void> {
     const db = await getDb();
     const columns = await columnsOf();
-    const flag = await db.query<{ data_in_tables: boolean }>('SELECT data_in_tables FROM banks WHERE id = $1', [this.bankId]);
-    if (flag.rows[0] && !flag.rows[0].data_in_tables) await moveBank(this.bankId, columns);
     const { items, maxSeq } = await readBank(db.query, this.bankId, columns);
     this.maxSeq = maxSeq;
     for (const name of COLLECTION_NAMES) {
@@ -273,63 +268,6 @@ async function writeChanges(query: Query, bankId: string, changes: Changes, colu
     );
   }
 }
-
-// ---------- moving a bank out of the records table ----------
-
-/**
- * Copies one bank's rows from the old records table into the tables, in one transaction:
- * reads them back, and commits only if every record came back with the same data.
- * Otherwise nothing changes and the error names the first record that differs.
- */
-export async function moveBank(bankId: string, columns?: Columns, options: { dryRun?: boolean } = {}): Promise<{ records: number }> {
-  const db = await getDb();
-  const cols = columns ?? (await columnsOf());
-  let result = { records: 0 };
-  const run = db.tx(async (query) => {
-    const lock = await query<{ data_in_tables: boolean }>('SELECT data_in_tables FROM banks WHERE id = $1 FOR UPDATE', [bankId]);
-    if (!lock.rows[0] || lock.rows[0].data_in_tables) return { records: 0 };
-    const { rows } = await query<{ collection: string; data: unknown }>(
-      'SELECT collection, data FROM records WHERE bank_id = $1 ORDER BY seq DESC',
-      [bankId],
-    );
-    const store = new Store();
-    const byCollection = new Map<string, any[]>();
-    for (const row of rows) {
-      if (!(COLLECTION_NAMES as readonly string[]).includes(row.collection)) continue;
-      const item = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
-      if (!byCollection.has(row.collection)) byCollection.set(row.collection, []);
-      byCollection.get(row.collection)!.push(item);
-    }
-    for (const name of COLLECTION_NAMES) (store[name] as any).seed(byCollection.get(name) ?? []);
-    const changes = diff(store, new Map(), 0);
-    if (!changes.empty) await writeChanges(query, bankId, changes, cols);
-
-    const back = await readBank(query, bankId, cols);
-    let moved = 0;
-    for (const name of COLLECTION_NAMES) {
-      const before = byCollection.get(name) ?? [];
-      const after = new Map((back.items.get(name) ?? []).map((item) => [item.id, item]));
-      if (after.size !== before.length) throw new Error(`Moving ${bankId}: ${name} has ${before.length} records but ${after.size} came back.`);
-      for (const item of before) {
-        const copy = after.get(item.id);
-        if (!sameRecord(item, copy)) throw new Error(`Moving ${bankId}: ${name} ${item.id} changed (${firstDifference(item, copy)}).`);
-      }
-      moved += before.length;
-    }
-    result = { records: moved };
-    // A dry run checks everything and then rolls the transaction back.
-    if (options.dryRun) throw DRY_RUN;
-    await query('UPDATE banks SET data_in_tables = true WHERE id = $1', [bankId]);
-    if (moved > 0) console.log(`Moved ${moved} records of ${bankId} into the tables.`);
-    return result;
-  });
-  return run.catch((error) => {
-    if (error === DRY_RUN) return result;
-    throw error;
-  });
-}
-
-const DRY_RUN = new Error('dry run');
 
 const loaded = new Map<string, Promise<BankStore>>();
 

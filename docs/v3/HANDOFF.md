@@ -10,9 +10,9 @@ Written for whoever picks up CRM 3.0 next. Read this first, then `docs/v3/PLAN.m
 | 3.1–3.11 | Shell, Leads, Contacts, Accounts, Deals, Activity, Tickets, Products and Quotes, Campaigns, Dashboard, Search | Merged (PRs #139–#149) |
 | 3.12 | Setup, Customise page layout, Rules | Merged (PR #150) |
 | 3.13 | Data Studio, chart types | Merged (PRs #151, #152) |
-| 3c | **PostgreSQL tables** (replacing the single `records` JSON table) | Plan #153, design #154, tables + migrations #155, storage switch + Neon move #156, lists in SQL + Setup side menu #157 — all merged. Step 5 (resets, tests, sizes per table) is PR **`v3-resets-tests`**. |
+| 3c | **PostgreSQL tables** (replacing the single `records` JSON table) | Plan #153, design #154, tables + migrations #155, storage switch + Neon move #156, lists in SQL + Setup side menu #157 — all merged. Step 5 (resets, tests, sizes per table) merged in #158. |
 
-**Next job:** after the owner checks the Neon data in pgAdmin and confirms, add a migration that drops the old `records` table (and the `data_in_tables` switch on `banks`, with the code that reads `records` for banks not yet moved). Not before he confirms.
+**Last step of 3c:** migration `003_drop_records.sql` (PR `v3-drop-records`) drops the old `records` table and the `data_in_tables` switch, with the move code. It refuses, changing nothing, if any bank still has rows in `records` that were never moved. **Merge it only after the owner has checked the Neon data in pgAdmin.**
 
 ## 2. Repository and branches
 
@@ -53,7 +53,7 @@ Page layouts (decided 2026-11-19, see PLAN.md, section "Customise page layout"):
 
 ## 4. How data is stored (Phase 3c)
 
-- **One table per module** (`server/migrations/001_tables.sql`, `002_fit_real_records.sql`), every row keyed by `(bank_id, id)` with foreign keys to `banks` and between rows of the same bank, `ON DELETE CASCADE`. Child tables (contact notes, quote line items, deal stage history, meeting attendees, record files, ...) hang off their parent. Setup documents (roles' extras, picklists, layouts, rules, ...) sit in `bank_settings` by `kind`.
+- **One table per module** (`server/migrations/001_tables.sql`, `002_fit_real_records.sql`; `003_drop_records.sql` removes the old `records` table), every row keyed by `(bank_id, id)` with foreign keys to `banks` and between rows of the same bank, `ON DELETE CASCADE`. Child tables (contact notes, quote line items, deal stage history, meeting attendees, record files, ...) hang off their parent. Setup documents (roles' extras, picklists, layouts, rules, ...) sit in `bank_settings` by `kind`.
 - `server/src/tables.ts`: `TABLE_MAPS` maps each collection's fields to columns; `SETTINGS_COLLECTIONS` go to `bank_settings`.
 - `server/src/tenancy.ts`: each request works on the bank's `BankStore` in memory; `flush()` diffs it and writes the changed rows before the response. The bank comes from AsyncLocalStorage (`currentBankId`).
 - `server/src/lists.ts`: list routes filter, search, sort (ICU collation `und-x-icu`), scope and page in SQL; settings collections and JSON-field filters fall back to memory.
@@ -82,13 +82,13 @@ Page layouts (decided 2026-11-19, see PLAN.md, section "Customise page layout"):
 - Front end: `npx vite` with `VITE_API_BASE_URL` pointing at the API.
 - Tests:
   - front end: `npx vitest run` (486 tests);
-  - server on PGlite: `cd server && npm test` (170 tests);
-  - server on PostgreSQL: `npm run test:pg` (162 tests, database `harbor_crm_test`, needs `server/.env.pg`).
+  - server on PGlite: `cd server && npm test` (169 tests);
+  - server on PostgreSQL: `npm run test:pg` (160 tests, database `harbor_crm_test`, needs `server/.env.pg`).
 - Build: `npm run build` in both. Check every change in the browser at desktop and phone width, light and dark.
 - **Do not print secrets.** Credentials live in Render and Neon.
 
 ## 7. Open items with the owner
 
-- Confirm the Neon data in pgAdmin, then the `records` drop migration (section 1).
+- Confirm the Neon data in pgAdmin, then merge the `records` drop (section 1).
 - Unanswered: should the Deals board pin the Won/Lost drop bins and auto-scroll while dragging?
 - The office team, Jira and sprint work are paused and separate from 3.0. 3.0 is built directly.

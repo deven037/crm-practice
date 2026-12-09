@@ -73,7 +73,7 @@ async function bankRows(bankId: string): Promise<Record<string, number>> {
     `SELECT table_name AS t FROM information_schema.columns
       WHERE table_schema = current_schema() AND column_name = 'bank_id' ORDER BY table_name`,
   );
-  assert.ok(tables.length >= 33, `every table is counted (${tables.length} found)`);
+  assert.ok(tables.length >= 32, `every table is counted (${tables.length} found)`);
   const counted = await db.query<{ t: string; n: number }>(
     [
       ...tables.map(({ t }) => `SELECT '${t}' AS t, count(*)::int AS n FROM ${t} WHERE bank_id = $1`),
@@ -547,7 +547,7 @@ describe('Reset data in the platform console', () => {
     assert.ok(size.body.usedBytes === null || size.body.usedBytes > 0);
     // Space per table, largest first, with exact row counts.
     const tables = size.body.tables as { name: string; bytes: number; rows: number }[];
-    assert.ok(Array.isArray(tables) && tables.length >= 35, 'every table is listed');
+    assert.ok(Array.isArray(tables) && tables.length >= 34, 'every table is listed');
     for (let i = 1; i < tables.length; i++) assert.ok(tables[i - 1].bytes >= tables[i].bytes, 'largest first');
     const leads = tables.find((t) => t.name === 'leads')!;
     const db = await getDb();
