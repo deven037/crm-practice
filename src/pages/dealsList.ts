@@ -29,14 +29,17 @@ export async function moveDealOptimistic(
   updated: Deal,
   save: (deal: Deal) => Promise<unknown>,
   setDeals: (update: (prev: Deal[]) => Deal[]) => void,
+  /** Told why a save failed (for example the move was sent for approval). */
+  failed?: (error: unknown) => void,
 ): Promise<boolean> {
   const swap = (next: Deal) => setDeals((prev) => prev.map((d) => (d.id === next.id ? next : d)));
   swap(updated);
   try {
     await save(updated);
     return true;
-  } catch {
+  } catch (error) {
     swap(original);
+    failed?.(error);
     return false;
   }
 }

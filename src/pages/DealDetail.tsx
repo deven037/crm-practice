@@ -1,3 +1,4 @@
+import { ApiError } from '../data/apiFetch';
 import { CSSProperties, MouseEvent as ReactMouseEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowUpRight, Check, ChevronLeft, ChevronRight, Clock, Flag, Pencil, Plus, Trash2, Trophy, Undo2, XCircle } from 'lucide-react';
@@ -22,6 +23,13 @@ import { bankStages, celebrate, ChanceRing, hueStyle, LostReasonDialog, movedDea
  * The deal room: the deal's stage path you can click to move it, its four key figures, and the record page cards
  * the bank's page layout lists (next step, history, account, quotes and details as standard).
  */
+/** What to tell the person when the server says no: sent for approval, a rule's own words, or the fallback. */
+function saveFailure(e: unknown, fallback: string): ['success' | 'error', string] {
+  if (e instanceof ApiError && e.code === 'approval_needed') return ['success', `${e.message} You’ll find it in Approvals.`];
+  if (e instanceof ApiError && (e.status === 422 || e.status === 409)) return ['error', e.message];
+  return ['error', fallback];
+}
+
 export function DealDetail() {
   const { id } = useParams();
   const toast = useToast();
@@ -119,8 +127,8 @@ export function DealDetail() {
       setDeal(saved);
       setSiblings((list) => list.map((d) => (d.id === saved.id ? saved : d)));
       toast.push('success', message);
-    } catch {
-      toast.push('error', 'The deal couldn’t be saved. Check your connection and try again.');
+    } catch (e) {
+      toast.push(...saveFailure(e, 'The deal couldn’t be saved. Check your connection and try again.'));
     }
     setBusy(false);
   };
@@ -301,9 +309,9 @@ export function DealDetail() {
                     removeViews([deal.id]);
                     toast.push('success', `Deal "${deal.name}" deleted.`);
                     navigate('/deals');
-                  } catch {
+                  } catch (e) {
                     setDeleteBusy(false);
-                    toast.push('error', 'The deal couldn’t be deleted. Reload the page and try again.');
+                    toast.push(...saveFailure(e, 'The deal couldn’t be deleted. Reload the page and try again.'));
                   }
                 }}
               >

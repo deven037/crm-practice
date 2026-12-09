@@ -733,7 +733,7 @@ const DEFAULT_LAYOUT_FIELDS: Record<CustomFieldModule, string[]> = {
   accounts: ['name', 'industry', 'employees', 'revenue', 'website', 'phone', 'ownerId'],
   deals: ['name', 'accountId', 'amount', 'stage', 'probability', 'closeDate', 'ownerId', 'campaignId', 'nextStep'],
   products: ['name', 'sku', 'category', 'price', 'description', 'active'],
-  tickets: ['subject', 'requester', 'priority', 'description'],
+  tickets: ['contactId', 'requester', 'accountId', 'subject', 'channel', 'category', 'priority', 'ownerId', 'description'],
   campaigns: ['name', 'channel', 'budget', 'status', 'startDate', 'endDate'],
   quotes: ['quoteNumber', 'accountId', 'validUntil'],
 };

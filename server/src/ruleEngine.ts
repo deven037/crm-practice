@@ -270,8 +270,28 @@ export function findDuplicates(ch: Change, fields: string[], match: 'exact' | 's
 /* ---------- approvals ---------- */
 
 /** Whether this person may decide an approval (never the one who asked). */
-export function canDecide(who: Viewer, a: { approverRoleIds: string[]; escalateRoleId?: string | null; escalateAfterHours?: number; requestedAt: string; requestedById: string }, now = Date.now()) {
-  if (a.requestedById === who.id) return false;
+type Ask = { approverRoleIds: string[]; escalateRoleId?: string | null; escalateAfterHours?: number; requestedAt: string; requestedById: string };
+
+/** Whether this person's role could decide the request, leaving aside who asked. */
+function roleMayDecide(who: Viewer, a: Ask, now: number) {
+  if (who.role === 'admin') return true;
+  if (a.approverRoleIds.includes(who.roleId)) return true;
+  const escalated = a.escalateRoleId && a.escalateAfterHours && now - Date.parse(a.requestedAt) > a.escalateAfterHours * 3_600_000;
+  return Boolean(escalated && a.escalateRoleId === who.roleId);
+}
+
+/** Active people other than the one who asked who could decide it. */
+export function otherDeciders(a: Ask, now = Date.now()): User[] {
+  return (store.users.all() as User[]).filter((u) => u.active !== false && u.id !== a.requestedById
+    && roleMayDecide({ id: u.id, role: u.role, roleId: u.roleId ?? `role-${u.role}`, branchId: u.branchId ?? null }, a, now));
+}
+
+/**
+ * Whether this person may decide. Someone other than the one who asked must decide (maker-checker),
+ * unless nobody else can: then the one who asked may, so a bank with a single admin is never stuck.
+ */
+export function canDecide(who: Viewer, a: Ask, now = Date.now()) {
+  if (a.requestedById === who.id) return roleMayDecide(who, a, now) && otherDeciders(a, now).length === 0;
   if (who.role === 'admin') return true;
   if (a.approverRoleIds.includes(who.roleId)) return true;
   const escalated = a.escalateRoleId && a.escalateAfterHours && now - Date.parse(a.requestedAt) > a.escalateAfterHours * 3_600_000;

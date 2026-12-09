@@ -70,3 +70,28 @@ describe('New/Edit forms drawn from a layout', () => {
     expect(forRole(old, rep)).toBe(old);
   });
 });
+
+describe('custom fields a 3.0 layout names by their key (fix batch 1)', () => {
+  const byKey = {
+    ...layout,
+    pages: [{ id: 'p1', name: 'New/Edit', kind: 'form', tabs: [
+      { id: 't1', name: 'Main', roles: [], sections: [{ id: 's1', title: '', columns: 2, fields: [
+        { key: 'stage' },
+        { key: 'monthlyPay', required: true, showWhen: { field: 'stage', values: ['Proposal'] } },
+      ] }] },
+    ] }],
+  } as unknown as PageLayout;
+
+  it('knows a key-named field is custom, and reads and checks its value', () => {
+    const r = layoutRules('deals', byKey, { stage: 'Proposal', customFields: {} }, rep);
+    expect(r.customIds.has('monthlyPay')).toBe(true);
+    expect(r.label('monthlyPay')).toBe('Monthly payment');
+    expect(r.missing()).toEqual(['monthlyPay']);
+    expect(layoutRules('deals', byKey, { stage: 'Proposal', customFields: { monthlyPay: 900 } }, rep).missing()).toEqual([]);
+  });
+
+  it('still offers a required custom field the layout leaves off', () => {
+    expect(layoutRules('deals', byKey, {}, rep).requiredCustom).toEqual(['ref']);
+    expect(layoutRules('deals', layout, {}, rep).requiredCustom).toEqual([]);
+  });
+});

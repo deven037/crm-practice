@@ -258,4 +258,14 @@ export function threadOf(t: Ticket): ThreadItem[] {
 }
 
 /** Statuses a ticket can move to from where it is. */
-export const nextStatuses = (status: TicketStatus) => TICKET_TRANSITIONS[status] ?? [];
+/**
+ * Where a ticket can go next: the CRM's own statuses follow its workflow, and a status the bank
+ * added in Setup › Picklists (for example "Waiting on bank") can be reached from, and left for, any
+ * other (the server allows the same, see canMove in server/src/routes/tickets.ts).
+ */
+export function nextStatuses(status: TicketStatus): TicketStatus[] {
+  const builtIn = Object.keys(TICKET_TRANSITIONS) as TicketStatus[];
+  const added = getStatusOptions('tickets', 'status', []).filter((s) => !builtIn.includes(s as TicketStatus)) as TicketStatus[];
+  if (!(status in TICKET_TRANSITIONS)) return [...builtIn, ...added].filter((s) => s !== status);
+  return [...TICKET_TRANSITIONS[status], ...added];
+}

@@ -81,7 +81,12 @@ function systemFieldsFor(module: CustomFieldModule): ModuleFieldDef[] {
       return [
         { key: 'subject', label: 'Subject', kind: 'text' },
         { key: 'requester', label: 'Requester', kind: 'text' },
+        { key: 'contactId', label: 'Contact', kind: 'text' },
+        { key: 'accountId', label: 'Account', kind: 'text' },
+        { key: 'channel', label: 'Channel', kind: 'select', options: getStatusOptions('tickets', 'channel', []) },
+        { key: 'category', label: 'Category', kind: 'select', options: getStatusOptions('tickets', 'category', []) },
         { key: 'priority', label: 'Priority', kind: 'select', options: ['Low', 'Medium', 'High', 'Urgent'] },
+        { key: 'ownerId', label: 'Owner', kind: 'text' },
         { key: 'description', label: 'Description', kind: 'text' },
       ];
     case 'campaigns':

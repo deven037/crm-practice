@@ -18,6 +18,9 @@ import { PriorityMark, UserFace } from './tickets/ticketBits';
  * New ticket and Edit ticket, as a full page. Beside the form: the SLA promise the priority makes (when the first
  * reply and the fix are due) and how the ticket will look in the queue. The server works out the real due times.
  */
+/** Fields that route a ticket: offered on the form whatever the layout places. */
+const TICKET_ROUTING = ['contactId', 'accountId', 'channel', 'category', 'ownerId'];
+
 export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -60,7 +63,9 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
-  const R = useFormRules('tickets', layout, draft, user, ['requester', 'subject']);
+  // Who it is from and who picks it up are always offered, even where a layout leaves them off:
+  // a ticket that names no customer or owner cannot be routed.
+  const R = useFormRules('tickets', layout, draft, user, ['requester', 'subject', ...TICKET_ROUTING]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // A contact passed in the address (from a contact page) fills the name.
@@ -168,6 +173,14 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
       )}
     </div>
   );
+  const fAccount = (
+    <div className="field">
+      <span className="field-label">Account</span>
+      <SearchPicker label="Account" find="Type a company" testId="ticket-account" value={draft.accountId ?? ''}
+        options={[{ value: '', label: 'No account' }, ...[...accounts].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]}
+        onPick={(v) => set({ accountId: v || null })} />
+    </div>
+  );
   const fCategory = (
     <div className="field">
       <span className="field-label">Category</span>
@@ -240,7 +253,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
           {R.page ? (
             <>
               <div className="tk-sect lf-host">{R.render({
-                nodes: { contactId: fContact, requester: fRequester, subject: fSubject, category: fCategory, channel: fChannel, priority: <div className="field lf-full"><span className="field-label">Priority</span>{fPriority}</div>, ownerId: fOwner, description: fDescription },
+                nodes: { contactId: fContact, accountId: fAccount, requester: fRequester, subject: fSubject, category: fCategory, channel: fChannel, priority: <div className="field lf-full"><span className="field-label">Priority</span>{fPriority}</div>, ownerId: fOwner, description: fDescription },
                 custom: { values: draft.customFields ?? {}, onChange: (key, value) => set({ customFields: { ...(draft.customFields ?? {}), [key]: value } }), errors: customErrors },
               })}</div>
               <div className="tk-sect"><h2>Files</h2>{fFiles}</div>
@@ -252,6 +265,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
                 <div className="form-grid">
                   {fContact}
                   {fRequester}
+                  {fAccount}
                 </div>
                 {theirOpen.length > 0 && (
                   <p className="tk-hint">{draft.requester.split(' ')[0]} already has {theirOpen.length} open {theirOpen.length === 1 ? 'ticket' : 'tickets'}:{' '}

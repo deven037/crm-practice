@@ -50,6 +50,7 @@ export const CORE_FIELDS: Record<CustomFieldModule, { key: string; label: string
   ],
   tickets: [
     { key: 'subject', label: 'Subject', type: 'text' }, { key: 'requester', label: 'Requester', type: 'text' },
+    { key: 'contactId', label: 'Contact', type: 'lookup' }, { key: 'accountId', label: 'Account', type: 'lookup' },
     { key: 'priority', label: 'Priority', type: 'dropdown' }, { key: 'status', label: 'Status', type: 'dropdown' },
     { key: 'description', label: 'Description', type: 'text' }, { key: 'channel', label: 'Channel', type: 'dropdown' },
     { key: 'category', label: 'Category', type: 'dropdown' }, { key: 'ownerId', label: 'Owner', type: 'lookup' },

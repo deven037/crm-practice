@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../src/app.js';
+import { store } from '../src/db.js';
 import { demoToken, useDemoBank } from './helpers.js';
 import { signToken } from '../src/middleware/auth.js';
 import { DEMO_BANK_ID } from '../src/banks.js';
@@ -232,6 +233,26 @@ describe('rules on save', () => {
     assert.equal((await move()).status, 409);
     const notes = (await call('GET', '/bootstrap')).body.notifications.map((n: any) => n.text).join(' ');
     assert.match(notes, /Alex Admin approved "Negotiation over 50 lakh needs approval" for Approve me/);
+  });
+
+  it('lets the only admin decide their own request, and only while nobody else can', async () => {
+    const deal = (await call('POST', '/deals', { name: 'Solo admin deal', amount: 7000000, stage: 'Proposal', ownerId: 'user-1' })).body;
+    const first = await call('PUT', `/deals/${deal.id}`, { ...deal, stage: 'Negotiation' });
+    assert.equal(first.status, 409);
+    const id = first.body.error.details.approvalId;
+    store.users.create({ id: 'user-second-admin', name: 'Second Admin', email: 'second.admin@crm.com', role: 'admin', active: true } as any);
+    try {
+      const refused = await call('POST', `/approvals/${id}/approve`, {});
+      assert.equal(refused.status, 403);
+      assert.match(refused.body.error.message, /Second Admin can/);
+    } finally {
+      store.users.remove('user-second-admin');
+    }
+    assert.equal((await call('GET', '/approvals?for=me')).body.find((a: any) => a.id === id).canDecide, true);
+    assert.equal((await call('POST', `/approvals/${id}/approve`, { note: 'Only admin' })).status, 200);
+    assert.equal((await call('PUT', `/deals/${deal.id}`, { ...deal, stage: 'Negotiation' })).status, 200);
+    const audit = (await call('GET', '/audit?limit=5')).body;
+    assert.match(JSON.stringify(audit), /their own request, as nobody else can decide it/);
   });
 
   it('asks for approval before deleting, then deletes into the recycle bin', async () => {

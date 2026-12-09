@@ -434,7 +434,7 @@ export function RuleEditor() {
                     <input id="rf-hrs" type="range" min={4} max={168} step={4} disabled={!t.approval.escalateRoleId} value={t.approval.escalateAfterHours ?? 48} onChange={(e) => setThen({ approval: { ...t.approval!, escalateAfterHours: Number(e.target.value) } })} />
                   </div>
                 </div>
-                <div className="rx-preview warn"><Stamp size={16} aria-hidden="true" /><div>The {one(module)} waits in <b>Approvals</b> until it is approved. The person who asked never approves their own change; admins can always decide.</div></div>
+                <div className="rx-preview warn"><Stamp size={16} aria-hidden="true" /><div>The {one(module)} waits in <b>Approvals</b> until it is approved. Someone other than the person who asked decides; only when nobody else can (a bank with one admin) may they decide it themselves, and the audit log says so.</div></div>
               </div>
             )}
           </Sec>
