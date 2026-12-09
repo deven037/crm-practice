@@ -4,7 +4,7 @@ import { Building2, Check, Database, Eraser, Hourglass, Lock, LogOut, Moon, Paus
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   BANK_TYPES, BankAction, BankStatus, clearPlatformToken, ConsoleBank, decideBank, deleteBank, DEMO_BANK_ID, getPlatformToken, platformBankImage,
-  platformBanks, platformDatabase, platformLogin, RESET_PHRASE, resetPlatformData, setBankKeep,
+  DatabaseUse, platformBanks, platformDatabase, platformLogin, RESET_PHRASE, resetPlatformData, setBankKeep,
 } from '../data/frontDoor';
 import { getValue, setValue } from '../data/store';
 import { Modal } from '../components/Modal';
@@ -235,7 +235,8 @@ export function PlatformConsole() {
   const [keepOnApprove, setKeepOnApprove] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [typedPhrase, setTypedPhrase] = useState('');
-  const [storage, setStorage] = useState<{ usedBytes: number | null; limitBytes: number } | null>(null);
+  const [storage, setStorage] = useState<DatabaseUse | null>(null);
+  const [showTables, setShowTables] = useState(false);
   const [typedName, setTypedName] = useState('');
   const [busy, setBusy] = useState(false);
   const [theme, setTheme] = useState<string>(() => getValue('theme', 'light'));
@@ -402,13 +403,13 @@ export function PlatformConsole() {
             </div>
             <div className="pc-heading-actions">
               {level && storage && (
-                <div className={`pc-storage${level.warn ? ' is-warn' : ''}`} data-testid="platform-storage" title={level.warn ? 'The database is nearly full. Reset data to free space.' : undefined}>
+                <button type="button" className={`pc-storage${level.warn ? ' is-warn' : ''}`} data-testid="platform-storage" disabled={!storage.tables?.length} onClick={() => setShowTables(true)} title={level.warn ? 'The database is nearly full. Reset data to free space.' : 'See the space each table uses'}>
                   <span><Database size={13} aria-hidden="true" /> Storage <strong>{formatBytes(storage.usedBytes!)}</strong> of {formatBytes(storage.limitBytes)}</span>
                   <div className="pc-storage-bar" role="progressbar" aria-label="Database storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={level.percent}>
                     <motion.i initial={{ width: 0 }} animate={{ width: `${Math.max(level.percent, 2)}%` }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }} />
                   </div>
                   {level.warn && <small>Nearly full</small>}
-                </div>
+                </button>
               )}
               <button className="btn" onClick={() => load()} data-testid="platform-refresh"><RefreshCw size={15} /> Refresh</button>
               <button className="btn pc-reset" data-testid="platform-reset-data" disabled={banks === null} onClick={() => { setTypedPhrase(''); setResetting(true); }}>
@@ -549,6 +550,31 @@ export function PlatformConsole() {
                 </label>
               </>
             )}
+          </Modal>
+        )}
+
+        {showTables && storage?.tables && (
+          <Modal title="Space per table" onClose={() => setShowTables(false)} footer={<button className="btn" onClick={() => setShowTables(false)}>Close</button>}>
+            <p className="page-subtitle" style={{ marginTop: 0 }}>
+              {formatBytes(storage.usedBytes ?? 0)} of {formatBytes(storage.limitBytes)} used. Largest first; sizes include each table's indexes.
+            </p>
+            <div className="pc-tables" data-testid="platform-table-sizes">
+              <table>
+                <thead><tr><th>Table</th><th className="num">Rows</th><th className="num">Space</th></tr></thead>
+                <tbody>
+                  {storage.tables.map((t) => (
+                    <tr key={t.name}>
+                      <td>
+                        <span className="pc-table-name">{t.name}</span>
+                        <i className="pc-table-bar" style={{ width: `${Math.max(1, Math.round((t.bytes / Math.max(1, storage.tables![0].bytes)) * 100))}%` }} aria-hidden="true" />
+                      </td>
+                      <td className="num">{t.rows.toLocaleString()}</td>
+                      <td className="num">{formatBytes(t.bytes)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Modal>
         )}
 

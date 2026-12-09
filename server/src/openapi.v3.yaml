@@ -758,7 +758,7 @@ paths:
       tags: [Platform]
       summary: How full the database is (platform owner)
       responses:
-        '200': { description: 'usedBytes (null when unknown) and limitBytes.' }
+        '200': { description: 'usedBytes (null when unknown), limitBytes, and tables: [{ name, bytes, rows }] largest first (null when unknown).' }
   /platform/banks/{id}/{action}:
     post:
       tags: [Platform]

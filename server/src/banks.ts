@@ -269,6 +269,33 @@ export async function databaseSize(): Promise<number | null> {
   }
 }
 
+/**
+ * Space and rows per table, largest first, for the console. Bytes include the table's
+ * indexes. null when the engine cannot say.
+ */
+export async function tableSizes(): Promise<{ name: string; bytes: number; rows: number }[] | null> {
+  try {
+    const db = await getDb();
+    const { rows: tables } = await db.query<{ name: string; bytes: number | string }>(
+      `SELECT c.relname AS name, pg_total_relation_size(c.oid) AS bytes
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = current_schema() AND c.relkind = 'r'`,
+    );
+    if (tables.length === 0) return [];
+    // Exact counts: the free plan's tables are small, and estimates are 0 until PostgreSQL analyses them.
+    const counted = await db.query<{ name: string; n: number | string }>(
+      tables.map((t, i) => `SELECT $${i + 1}::text AS name, count(*) AS n FROM "${t.name.replace(/"/g, '""')}"`).join(' UNION ALL '),
+      tables.map((t) => t.name),
+    );
+    const rowsOf = new Map(counted.rows.map((r) => [r.name, Number(r.n)]));
+    return tables
+      .map((t) => ({ name: t.name, bytes: Number(t.bytes), rows: rowsOf.get(t.name) ?? 0 }))
+      .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
+  } catch {
+    return null;
+  }
+}
+
 export async function recordCounts(): Promise<Map<string, Record<string, number>>> {
   const db = await getDb();
   // Each module's table, the Setup documents, and banks not yet moved out of records.
