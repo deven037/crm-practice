@@ -58,12 +58,15 @@ for (const [engine, url] of engines) {
       assert.deepEqual(await migrate(db), []);
     });
 
-    it('creates every table of the design, next to the old records table', async () => {
+    it('creates every table of the design, and no old records table', async () => {
       const { rows } = await db.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
       );
       const have = new Set(rows.map((r) => r.table_name));
-      for (const t of [...TABLES, 'records', 'banks', 'schema_migrations']) assert.ok(have.has(t), `missing table ${t}`);
+      for (const t of [...TABLES, 'banks', 'schema_migrations']) assert.ok(have.has(t), `missing table ${t}`);
+      assert.ok(!have.has('records'), 'records is gone');
+      const flag = await db.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'banks' AND column_name = 'data_in_tables'`);
+      assert.equal(flag.rows.length, 0, 'banks.data_in_tables is gone');
     });
 
     it('refuses a link to a row of another bank', async () => {
@@ -111,6 +114,31 @@ for (const [engine, url] of engines) {
     it('finds rows with a "contains" search', async () => {
       const { rows } = await db.query(`SELECT id FROM leads WHERE bank_id = 'bank-a' AND name ILIKE $1`, ['%ea%']);
       assert.deepEqual(rows.map((r) => r.id), ['l1']);
+    });
+
+    it('drops records only when every bank in it has moved into the tables', async () => {
+      // Bring back the state before 003: a records table and the move flag.
+      await db.query(`CREATE TABLE records (bank_id text NOT NULL REFERENCES banks(id) ON DELETE CASCADE, collection text NOT NULL,
+        id text NOT NULL, data json NOT NULL, seq bigint NOT NULL DEFAULT 0, PRIMARY KEY (bank_id, collection, id))`);
+      await db.query('ALTER TABLE banks ADD COLUMN data_in_tables boolean NOT NULL DEFAULT false');
+      await db.query(`INSERT INTO banks (id, display_name, status, admin_email, profile) VALUES ('bank-c', 'bank-c', 'active', 'c@x.test', '{}')`);
+      await db.query(`UPDATE banks SET data_in_tables = true WHERE id = 'bank-c'`);
+      await db.query(`INSERT INTO records (bank_id, collection, id, data) VALUES ('bank-a', 'leads', 'old-1', '{}'), ('bank-c', 'leads', 'old-2', '{}')`);
+      const drop = readMigrations().find((m) => m.name === 'drop_records')!;
+      assert.ok(drop, 'migration 003 exists');
+
+      // bank-a never moved: nothing is dropped.
+      await assert.rejects(migrate(db, [{ ...drop, version: 990 }]), /has not moved into the tables/);
+      assert.ok((await db.query(`SELECT to_regclass('public.records') AS t`)).rows[0].t, 'records is still there');
+      assert.equal((await db.query('SELECT count(*)::int AS n FROM records')).rows[0].n, 2, 'and still holds both rows');
+
+      // Once it has moved, the table and the flag go.
+      await db.query(`UPDATE banks SET data_in_tables = true WHERE id = 'bank-a'`);
+      assert.deepEqual(await migrate(db, [{ ...drop, version: 991 }]), [991]);
+      assert.equal((await db.query(`SELECT to_regclass('public.records') AS t`)).rows[0].t, null);
+      const flag = await db.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'banks' AND column_name = 'data_in_tables'`);
+      assert.equal(flag.rows.length, 0);
+      await db.query('DELETE FROM schema_migrations WHERE version IN (990, 991)');
     });
 
     it('rolls back a migration that fails, and records nothing', async () => {

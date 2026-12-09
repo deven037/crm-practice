@@ -50,18 +50,6 @@ const SCHEMA = [
      name          text NOT NULL,
      password_hash text NOT NULL
    )`,
-  // Every CRM record of every bank. bank_id is part of the key, and every statement
-  // that touches this table filters on it. `seq` keeps list order (highest first).
-  `CREATE TABLE IF NOT EXISTS records (
-     bank_id    text NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
-     collection text NOT NULL,
-     id         text NOT NULL,
-     data       json NOT NULL,
-     seq        bigint NOT NULL DEFAULT 0,
-     created_at timestamptz NOT NULL DEFAULT now(),
-     updated_at timestamptz NOT NULL DEFAULT now(),
-     PRIMARY KEY (bank_id, collection, id)
-   )`,
   // Kept banks are skipped by the console's "Reset data" and cannot be deleted one by one.
   `ALTER TABLE banks ADD COLUMN IF NOT EXISTS keep boolean NOT NULL DEFAULT false`,
 ];
