@@ -83,7 +83,7 @@ Page layouts (decided 2026-11-19, see PLAN.md, section "Customise page layout"):
 - Tests:
   - front end: `npx vitest run` (486 tests);
   - server on PGlite: `cd server && npm test` (170 tests);
-  - server on PostgreSQL: `npm run test:pg` (162 tests, database \`harbor_crm_test\`, needs `server/.env.pg`).
+  - server on PostgreSQL: `npm run test:pg` (162 tests, database `harbor_crm_test`, needs `server/.env.pg`).
 - Build: `npm run build` in both. Check every change in the browser at desktop and phone width, light and dark.
 - **Do not print secrets.** Credentials live in Render and Neon.
 
