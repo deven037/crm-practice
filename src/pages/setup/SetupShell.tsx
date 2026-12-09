@@ -1,23 +1,18 @@
 /**
- * Setup 3.0 (design/v3/setup.html): the workshop around every Setup screen. A settings index with a
- * find box on the left, the screen, and the amber-striped draft bar with Review & publish.
+ * Setup 3.0 (design/v3/setup.html): the workshop around every Setup screen: the screen and the
+ * amber-striped draft bar with Review & publish. Setup's index lives in the app side menu (SetupMenu.tsx).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  AlertTriangle, ArrowUpRight, Clock, Eye, FileText, FlaskConical, History, Landmark, List, Map as MapIcon, Rows3, Search, Shield, Trash2, Upload, Workflow, X, Split,
-} from 'lucide-react';
-import { SetupProvider, useSetup } from './SetupContext';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Eye, X } from 'lucide-react';
+import { SetupProvider, useSetup, useSetupMaybe } from './SetupContext';
 import { Dialog } from './setupBits';
-import { AREA_SCREEN, findSettings, indexEntries, MODULES, plural } from './setupLogic';
-import { listBin } from './setupApi';
+import { AREA_SCREEN, plural } from './setupLogic';
 
 export function SetupShell() {
-  return (
-    <SetupProvider>
-      <ShellInner />
-    </SetupProvider>
-  );
+  // On /setup the app shell already holds the Setup context (its side menu shows Setup's index).
+  const shared = useSetupMaybe();
+  return shared ? <ShellInner /> : <SetupProvider><ShellInner /></SetupProvider>;
 }
 
 function ShellInner() {
@@ -29,7 +24,6 @@ function ShellInner() {
   return (
     <div className="su3" data-testid="setup-page">
       <div className="su">
-        <SettingsIndex />
         <div style={{ minWidth: 0 }}>
           {failed ? (
             <div className="su-card empty" role="alert"><b>Setup could not be loaded</b>{failed}<div style={{ marginTop: 12 }}><button className="btn" onClick={() => void reload()}>Try again</button></div></div>
@@ -43,81 +37,6 @@ function ShellInner() {
       </div>
       {review && <ReviewDialog onClose={() => setReview(false)} />}
     </div>
-  );
-}
-
-/* ---------- settings index ---------- */
-
-function SettingsIndex() {
-  const { settings, users, versions, state } = useSetup();
-  const [find, setFind] = useState('');
-  const [binCount, setBinCount] = useState<number | null>(null);
-  const navigate = useNavigate();
-  const box = useRef<HTMLInputElement>(null);
-  useEffect(() => { listBin().then((r) => setBinCount(r.length)).catch(() => setBinCount(null)); }, []);
-  const hits = useMemo(() => findSettings(indexEntries(settings, users), find), [settings, users, find]);
-  const go = (to: string) => { setFind(''); navigate(to); };
-  const branches = settings.orgUnits.filter((u) => u.kind === 'branch').length;
-
-  const item = (to: string, label: string, Icon: typeof MapIcon, extra?: React.ReactNode, end = false) => (
-    <NavLink to={to} end={end} className="it" data-testid={`setup-nav-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
-      <Icon size={16} aria-hidden="true" /><span>{label}</span>{extra}
-    </NavLink>
-  );
-  const out = (to: string, label: string, Icon: typeof MapIcon) => (
-    <Link to={to} className="it"><Icon size={16} aria-hidden="true" /><span>{label}</span><span className="out"><ArrowUpRight size={13} aria-hidden="true" /></span></Link>
-  );
-  const n = (v: number | null) => (v === null ? null : <span className="n">{v}</span>);
-
-  return (
-    <nav className="su-ix" aria-label="Settings">
-      <div className="su-ix-head"><b>Setup</b><span className="mono">v{versions[0]?.number ?? 0}</span></div>
-      <div className="su-find">
-        <label>
-          <Search size={15} aria-hidden="true" />
-          <input
-            ref={box}
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) go(hits[0].to); if (e.key === 'Escape') setFind(''); }}
-            placeholder="Find a setting"
-            aria-label="Find a setting"
-            autoComplete="off"
-            data-testid="setup-find"
-          />
-          {find && <button type="button" aria-label="Clear" onClick={() => { setFind(''); box.current?.focus(); }}><X size={14} /></button>}
-        </label>
-        {find.trim() && (
-          <div className="su-hits" role="listbox" aria-label="Settings found">
-            {hits.length ? hits.map((h, i) => (
-              <button key={`${h.to}-${i}`} role="option" aria-selected={i === 0} onClick={() => go(h.to)}><b>{h.label}</b><small>{h.where}</small></button>
-            )) : <div className="muted" style={{ padding: '8px 10px', fontSize: 12.5 }}>Nothing by that name. Try a field, rule, role or picklist.</div>}
-          </div>
-        )}
-      </div>
-      <div className="strip">
-        <div className="grp">Overview</div>
-        {item('/setup', 'Blueprint', MapIcon, state?.dirty && state.changes.length ? <i className="dot" title="Changes in draft" /> : null, true)}
-        <div className="grp">Build</div>
-        {item('/setup/fields', 'Modules & fields', Rows3, n(MODULES.length))}
-        {item('/setup/picklists', 'Picklists & stages', List, n(settings.statusCodeSets.length))}
-        {item('/setup/rules', 'Rules', Split, n(settings.setupRules.length))}
-        {out('/setup/autoflow', 'AutoFlow', Workflow)}
-        <div className="grp">People</div>
-        {item('/setup/access', 'Users & roles', Shield, n(users.length))}
-        {item('/setup/branches', 'Branches & teams', Landmark, n(branches))}
-        <div className="grp">Data</div>
-        {item('/setup/import', 'Import', Upload)}
-        {item('/setup/history', 'History & audit', History)}
-        {item('/setup/bin', 'Recycle bin', Trash2, n(binCount))}
-        <div className="grp">Bank</div>
-        {out('/setup/bank', 'Bank profile', Landmark)}
-        {out('/setup/sla', 'SLA policies', Clock)}
-        {out('/setup/quote-settings', 'Quote settings', FileText)}
-        <div className="grp">Tools</div>
-        {out('/testcases', 'Test cases', FlaskConical)}
-      </div>
-    </nav>
   );
 }
 

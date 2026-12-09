@@ -1,13 +1,14 @@
 import { Router } from 'express';
+import { asyncRoute, listRecords } from '../lists.js';
 import { store } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { notFound } from '../errors.js';
 
 export const notificationsRouter = Router();
 
-notificationsRouter.get('/', requireAuth, (req, res) => {
-  res.json(store.notifications.list(req.query as any));
-});
+notificationsRouter.get('/', requireAuth, asyncRoute(async (req, res) => {
+  res.json(await listRecords('notifications', req.query as any));
+}));
 
 notificationsRouter.post('/:id/read', requireAuth, (req, res) => {
   const n = store.notifications.get(req.params.id);

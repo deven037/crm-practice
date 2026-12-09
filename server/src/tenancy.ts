@@ -70,7 +70,7 @@ export class BankStore {
 // ---------- reading ----------
 
 let columnsPromise: Promise<Columns> | undefined;
-function columnsOf(): Promise<Columns> {
+export function columnsOf(): Promise<Columns> {
   if (!columnsPromise) {
     columnsPromise = getDb().then((db) => readColumns(db.query));
     columnsPromise.catch(() => (columnsPromise = undefined));
@@ -84,27 +84,8 @@ async function readBank(query: Query, bankId: string, columns: Columns): Promise
   let maxSeq = 0;
   for (const map of TABLE_MAPS) {
     const { rows } = await query(`SELECT * FROM ${map.table} WHERE bank_id = $1 ORDER BY seq DESC, id`, [bankId]);
-    const children = new Map<string, Map<string, Record<string, unknown>[]>>();
-    for (const c of map.children) {
-      const fixed = Object.entries(c.fixed ?? {});
-      const where = fixed.map(([col], i) => ` AND ${col} = $${i + 2}`).join('');
-      const found = await query(
-        `SELECT * FROM ${c.table} WHERE bank_id = $1${where} ORDER BY ${c.parent}, position`,
-        [bankId, ...fixed.map(([, v]) => v)],
-      );
-      const byParent = new Map<string, Record<string, unknown>[]>();
-      for (const row of found.rows) {
-        const parent = row[c.parent] as string;
-        if (!byParent.has(parent)) byParent.set(parent, []);
-        byParent.get(parent)!.push(row);
-      }
-      children.set(c.field, byParent);
-    }
-    items.set(map.collection, rows.map((row) => {
-      maxSeq = Math.max(maxSeq, Number(row.seq));
-      const own = new Map([...children].map(([field, byParent]) => [field, byParent.get(row.id as string) ?? []]));
-      return fromRows(map, row, own, columns);
-    }));
+    for (const row of rows) maxSeq = Math.max(maxSeq, Number(row.seq));
+    items.set(map.collection, await toItems(query, bankId, map, rows, columns, false));
   }
   const settings = await query<{ kind: string; data: unknown; seq: number }>(
     'SELECT kind, data, seq FROM bank_settings WHERE bank_id = $1 ORDER BY seq DESC, id',
@@ -116,6 +97,38 @@ async function readBank(query: Query, bankId: string, columns: Columns): Promise
     items.get(row.kind)!.push(typeof row.data === 'string' ? JSON.parse(row.data) : row.data);
   }
   return { items, maxSeq };
+}
+
+/**
+ * Turns rows of one table into records as the routes know them, child lists included.
+ * onlyThese: read the child rows of these rows only (a page of a list), not the whole bank's.
+ */
+export async function toItems(
+  query: Query, bankId: string, map: TableMap, rows: Record<string, unknown>[], columns: Columns, onlyThese: boolean,
+): Promise<any[]> {
+  if (onlyThese && rows.length === 0) return [];
+  const children = new Map<string, Map<string, Record<string, unknown>[]>>();
+  for (const c of map.children) {
+    const fixed = Object.entries(c.fixed ?? {});
+    const params: unknown[] = [bankId, ...fixed.map(([, v]) => v)];
+    let where = fixed.map(([col], i) => ` AND ${col} = $${i + 2}`).join('');
+    if (onlyThese) {
+      params.push(rows.map((row) => row.id));
+      where += ` AND ${c.parent} = ANY($${params.length}::text[])`;
+    }
+    const found = await query(`SELECT * FROM ${c.table} WHERE bank_id = $1${where} ORDER BY ${c.parent}, position`, params);
+    const byParent = new Map<string, Record<string, unknown>[]>();
+    for (const row of found.rows) {
+      const parent = row[c.parent] as string;
+      if (!byParent.has(parent)) byParent.set(parent, []);
+      byParent.get(parent)!.push(row);
+    }
+    children.set(c.field, byParent);
+  }
+  return rows.map((row) => {
+    const own = new Map([...children].map(([field, byParent]) => [field, byParent.get(row.id as string) ?? []]));
+    return fromRows(map, row, own, columns);
+  });
 }
 
 // ---------- what changed ----------

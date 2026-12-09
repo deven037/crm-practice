@@ -82,6 +82,16 @@ export class Collection<T extends { id: string }> {
     return this.items;
   }
 
+  /** The collection's name in the Store (leads, deals ...). */
+  get collectionName(): CollectionName {
+    return this.name as CollectionName;
+  }
+
+  /** The fields free-text search (?q=) looks in. lists.ts searches the same ones in SQL. */
+  get searchFields(): readonly string[] {
+    return this.searchableFields as string[];
+  }
+
   list(query: ListQuery = {}, keep?: (item: T) => boolean): ListResult<T> {
     let rows = keep ? this.items.filter(keep) : [...this.items];
 

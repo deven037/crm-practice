@@ -12,6 +12,8 @@ import { CommandBar, isCloseKey } from './CommandBar';
 import { SidebarLink } from './SidebarLink';
 import { NotificationsPanel } from './shell/NotificationsPanel';
 import { NAV_GROUPS, badgeText, placeForPath } from './shell/nav';
+import { SetupMenu } from './shell/SetupMenu';
+import { SetupProvider } from '../pages/setup/SetupContext';
 import './feedback-widget';
 import { applyBankTheme } from '../theme/bankTheme';
 
@@ -206,6 +208,8 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
     });
   };
   const contentCollapsed = collapsed && !isMobile;
+  // In Setup (admins only), Setup's index takes the place of the module list in the side menu.
+  const inSetup = user?.role === 'admin' && /^\/setup(\/|$)/.test(location.pathname);
 
   const place = placeForPath(location.pathname);
   const unread = notifications.filter((n) => !n.read).length;
@@ -224,23 +228,26 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
   const isPinned = pinned.some((p) => p.link === location.pathname);
   const closeSheet = () => isMobile && setMobileOpen(false);
 
-  return (
+  const shell = (
     <div data-bank-profile={profileStatus === 'ready' && profile?.color ? 'bank' : 'default'} className={`app-shell${contentCollapsed ? ' sidebar-collapsed' : ''}${mobileOpen ? ' sidebar-mobile-open' : ''}`}>
       {isMobile && mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
       <CommandBar open={commandOpen} onClose={() => setCommandOpen(false)} />
       {notifOpen && <NotificationsPanel items={notifications} onChange={changeNotifications} onClose={() => setNotifOpen(false)} />}
       <aside className="sidebar" data-testid="sidebar">
-        <div className="brand" title={contentCollapsed ? shownName : undefined}>
-          <span className="brand-logo" aria-hidden="true">
-            {bankLogo ? <img src={bankLogo} alt="" /> : shownName.charAt(0).toUpperCase()}
-          </span>
-          {!contentCollapsed && (
-            <span className="brand-text">
-              <span className="brand-name">{shownName}</span>
-              {bankName && <span className="brand-sub">on {PRODUCT_NAME}</span>}
+        <div className="brand">
+          <Link to="/" className="brand-home" title="Go to Dashboard" data-testid="brand-home" onClick={closeSheet}>
+            <span className="brand-logo" aria-hidden="true">
+              {bankLogo ? <img src={bankLogo} alt="" /> : shownName.charAt(0).toUpperCase()}
             </span>
-          )}
-          {contentCollapsed && <span className="sr-only">{shownName}</span>}
+            {!contentCollapsed && (
+              <span className="brand-text">
+                <span className="brand-name">{shownName}</span>
+                {bankName && <span className="brand-sub">on {PRODUCT_NAME}</span>}
+              </span>
+            )}
+            {contentCollapsed && <span className="sr-only">{shownName}</span>}
+            <span className="sr-only">, go to Dashboard</span>
+          </Link>
           {!isMobile && (
             <button
               className="sidebar-collapse"
@@ -253,8 +260,8 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
             </button>
           )}
         </div>
-        <nav aria-label="Main">
-          {NAV_GROUPS.map((group) => (
+        <nav aria-label={inSetup ? 'Setup' : 'Main'}>
+          {inSetup ? <SetupMenu collapsed={contentCollapsed} onNavigate={closeSheet} /> : NAV_GROUPS.map((group) => (
             <div key={group.label} className="nav-group">
               <div className="nav-group-label">{contentCollapsed ? <span className="sr-only">{group.label}</span> : group.label}</div>
               {group.items.map((item) => (
@@ -270,7 +277,7 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
               ))}
             </div>
           ))}
-          {pinned.length > 0 && !contentCollapsed && (
+          {!inSetup && pinned.length > 0 && !contentCollapsed && (
             <div className="nav-group nav-pinned" data-testid="pinned-records">
               <div className="nav-group-label">Pinned</div>
               {pinned.map((p) => (
@@ -294,9 +301,9 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
         <header className="topbar" data-testid="topbar">
           {isMobile ? (
             <div className="topbar-place">
-              <span className="brand-logo" aria-hidden="true">
+              <Link to="/" className="brand-logo" aria-label={`${shownName}, go to Dashboard`} title="Go to Dashboard">
                 {bankLogo ? <img src={bankLogo} alt="" /> : shownName.charAt(0).toUpperCase()}
-              </span>
+              </Link>
               <strong>{place.label}</strong>
             </div>
           ) : (
@@ -372,4 +379,6 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
       <feedback-widget />
     </div>
   );
+  // Setup pages share one Setup context: the side menu and the screen see the same draft.
+  return inSetup ? <SetupProvider>{shell}</SetupProvider> : shell;
 }

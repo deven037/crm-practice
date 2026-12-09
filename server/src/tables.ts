@@ -12,7 +12,7 @@ import { COLLECTION_NAMES, type CollectionName } from './db.js';
  */
 
 /** A field stored in a column. */
-interface Field {
+export interface Field {
   field: string;
   col: string;
   /** Read a NULL back as null (the type allows null). Otherwise the field is left out. */
