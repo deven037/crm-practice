@@ -62,19 +62,23 @@ export function Dialog({ title, onClose, children, foot, width = 500, testId }: 
 /** The card at the top of Data Studio: which repository analyses the data, how, and its limits. */
 export function PipelineCard({ config }: { config: PipelineConfig | null }) {
   const on = Boolean(config?.ready);
+  // Bank staff see what happens, not where it runs (H4): only admins get the repository.
+  const tech = Boolean(config?.repository);
   return (
     <section className="ds-card pipe" aria-label="Analysis pipeline" data-testid="ds-pipeline">
-      <span className="gh"><GitHubIcon size={24} /></span>
+      <span className="gh">{tech ? <GitHubIcon size={24} /> : <Cloud size={24} aria-hidden="true" />}</span>
       <div style={{ minWidth: 0 }}>
         <h3>Analysis pipeline {config === null ? <Pill tone="wait">Checking</Pill> : <Pill tone={on ? 'ok' : 'wait'}>Cloud</Pill>}</h3>
-        <div className="repo">
-          <span>Repo <b>{config?.repository ?? '—'}</b></span>
-          <span>Branch <b>{config?.ref ?? '—'}</b></span>
-          <span>Script <b>{config?.script ?? 'analysis.py'}</b></span>
-        </div>
+        {tech ? (
+          <div className="repo">
+            <span>Repo <b>{config?.repository}</b></span>
+            <span>Branch <b>{config?.ref ?? '—'}</b></span>
+            <span>Script <b>{config?.script ?? 'analysis.py'}</b></span>
+          </div>
+        ) : <p className="muted" style={{ margin: '4px 0 8px', fontSize: 14 }}>Your data is cleaned and analysed in the bank's secure cloud service, and the report comes back here.</p>}
         <div className="flow">
           <span><FileSpreadsheet size={13} aria-hidden="true" />Dataset from the CRM</span><i><ArrowRight size={12} aria-hidden="true" /></i>
-          <span><Cloud size={13} aria-hidden="true" />GitHub Actions runner</span><i><ArrowRight size={12} aria-hidden="true" /></i>
+          <span><Cloud size={13} aria-hidden="true" />{tech ? 'GitHub Actions runner' : 'Secure cloud service'}</span><i><ArrowRight size={12} aria-hidden="true" /></i>
           <span><Cpu size={13} aria-hidden="true" />Clean + analyse</span><i><ArrowRight size={12} aria-hidden="true" /></i>
           <span><Inbox size={13} aria-hidden="true" />Report back here</span>
         </div>

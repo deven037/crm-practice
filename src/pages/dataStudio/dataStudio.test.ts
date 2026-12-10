@@ -165,7 +165,10 @@ describe('the steps of a run', () => {
   });
   it('marks each step with when it was reached', () => {
     const s = stepsOf(run({ dispatchedAt: '2026-12-08T10:00:01Z' }), null);
-    expect(s.map((x) => x.title)).toEqual(['Queued in the CRM', 'Sent to GitHub Actions', 'Dataset fetched', 'Running analysis.py', 'Report received', 'Cleaned dataset saved']);
+    // Bank staff get no pipeline details, so the steps say what happens, not where (H4).
+    expect(s.map((x) => x.title)).toEqual(['Queued in the CRM', 'Sent for analysis', 'Dataset fetched', 'Analysing', 'Report received', 'Cleaned dataset saved']);
+    const admin = stepsOf(run({}), { script: 'analysis.py', ref: 'main', artifact_days: 90 });
+    expect(admin.map((x) => x.title)).toEqual(['Queued in the CRM', 'Sent to GitHub Actions', 'Dataset fetched', 'Running analysis.py', 'Report received', 'Cleaned dataset saved']);
     expect(s.map((x) => Boolean(x.at))).toEqual([true, true, false, false, false, false]);
     const done = stepsOf(run({ status: 'complete', fetchedAt: 'x', dispatchedAt: 'x', completedAt: '2026-12-08T10:00:40Z', artifactId: 4 }), null);
     expect(done.every((x) => x.at)).toBe(true);

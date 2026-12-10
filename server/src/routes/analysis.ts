@@ -244,14 +244,18 @@ const isAdmin = (req: Request) => req.user!.role === 'admin';
 /** Runs a person may open: their own; an admin sees the bank's. */
 const canSeeRun = (req: Request, run: DsRun) => isAdmin(req) || run.startedById === req.user!.id;
 
-analysisRouter.get('/config', (_req, res) => {
+/** Where the pipeline runs (repository, branch, script, GitHub links) is for admins; bank staff see plain words (H4). */
+const technical = (req: Request) => req.user?.role === 'admin';
+
+analysisRouter.get('/config', (req, res) => {
+  const admin = technical(req);
   res.json({
-    repository: env.analysisGithubRepository,
-    repository_url: repositoryUrl(),
-    workflow_url: workflowUrl(),
-    ref: env.analysisGithubRef,
-    script: 'analysis.py',
-    workflow: 'analyze.yml',
+    repository: admin ? env.analysisGithubRepository : null,
+    repository_url: admin ? repositoryUrl() : null,
+    workflow_url: admin ? workflowUrl() : null,
+    ref: admin ? env.analysisGithubRef : null,
+    script: admin ? 'analysis.py' : null,
+    workflow: admin ? 'analyze.yml' : null,
     ready: workflowReady(),
     max_dataset_bytes: MAX_DATASET_BYTES,
     max_rows: MAX_ROWS,
@@ -342,7 +346,7 @@ analysisRouter.get('/runs/:id', (req, res) => {
     .filter((r) => r.id !== run.id && r.status === 'complete' && r.name === run.name && r.module === run.module && r.createdAt < run.createdAt && canSeeRun(req, r))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const summary = (r?: DsRun) => (Array.isArray(r?.report?.summary) ? r!.report!.summary : null);
-  res.json({ ...run, previous: previous ? { id: previous.id, createdAt: previous.createdAt, summary: summary(previous) } : null, workflow_url: workflowUrl() });
+  res.json({ ...run, previous: previous ? { id: previous.id, createdAt: previous.createdAt, summary: summary(previous) } : null, workflow_url: technical(req) ? workflowUrl() : null });
 });
 
 /** The older name for one run (2.x screens). */
@@ -548,7 +552,7 @@ analysisRouter.post('/jobs', analysisLimiter, express.json({ limit: '25mb' }), a
       throw new ApiError(502, 'workflow_dispatch_failed', `GitHub Actions could not be started (${dispatch.status}). ${detail}`.trim());
     }
     const sent = store.dsRuns.update(id, { dispatchedAt: new Date().toISOString() })!;
-    res.status(202).json({ ...brief(sent), repository_url: repositoryUrl() });
+    res.status(202).json({ ...brief(sent), repository_url: technical(req) ? repositoryUrl() : null });
   } catch (error) {
     next(error);
   }

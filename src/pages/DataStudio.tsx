@@ -37,7 +37,7 @@ export function DataStudio() {
       .catch((e) => live && setLoadError(errorText(e, 'Data Studio could not be loaded.')));
     dsApi.cleaned()
       .then((c) => live && setCleaned(c))
-      .catch((e) => { if (live) { setCleaned([]); setCleanedError(errorText(e, 'GitHub could not list the cleaned datasets.')); } });
+      .catch((e) => { if (live) { setCleaned([]); setCleanedError(errorText(e, 'The cleaned datasets could not be listed.')); } });
     return () => { live = false; };
   }, []);
 
@@ -123,9 +123,9 @@ export function DataStudio() {
         <Link className="ds-card dset new" to="/data-studio/new"><span><Plus size={22} aria-hidden="true" /><b>New dataset</b>Choose a module, fields and filters</span></Link>
       </div>
 
-      <div className="sec-t"><h3>Cleaned datasets</h3><span className="muted">Saved by the pipeline after each run. The {config?.artifacts_kept ?? 10} newest in the repo are kept, each for {config?.artifact_days ?? 90} days.</span></div>
+      <div className="sec-t"><h3>Cleaned datasets</h3><span className="muted">Saved by the pipeline after each run. The {config?.artifacts_kept ?? 10} newest are kept, each for {config?.artifact_days ?? 90} days.</span></div>
       <div className="ds-card tw" data-testid="ds-cleaned">
-        {cleanedError ? <div className="empty"><b>Could not reach GitHub</b>{cleanedError}</div>
+        {cleanedError ? <div className="empty"><b>Could not reach the analysis service</b>{cleanedError}</div>
           : cleaned === null ? <div className="page-load">Loading…</div>
           : cleaned.length === 0 ? <div className="empty"><b>No cleaned datasets yet</b>Send a dataset with “Keep the cleaned dataset” ticked and it shows here.</div>
           : (

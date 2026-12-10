@@ -378,13 +378,13 @@ export function DatasetBuilder() {
             <button type="button" className="btn btn-primary" onClick={send} disabled={busy === 'send'} data-testid="ds-go"><Play size={14} aria-hidden="true" />{busy === 'send' ? 'Sending…' : 'Send and run'}</button>
           </>}>
           <div className="send-list">
-            <div><span><FileSpreadsheet size={14} aria-hidden="true" /></span><span>{plural(p.rows.length, 'row')} and {plural(p.fields.length, 'column')} leave the CRM<small>Fetched once over HTTPS by the GitHub Actions runner in <b>{config?.repository}</b>; the CRM deletes its copy straight after.</small></span></div>
-            <div><span><Cpu size={14} aria-hidden="true" /></span><span>{config?.script ?? 'analysis.py'} cleans and analyses it<small>Trims text, removes duplicates, then counts, averages, spread, outliers and missing values. At most {Math.round((config?.script_seconds ?? 120) / 60)} minutes.</small></span></div>
+            <div><span><FileSpreadsheet size={14} aria-hidden="true" /></span><span>{plural(p.rows.length, 'row')} and {plural(p.fields.length, 'column')} leave the CRM<small>{config?.repository ? <>Fetched once over HTTPS by the GitHub Actions runner in <b>{config.repository}</b>; the CRM deletes its copy straight after.</> : 'Fetched once over HTTPS by the secure analysis service; the CRM deletes its copy straight after.'}</small></span></div>
+            <div><span><Cpu size={14} aria-hidden="true" /></span><span>{config?.script ?? 'The analysis'} cleans and analyses it<small>Trims text, removes duplicates, then counts, averages, spread, outliers and missing values. At most {Math.round((config?.script_seconds ?? 120) / 60)} minutes.</small></span></div>
             <div><span><Inbox size={14} aria-hidden="true" /></span><span>The report comes back to you<small>Only you (and your bank's admins) see it until you pin a chart to your Dashboard.</small></span></div>
           </div>
           <button type="button" className="tick" role="checkbox" aria-checked={keep} onClick={() => setKeep(!keep)} data-testid="ds-keep">
             <span className="bx"><Check size={12} aria-hidden="true" /></span>
-            <span>Keep the cleaned dataset in the repo for {config?.artifact_days ?? 90} days<small className="muted" style={{ display: 'block', fontWeight: 400, fontSize: 12 }}>So it can be analysed again without sending CRM data a second time.</small></span>
+            <span>Keep the cleaned dataset in analysis storage for {config?.artifact_days ?? 90} days<small className="muted" style={{ display: 'block', fontWeight: 400, fontSize: 12 }}>So it can be analysed again without sending CRM data a second time.</small></span>
           </button>
         </Dialog>
       )}
@@ -394,7 +394,7 @@ export function DatasetBuilder() {
             <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>Cancel</button><span className="sp" />
             <button type="button" className="btn btn-danger" onClick={remove} disabled={busy === 'delete'} data-testid="ds-delete-confirm"><Trash2 size={14} aria-hidden="true" />Delete dataset</button>
           </>}>
-          The saved recipe goes. Its runs, reports and any cleaned file in the repo stay.
+          The saved recipe goes. Its runs, reports and any saved cleaned file stay.
         </Dialog>
       )}
     </div>

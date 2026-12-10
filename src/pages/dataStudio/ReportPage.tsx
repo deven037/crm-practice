@@ -96,7 +96,7 @@ export function ReportPage() {
   };
 
   const chartCard = (c: ReportChart, i: number) => (
-    <ChartCard key={c.title} chart={c} index={i} pinned={Boolean(pinOf(c))} onPin={() => togglePin(c)} onCode={() => setCode(c)} />
+    <ChartCard key={c.title} chart={c} index={i} pinned={Boolean(pinOf(c))} onPin={() => togglePin(c)} onCode={run?.workflow_url ? () => setCode(c) : undefined} />
   );
 
   /** A table as analysis.py sent it; money columns' figures shown as money. */
@@ -189,7 +189,7 @@ export function ReportPage() {
               </div>
             ))}
           </div>
-        ) : <div className="ds-card empty"><b>No summary</b>analysis.py sent no summary figures.</div>}
+        ) : <div className="ds-card empty"><b>No summary</b>{config?.script ?? 'The analysis'} sent no summary figures.</div>}
         {(report.charts ?? []).length > 0 && <div className="charts">{report.charts!.map(chartCard)}</div>}
       </>
     );
@@ -243,7 +243,7 @@ export function ReportPage() {
   if (tab === 'log') {
     body = (report.logs ?? []).length
       ? <div className="logs" data-testid="ds-log">{report.logs!.map((l, i) => <div key={i} style={cssVars({ '--d': `${i * 40}ms` })}><span>{String(i + 1).padStart(2, '0')}</span>{l}</div>)}</div>
-      : <div className="ds-card empty"><b>No log</b>analysis.py wrote no log lines.</div>;
+      : <div className="ds-card empty"><b>No log</b>{config?.script ?? 'The analysis'} wrote no log lines.</div>;
   }
 
   const keptUntil = run.artifactId && run.completedAt && !run.again
@@ -255,17 +255,17 @@ export function ReportPage() {
       <Link className="back" to="/data-studio"><ArrowLeft size={15} aria-hidden="true" />Data Studio</Link>
       <div className="rp-h">
         <div>
-          <span className="eyebrow">Report from {config?.script ?? 'analysis.py'}</span>
+          <span className="eyebrow">{config?.script ? `Report from ${config.script}` : 'Analysis report'}</span>
           <h2>{report.title ?? `${run.name} analysis`}</h2>
           <div className="rp-meta">
             <span><FileSpreadsheet size={13} aria-hidden="true" /><span className="mono">{run.name}</span>{run.again && <span className="tg">analysed again</span>}</span>
             <span><Clock size={13} aria-hidden="true" />{whenText(run.createdAt)} · {took(run.createdAt, run.completedAt)}</span>
-            {config && <span><GitHubIcon size={13} />{config.repository.split('/')[1] ?? config.repository} @ {config.ref}</span>}
+            {config?.repository && <span><GitHubIcon size={13} />{config.repository.split('/')[1] ?? config.repository} @ {config.ref}</span>}
           </div>
         </div>
         <div className="rp-acts">
-          <Link className="btn" to="/data-studio/charts" data-testid="ds-contract-link"><BookOpen size={15} aria-hidden="true" />Chart types</Link>
-          <a className="btn" href={run.workflow_url} target="_blank" rel="noreferrer"><GitHubIcon size={15} />Run on GitHub</a>
+          {run.workflow_url && <Link className="btn" to="/data-studio/charts" data-testid="ds-contract-link"><BookOpen size={15} aria-hidden="true" />Chart types</Link>}
+          {run.workflow_url && <a className="btn" href={run.workflow_url} target="_blank" rel="noreferrer"><GitHubIcon size={15} />Run on GitHub</a>}
           {run.artifactId && <button type="button" className="btn btn-primary" onClick={again} disabled={busy} data-testid="ds-again"><RefreshCw size={14} aria-hidden="true" />Analyse again</button>}
         </div>
       </div>
@@ -283,7 +283,7 @@ export function ReportPage() {
             <div><dt>Rows</dt><dd>{before !== null && after !== null ? `${before.toLocaleString(bankLocale())} → ${after.toLocaleString(bankLocale())}` : run.rows.toLocaleString(bankLocale())}</dd></div>
             <div><dt>Columns</dt><dd>{run.cols}</dd></div>
             <div><dt>Kept until</dt><dd>{run.again ? 'As first saved' : keptUntil ?? 'Not kept'}</dd></div>
-            <div><dt>Where</dt><dd>{run.artifactId ? 'Actions artifact in the repo' : 'Not saved for this run'}</dd></div>
+            <div><dt>Where</dt><dd>{run.artifactId ? (run.workflow_url ? 'Actions artifact in the repo' : 'Saved in analysis storage') : 'Not saved for this run'}</dd></div>
           </dl>
           {run.artifactId ? (
             <>
