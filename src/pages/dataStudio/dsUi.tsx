@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { PipelineConfig, RunStatus } from './dsApi';
 import { moduleMeta } from './dsLogic';
+import { bankLocale } from '../../bankFormat';
 
 const ICONS: Record<string, typeof Target> = { target: Target, user: User, building: Building2, deal: TrendingUp, ticket: Ticket, mega: Megaphone, box: Box, file: FileText };
 
@@ -79,7 +80,7 @@ export function PipelineCard({ config }: { config: PipelineConfig | null }) {
         </div>
       </div>
       <div className="limits">
-        <span>Up to <b>{(config?.max_rows ?? 50_000).toLocaleString('en-IN')}</b> rows</span>
+        <span>Up to <b>{(config?.max_rows ?? 50_000).toLocaleString(bankLocale())}</b> rows</span>
         <span>Up to <b>{Math.round((config?.max_dataset_bytes ?? 20 * 1048576) / 1048576)} MB</b></span>
         <span><b>{config?.runs_per_hour ?? 10}</b> runs an hour</span>
         <span>Cleaned data kept <b>{config?.artifact_days ?? 90} days</b></span>

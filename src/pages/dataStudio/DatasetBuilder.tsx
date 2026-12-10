@@ -12,6 +12,7 @@ import {
 } from './dsLogic';
 import { cssVars, Dialog, ModIcon } from './dsUi';
 import '../../styles/data-studio.css';
+import { bankLocale } from '../../bankFormat';
 
 interface Draft { id: string | null; name: string; module: DsModule; fields: string[]; filters: DsFilter[] }
 const blank = (module: DsModule = 'deals'): Draft => ({ id: null, name: '', module, fields: defaultFields(module), filters: [] });
@@ -260,7 +261,7 @@ export function DatasetBuilder() {
   const rowsPct = p ? Math.min(100, (p.rows.length / LIMITS.rows) * 100) : 0;
   const mbPct = p ? Math.min(100, (p.bytes / LIMITS.bytes) * 100) : 0;
   const preview = p ? p.table.slice(0, 8) : [];
-  const show = (f: DsField, v: string | number | null) => (v === null ? null : f.kind === 'm' && typeof v === 'number' ? money(v) : f.kind === 'n' && typeof v === 'number' ? v.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : String(v));
+  const show = (f: DsField, v: string | number | null) => (v === null ? null : f.kind === 'm' && typeof v === 'number' ? money(v) : f.kind === 'n' && typeof v === 'number' ? v.toLocaleString(bankLocale(), { maximumFractionDigits: 2 }) : String(v));
 
   return (
     <div className="ds3" data-testid="ds-builder-page">
@@ -317,7 +318,7 @@ export function DatasetBuilder() {
 
         <div className="prev">
           <div className="ds-card meters" data-testid="ds-meters">
-            <div className="meter"><span>Rows</span><b>{p ? p.rows.length.toLocaleString('en-IN') : '…'}</b><i style={cssVars({ '--w': `${rowsPct}%`, '--c': rowsPct >= 100 ? 'var(--danger-text)' : 'var(--bank-primary)' })} /><small>of {LIMITS.rows.toLocaleString('en-IN')}</small></div>
+            <div className="meter"><span>Rows</span><b>{p ? p.rows.length.toLocaleString(bankLocale()) : '…'}</b><i style={cssVars({ '--w': `${rowsPct}%`, '--c': rowsPct >= 100 ? 'var(--danger-text)' : 'var(--bank-primary)' })} /><small>of {LIMITS.rows.toLocaleString(bankLocale())}</small></div>
             <div className="meter"><span>Columns</span><b>{p ? p.fields.length : '…'}</b><i style={cssVars({ '--w': `${Math.min(100, ((p?.fields.length ?? 0) / LIMITS.cols) * 100)}%` })} /><small>of {LIMITS.cols}</small></div>
             <div className="meter"><span>Size</span><b>{p ? sizeText(p.bytes) : '…'}</b><i style={cssVars({ '--w': `${Math.max(1, mbPct)}%`, '--c': mbPct >= 100 ? 'var(--danger-text)' : 'var(--bank-primary)' })} /><small>of 20 MB</small></div>
           </div>
@@ -336,7 +337,7 @@ export function DatasetBuilder() {
             </div>
           </div>
           <div className="ds-card" data-testid="ds-preview">
-            <div className="prev-h"><h3>Preview</h3><span className="muted" style={{ fontSize: 12 }}>{p ? `First ${Math.min(8, p.rows.length)} of ${p.rows.length.toLocaleString('en-IN')} rows` : ''}</span></div>
+            <div className="prev-h"><h3>Preview</h3><span className="muted" style={{ fontSize: 12 }}>{p ? `First ${Math.min(8, p.rows.length)} of ${p.rows.length.toLocaleString(bankLocale())} rows` : ''}</span></div>
             {!p ? <div className="empty-prev">Loading the records…</div>
               : !p.fields.length ? <div className="empty-prev"><b>No fields yet</b>Choose fields on the left to see the rows.</div>
               : !p.rows.length ? <div className="empty-prev"><b>No records match</b>Change the filters to include some rows.</div>

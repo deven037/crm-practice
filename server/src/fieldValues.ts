@@ -33,7 +33,9 @@ function rollup(def: CustomFieldDef, module: CustomFieldModule, record: Row): Fo
   const r = def.rollup;
   if (!r) return null;
   const key = parentKey(module);
-  const children = collectionOf(r.module).all().filter((c) => c[key] === record.id);
+  const valueAt = (c: Row, f: string) => (f in c ? c[f] : c.customFields?.[f]);
+  const children = collectionOf(r.module).all().filter((c) => c[key] === record.id
+    && (!r.where || [valueAt(c, r.where.field)].flat().some((v) => r.where!.values.includes(String(v)))));
   if (r.op === 'count') return children.length;
   const nums = children
     .map((c) => Number(r.field! in c ? c[r.field!] : c.customFields?.[r.field!]))

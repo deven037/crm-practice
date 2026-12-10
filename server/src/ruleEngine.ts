@@ -53,7 +53,7 @@ export function legacyRules(): SetupRule[] {
 
 /** "₹1 Cr", "45 lakh", "2.5L", "10,000", "80%" -> numbers. */
 export function amountOf(text: string): number | null {
-  const m = /(-?[\d,]*\.?\d+)\s*(cr|crore|l|lakh|lac|k|m|mn|million)?\b/i.exec(text.replace(/₹|\$|%/g, ''));
+  const m = /(-?[\d,]*\.?\d+)\s*(cr|crore|l|lakh|lac|k|m|mn|million)?\b/i.exec(text.replace(/\p{Sc}|%/gu, ''));
   if (!m) return null;
   const n = Number(m[1].replace(/,/g, ''));
   if (!Number.isFinite(n)) return null;

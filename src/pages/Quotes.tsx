@@ -15,6 +15,7 @@ import {
   shortDay, validityOf, waitingApproval,
 } from './quotes/quoteLogic';
 import { QuoteFan, QuoteStatusPill, QuoteThumb, ValidityRing } from './quotes/quoteBits';
+import { ExportButton } from '../components/ExportButton';
 
 export const QUOTE_TOOLBOX_LINKS = toolboxLinks('quotes', [{ label: 'Quote settings', to: '/setup/quote-settings' }]);
 
@@ -137,6 +138,7 @@ export function Quotes() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={QUOTE_TOOLBOX_LINKS} />
+          <ExportButton module="quotes" ids={shown.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-quote" onClick={() => navigate('/quotes/new')}>
               <Plus size={16} aria-hidden="true" /> New quote

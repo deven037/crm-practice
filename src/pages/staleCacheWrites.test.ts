@@ -37,6 +37,7 @@ vi.mock('../hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ recor
 vi.mock('../utils/rules', () => ({
   applyAssignmentRule: (...args: unknown[]) => harness.rule(...args),
   getStatusOptions: (_module: string, _field: string, fallback: string[]) => fallback,
+  leadSources: () => ['Web', 'Referral'],
 }));
 vi.mock('../data/store', () => ({
   getAll: (...args: unknown[]) => harness.read(...args),

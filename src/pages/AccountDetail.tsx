@@ -19,6 +19,7 @@ import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { FromLeadLink } from './leads/ConvertLinks';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 import { plural } from './quotes/quoteLogic';
+import { bankLocale } from '../bankFormat';
 
 const STAGE_TONE: Record<string, string> = {
   Qualification: '#2f6fe0',
@@ -135,7 +136,7 @@ export function AccountDetail() {
   const figuresCard = (
     <section className="card acct-figs" aria-label="Key figures">
       <div className="acct-fig"><b title={formatCurrency(account.revenue)}><CountUp value={account.revenue} format={shortMoney} /></b><small>Annual revenue</small></div>
-      <div className="acct-fig"><b><CountUp value={account.employees} format={(n) => Math.round(n).toLocaleString()} /></b><small>Employees</small></div>
+      <div className="acct-fig"><b><CountUp value={account.employees} format={(n) => Math.round(n).toLocaleString(bankLocale())} /></b><small>Employees</small></div>
       <div className="acct-fig"><b><CountUp value={openPipeline(deals)} format={shortMoney} /></b><small>Open pipeline · {openDeals.length} {openDeals.length === 1 ? 'deal' : 'deals'}</small></div>
       <div className="acct-fig"><b><CountUp value={won} format={shortMoney} /></b><small>Won to date</small></div>
     </section>

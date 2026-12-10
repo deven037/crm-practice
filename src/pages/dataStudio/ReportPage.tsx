@@ -10,6 +10,7 @@ import { cssVars, Dialog, GitHubIcon } from './dsUi';
 import { ChartCard } from './ChartView';
 import { chartJson, pythonFor } from './dsCharts';
 import '../../styles/data-studio.css';
+import { bankLocale } from '../../bankFormat';
 
 type Tab = 'overview' | 'stats' | 'quality' | 'log';
 /** The report analysis.py sent back for one run (module 13). */
@@ -220,7 +221,7 @@ export function ReportPage() {
           </div>
         )}
         <section className="ds-card st-card" data-testid="ds-missing">
-          <div className="card-h"><h3>Missing values</h3>{after !== null && <span className="muted" style={{ fontSize: 12 }}>{after.toLocaleString('en-IN')} rows after cleaning</span>}</div>
+          <div className="card-h"><h3>Missing values</h3>{after !== null && <span className="muted" style={{ fontSize: 12 }}>{after.toLocaleString(bankLocale())} rows after cleaning</span>}</div>
           {missingRows.length ? (
             <div className="tw"><table className="tbl">
               <thead><tr><th>Column</th><th className="n">Empty</th><th>Share of rows</th></tr></thead>
@@ -246,7 +247,7 @@ export function ReportPage() {
   }
 
   const keptUntil = run.artifactId && run.completedAt && !run.again
-    ? new Date(Date.parse(run.completedAt) + (config?.artifact_days ?? 90) * 86_400_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(Date.parse(run.completedAt) + (config?.artifact_days ?? 90) * 86_400_000).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
     : null;
 
   return (
@@ -279,7 +280,7 @@ export function ReportPage() {
           <span className="eyebrow">Cleaned dataset</span>
           <div className="file"><span><FileSpreadsheet size={16} aria-hidden="true" /></span>{run.name}-cleaned.csv</div>
           <dl className="kv2">
-            <div><dt>Rows</dt><dd>{before !== null && after !== null ? `${before.toLocaleString('en-IN')} → ${after.toLocaleString('en-IN')}` : run.rows.toLocaleString('en-IN')}</dd></div>
+            <div><dt>Rows</dt><dd>{before !== null && after !== null ? `${before.toLocaleString(bankLocale())} → ${after.toLocaleString(bankLocale())}` : run.rows.toLocaleString(bankLocale())}</dd></div>
             <div><dt>Columns</dt><dd>{run.cols}</dd></div>
             <div><dt>Kept until</dt><dd>{run.again ? 'As first saved' : keptUntil ?? 'Not kept'}</dd></div>
             <div><dt>Where</dt><dd>{run.artifactId ? 'Actions artifact in the repo' : 'Not saved for this run'}</dd></div>

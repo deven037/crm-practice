@@ -27,6 +27,7 @@ function buildLead(body: any): Lead {
     productId: body.productId ?? null,
     campaignId: body.campaignId ?? null,
     layoutName: body.layoutName ?? null,
+    autoFlowId: body.autoFlowId && store.autoFlowProcesses.get(String(body.autoFlowId)) ? String(body.autoFlowId) : null,
     createdAt: new Date().toISOString(),
     customFields: body.customFields,
   };
@@ -41,7 +42,7 @@ export const leadsRouter: Router = crudRouter<Lead>({
   buildUpdate: (body, id) => {
     const existing = store.leads.get(id);
     // Layout is set once at creation and never editable afterward, mirrors Product's sku lock.
-    return { ...buildLead(body), id, layoutName: existing?.layoutName ?? null, createdAt: existing?.createdAt ?? new Date().toISOString() };
+    return { ...buildLead(body), id, layoutName: existing?.layoutName ?? null, autoFlowId: existing?.autoFlowId ?? null, createdAt: existing?.createdAt ?? new Date().toISOString() };
   },
 });
 

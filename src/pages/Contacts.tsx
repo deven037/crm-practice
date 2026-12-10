@@ -13,6 +13,7 @@ import { useToast } from '../components/Toast';
 import { removeRecentViews } from '../hooks/useRecentlyViewed';
 import { classNames, formatDate } from '../utils';
 import { allContactTags, ContactFace, filterByTags, groupContacts, hueStyle, TagPicker } from './contacts/contactBits';
+import { ExportButton } from '../components/ExportButton';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const CONTACT_TOOLBOX_LINKS = toolboxLinks('contacts');
@@ -163,6 +164,7 @@ export function Contacts() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={CONTACT_TOOLBOX_LINKS} />
+          <ExportButton module="contacts" ids={filtered.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-contact" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} /> New contact

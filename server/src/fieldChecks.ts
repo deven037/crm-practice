@@ -4,14 +4,22 @@
  * apply to every save (forms, import, bulk update and the API alike), not only in the browser.
  */
 import { store } from './db.js';
+import { withSystemLists } from './systemLists.js';
+import { useClosedStatuses } from './sla.js';
 import { ApiError } from './errors.js';
 import type { Viewer } from './access.js';
 import {
   CAMPAIGN_STATUSES, COMPUTED_FIELD_TYPES, CustomFieldDef, CustomFieldModule, DEAL_STAGES, LEAD_STATUSES,
-  PageLayout, StatusCodeSet, TICKET_STATUSES,
+  PageLayout, RecordType, StatusCodeSet, TICKET_STATUSES,
 } from './types.js';
 
 type Rec = Record<string, unknown>;
+
+// A ticket status the bank marks "closes the ticket" counts as done for the SLA, like Resolved.
+useClosedStatuses(() => {
+  const set = withSystemLists(store.statusCodeSets.all() as StatusCodeSet[]).find((s) => s.module === 'tickets' && s.field === 'status');
+  return Object.entries(set?.meanings ?? {}).filter(([, m]) => m === 'closed').map(([v]) => v);
+});
 
 /** Values the CRM's own steps set (convert, resolve, close): always allowed next to the bank's list. */
 const BUILT_IN: Record<string, readonly string[]> = {
@@ -23,11 +31,11 @@ const BUILT_IN: Record<string, readonly string[]> = {
   'activities.type': ['Call', 'Meeting', 'Visit', 'Email', 'Note'],
 };
 
-const FIELD_NAMES: Record<string, string> = { status: 'Status', stage: 'Stage', lostReason: 'Lost reason', type: 'Type', outcome: 'Outcome', channel: 'Channel', category: 'Category', rejectReason: 'Reject reason' };
+const FIELD_NAMES: Record<string, string> = { source: 'Source', industry: 'Industry', priority: 'Priority', status: 'Status', stage: 'Stage', lostReason: 'Lost reason', type: 'Type', outcome: 'Outcome', channel: 'Channel', category: 'Category', rejectReason: 'Reject reason' };
 
 /** The values a picklist field may hold, or null when the bank has no list for it. */
 export function allowedValues(module: string, field: string): string[] | null {
-  const list = (store.statusCodeSets.all() as StatusCodeSet[]).find((s) => s.module === module && s.field === field);
+  const list = withSystemLists(store.statusCodeSets.all() as StatusCodeSet[]).find((s) => s.module === module && s.field === field);
   const builtIn = BUILT_IN[`${module}.${field}`];
   if (!list) return builtIn ? [...builtIn] : null;
   return [...new Set([...list.options, ...(builtIn ?? [])])];
@@ -46,7 +54,7 @@ export function checkPicklistValue(module: string, field: string, value: unknown
 
 /** Every picklist field a save sets. Values a record already holds are let through, so old records stay editable. */
 export function checkPicklists(module: string, body: Rec, before?: Rec) {
-  const lists = (store.statusCodeSets.all() as StatusCodeSet[]).filter((s) => s.module === module);
+  const lists = withSystemLists(store.statusCodeSets.all() as StatusCodeSet[]).filter((s) => s.module === module);
   const fields = new Set([...lists.map((s) => s.field), ...Object.keys(BUILT_IN).filter((k) => k.startsWith(`${module}.`)).map((k) => k.split('.')[1])]);
   for (const field of fields) {
     if (!(field in body)) continue;
@@ -79,8 +87,10 @@ export function fitValue(def: CustomFieldDef, v: unknown): { value: unknown } | 
   switch (def.type) {
     case 'number':
     case 'currency': {
-      const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[₹$,\s]/g, '')) : NaN;
-      return Number.isFinite(n) ? { value: n } : { error: `${name} must be a number.` };
+      const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[\p{Sc}\s,]/gu, '')) : NaN;
+      if (!Number.isFinite(n)) return { error: `${name} must be a number.` };
+      const problem = numberProblem(def, n);
+      return problem ? { error: problem } : { value: n };
     }
     case 'checkbox': {
       if (typeof v === 'boolean') return { value: v };
@@ -113,7 +123,9 @@ export function fitValue(def: CustomFieldDef, v: unknown): { value: unknown } | 
     case 'file': {
       if (typeof v !== 'string' && typeof v !== 'number') return { error: `${name} must be text.` };
       const s = String(v);
-      return s.length > 5000 ? { error: `${name} is too long (5,000 characters at most).` } : { value: s };
+      if (s.length > 5000) return { error: `${name} is too long (5,000 characters at most).` };
+      const problem = def.type === 'text' ? textProblem(def, s) : null;
+      return problem ? { error: problem } : { value: s };
     }
     default:
       return { value: v };
@@ -211,4 +223,85 @@ export function applyLayoutRules(module: string, v: Viewer, body: Rec, next: Rec
     const label = (k: string) => defs.find((d) => d.module === module && (d.key === k || d.id === k))?.label ?? k.replace(/Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
     throw new ApiError(422, 'invalid_value', `The layout needs ${missing.map(label).join(', ')}.`, { fields: missing.map((field) => ({ field, message: `${label(field)} is required.` })) });
   }
+}
+
+/* ---------- record types and dependent lists (fix batch 3, findings P8 and P9) ---------- */
+
+/** A record type chosen on New: it must be one of the module's active types. */
+export function checkRecordType(module: string, body: Rec) {
+  const id = body.recordTypeId;
+  if (id === undefined || id === null || id === '') { delete body.recordTypeId; return; }
+  const rt = (store.recordTypes.all() as RecordType[]).find((r) => r.id === id);
+  if (!rt || rt.module !== module || rt.active === false) throw problem('That record type is not one this module offers. Pick one from the list.', 'recordTypeId');
+}
+
+/** Where a list's value sits on a record of this module: its own field, and custom picklists using it. */
+function placesOf(module: string, set: StatusCodeSet): { label: string; get: (r: Rec) => unknown }[] {
+  const out: { label: string; get: (r: Rec) => unknown }[] = [];
+  if (set.module === module) out.push({ label: FIELD_NAMES[set.field] ?? set.field, get: (r) => r[set.field] });
+  for (const d of store.customFieldDefs.all() as CustomFieldDef[]) {
+    if (d.module === module && d.listId === set.id) out.push({ label: d.label, get: (r) => (r.customFields as Rec | undefined)?.[d.key] });
+  }
+  return out;
+}
+const valuesAt = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []);
+
+/**
+ * Values offered only on some record types stay on those types, and a list that depends on another
+ * takes only the values its parent value allows. Checked on every save, so import and the API hold
+ * to it as well as the forms.
+ */
+export function checkListRules(module: string, next: Rec, before?: Rec) {
+  const sets = withSystemLists(store.statusCodeSets.all() as StatusCodeSet[]);
+  const rtId = (next.recordTypeId ?? before?.recordTypeId) as string | undefined;
+  const rt = rtId ? (store.recordTypes.all() as RecordType[]).find((r) => r.id === rtId) : undefined;
+  const changed = (get: (r: Rec) => unknown) => !before || JSON.stringify(get(before)) !== JSON.stringify(get(next));
+  for (const set of sets) {
+    for (const place of placesOf(module, set)) {
+      const vals = valuesAt(place.get(next));
+      if (!vals.length || !changed(place.get)) continue;
+      if (rt && set.recordTypes) {
+        const off = vals.find((v) => set.recordTypes![v] && !set.recordTypes![v].includes(rt.id));
+        if (off) throw problem(`"${off}" is not offered on ${rt.name} records. Pick another ${place.label.toLowerCase()}.`, place.label);
+      }
+      if (set.dependsOn) {
+        const parent = sets.find((s) => s.id === set.dependsOn!.setId);
+        if (!parent) continue;
+        const parentVals = placesOf(module, parent).flatMap((p) => valuesAt(p.get(next)));
+        if (!parentVals.length) continue;
+        const allowed = new Set(parentVals.flatMap((pv) => set.dependsOn!.map[pv] ?? set.options));
+        const off = vals.find((v) => !allowed.has(v));
+        if (off) throw problem(`"${off}" does not go with ${parentVals.join(', ')}. Pick a ${place.label.toLowerCase()} that fits it.`, place.label);
+      }
+    }
+  }
+}
+
+/* ---------- value rules of a field (fix batch 3, F10) ---------- */
+
+/** What is wrong with a text value under the field's rules, or null. Shared wording with the forms. */
+export function textProblem(def: Pick<CustomFieldDef, 'label' | 'rules'>, s: string): string | null {
+  const r = def.rules;
+  if (!r || s === '') return null;
+  if (r.minLength !== undefined && s.length < r.minLength) return `${def.label} needs at least ${r.minLength} characters.`;
+  if (r.maxLength !== undefined && s.length > r.maxLength) return `${def.label} takes at most ${r.maxLength} characters.`;
+  if (r.pattern) {
+    let re: RegExp | null = null;
+    try { re = new RegExp(r.pattern); } catch { re = null; }
+    if (re && !re.test(s)) return `${def.label} must be ${r.patternLabel || 'in the set format'}.`;
+  }
+  return null;
+}
+
+/** What is wrong with a number under the field's rules, or null. */
+export function numberProblem(def: Pick<CustomFieldDef, 'label' | 'rules'>, n: number): string | null {
+  const r = def.rules;
+  if (!r) return null;
+  if (r.min !== undefined && n < r.min) return `${def.label} must be ${r.min} or more.`;
+  if (r.max !== undefined && n > r.max) return `${def.label} must be ${r.max} or less.`;
+  if (r.decimals !== undefined) {
+    const places = (String(n).split('.')[1] ?? '').length;
+    if (places > r.decimals) return r.decimals === 0 ? `${def.label} must be a whole number.` : `${def.label} takes at most ${r.decimals} digits after the point.`;
+  }
+  return null;
 }

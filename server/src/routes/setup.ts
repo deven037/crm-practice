@@ -1,3 +1,4 @@
+import { withSystemLists } from '../systemLists.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { backfillAutoNumbers } from '../fieldValues.js';
 import { Router } from 'express';
@@ -37,7 +38,8 @@ setupRouter.use(requireAuth, requireRole('admin'));
 const KEEP_VERSIONS = 20;
 const revision = z.object({ revision: z.string().min(1) });
 
-const liveDigest = () => createHash('sha256').update(stableJson(liveSettings())).digest('hex');
+// The stored lists only: standard lists added in code must not make an open draft look out of date.
+const liveDigest = () => createHash('sha256').update(stableJson({ ...liveSettings(), statusCodeSets: store.statusCodeSets.all() })).digest('hex');
 
 function currentRevision() {
   return store.setupDrafts.get('draft')?.revision ?? `published-${store.setupVersions.all()[0]?.number ?? 0}-${liveDigest()}`;
@@ -49,7 +51,9 @@ function checkRevision(expected: string) {
 
 /** The settings being edited: the draft when there is one, otherwise what is live. */
 export function workingSettings(): SetupSnapshot {
-  return store.setupDrafts.get('draft')?.settings ?? liveSettings();
+  const draft = store.setupDrafts.get('draft')?.settings;
+  // A draft started before a standard list existed gets it too (fix batch 3, P4).
+  return draft ? { ...draft, statusCodeSets: withSystemLists(draft.statusCodeSets) } : liveSettings();
 }
 
 function saveDraft(settings: SetupSnapshot, by: string): SetupDraft {
@@ -147,6 +151,7 @@ setupRouter.post('/publish', validateBody(revision.extend({ note: z.string().tri
   if (draft.baseDigest !== liveDigest()) {
     throw conflict('published_settings_changed', 'The live setup changed after this draft was started. Discard the draft and make the changes again.');
   }
+  draft.settings = workingSettings();
   const errors = checkSnapshot(draft.settings).filter((p) => p.level === 'error');
   if (errors.length) throw new ApiError(422, 'setup_problems', `Fix ${errors.length} problem${errors.length === 1 ? '' : 's'} before publishing.`, errors);
 

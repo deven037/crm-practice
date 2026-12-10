@@ -1,9 +1,10 @@
 import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Download, Plus, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { bulkMessage, getAll, getAllSync, removeEach, saveEach, upsert } from '../data/store';
-import { Account, Contact, Deal, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, Role, User } from '../types';
+import { Account, Contact, Deal, Lead, LeadStatus, LEAD_STATUSES, Role, User } from '../types';
+import { leadSources } from '../utils/rules';
 import { Modal } from '../components/Modal';
 import { Select } from '../components/Select';
 import { ContextMenu } from '../components/ContextMenu';
@@ -14,13 +15,14 @@ import { ToolBoxMenu } from '../components/ToolBoxMenu';
 import { SkeletonRows } from '../components/Spinner';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
-import { downloadCsv, formatDate } from '../utils';
+import { iCan } from '../auth/myAccess';
 import { applyAssignmentRule, getStatusOptions } from '../utils/rules';
 import { convertLead, LeadConvertWizard, newWizard, WizardState } from './leads/LeadConvertWizard';
 import { StatusPicker, statusClass, toggleStatus } from './leads/StatusPicker';
 import { LeadsPagination } from './leads/LeadsPagination';
 import { LeadsTable, SortKey } from './leads/LeadsTable';
 import { beginOnce, canCreateLeads, canExportLeads, clearSelection } from './leads/leadsGuards';
+import { ExportButton } from '../components/ExportButton';
 
 type SortDir = 'asc' | 'desc';
 
@@ -202,13 +204,6 @@ export function Leads() {
     load();
   };
 
-  const exportCsv = () => {
-    downloadCsv('leads-export.csv', [
-      ['Name', 'Company', 'Email', 'Phone', 'Status', 'Source', 'Owner', 'Value', 'Created'],
-      ...filtered.map((l) => [l.name, l.company, l.email, l.phone, l.status, l.source, ownerName(l.ownerId), l.value, formatDate(l.createdAt)]),
-    ]);
-    toast.push('info', `Exported ${filtered.length} leads to CSV.`);
-  };
 
   const openWizard = (lead: Lead) => {
     if (lead.status === 'Converted') {
@@ -262,11 +257,7 @@ export function Leads() {
             </button>
           )}
           <ToolBoxMenu links={LEAD_TOOLBOX_LINKS} />
-          {canExportLeads(user?.role) && (
-            <button className="btn" onClick={exportCsv} data-testid="export-csv-btn">
-              <Download size={16} /> Export CSV
-            </button>
-          )}
+          {canExportLeads(user?.role) && <ExportButton module="leads" ids={filtered.map((l) => l.id)} label="Export CSV" />}
           {canCreateLeads(user?.role) && (
             <button className="btn btn-primary leads-primary" data-testid="new-lead-btn" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} /> New lead
@@ -339,7 +330,7 @@ export function Leads() {
         <div className={`lead-filter${sourceFilter ? ' set' : ''}`}>
           <Select
             value={sourceFilter}
-            options={[{ value: '', label: 'Any source' }, ...LEAD_SOURCES.map((source) => ({ value: source, label: source }))]}
+            options={[{ value: '', label: 'Any source' }, ...leadSources().map((source) => ({ value: source, label: source }))]}
             onChange={(v) => {
               setSourceFilter(v);
               resetPaging();
@@ -402,6 +393,7 @@ export function Leads() {
             sortKey={sortKey}
             sortDir={sortDir}
             ownerName={ownerName}
+            selectable={iCan(user, 'leads', 'edit') || iCan(user, 'leads', 'delete')}
             onToggleSort={toggleSort}
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={(id) => setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]))}
@@ -442,15 +434,21 @@ export function Leads() {
       {mode === 'table' && selected.length > 0 && (
         <div className="bulk-bar lead-bulk" data-testid="bulk-bar" role="status" aria-live="polite">
           <span>{selected.length} selected</span>
-          <button className="btn" onClick={() => setAssignOpen(true)}>
-            Assign owner
-          </button>
-          <button className="btn" data-testid="mass-update-btn" onClick={() => setMassUpdateOpen(true)}>
-            Mass update
-          </button>
-          <button className="btn btn-danger" onClick={bulkDelete}>
-            Delete
-          </button>
+          {iCan(user, 'leads', 'edit') && (
+            <>
+              <button className="btn" onClick={() => setAssignOpen(true)}>
+                Assign owner
+              </button>
+              <button className="btn" data-testid="mass-update-btn" onClick={() => setMassUpdateOpen(true)}>
+                Mass update
+              </button>
+            </>
+          )}
+          {iCan(user, 'leads', 'delete') && (
+            <button className="btn btn-danger" onClick={bulkDelete}>
+              Delete
+            </button>
+          )}
           <button className="btn lead-bulk-clear" aria-label="Clear selection" onClick={() => setSelected([])}>
             ✕
           </button>
@@ -504,7 +502,7 @@ export function Leads() {
           fields={[
             // Converted is not a status to set: it happens through Convert lead (finding K2).
             { key: 'status', label: 'Status', options: getStatusOptions('leads', 'status', LEAD_STATUSES).filter((s) => s !== 'Converted').map((s) => ({ value: s, label: s })) },
-            { key: 'source', label: 'Source', options: LEAD_SOURCES.map((s) => ({ value: s, label: s })) },
+            { key: 'source', label: 'Source', options: leadSources().map((s) => ({ value: s, label: s })) },
             { key: 'ownerId', label: 'Owner', options: ownerOptions },
           ]}
           onApply={applyMassUpdate}

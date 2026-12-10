@@ -18,6 +18,8 @@ import {
   runWindow, statsFor, STATUSES, totals,
 } from './campaigns/campaignLogic';
 import { CampaignStatusPill, ChannelChip } from './campaigns/campaignBits';
+import { bankLocale } from '../bankFormat';
+import { ExportButton } from '../components/ExportButton';
 
 export const CAMPAIGN_TOOLBOX_LINKS = toolboxLinks('campaigns');
 
@@ -103,6 +105,7 @@ export function Campaigns() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={CAMPAIGN_TOOLBOX_LINKS} />
+          <ExportButton module="campaigns" ids={visible.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-campaign" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} aria-hidden="true" /> New campaign
@@ -114,7 +117,7 @@ export function Campaigns() {
       {!loading && !failed && (
         <section className="cp-hero" data-testid="campaign-return">
           <div className="cp-hero-t">
-            <span className="cp-hlab">{since ? `All campaigns since ${new Date(since).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : 'All campaigns'}</span>
+            <span className="cp-hlab">{since ? `All campaigns since ${new Date(since).toLocaleDateString(bankLocale(), { month: 'short', year: 'numeric' })}` : 'All campaigns'}</span>
             <div className="cp-ret"><b>{sum.roi === null ? '—' : `${sum.roi.toFixed(1)}×`}</b><span>{sum.roi === null ? 'nothing spent yet' : 'back for every rupee spent'}</span></div>
             <p>
               {sum.spent

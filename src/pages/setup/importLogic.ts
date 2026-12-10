@@ -27,7 +27,12 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-export interface Target { key: string; label: string; type: string; required?: boolean; custom?: boolean }
+export interface Target {
+  key: string; label: string; type: string; required?: boolean; custom?: boolean;
+  /** The values a list field takes (its Setup list): anything else is a problem, not a new value. */
+  choices?: string[];
+}
+export type ImportValue = string | number | boolean | string[];
 
 const SYNONYMS: Record<string, string[]> = {
   name: ['full name', 'customer name', 'contact name', 'lead name', 'account name', 'company name'],
@@ -73,7 +78,7 @@ export function autoMatch(columns: string[], targets: Target[]): { field: string
 export interface RowProblem { row: number; field: string; message: string }
 
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-const asNumber = (v: string) => Number(v.replace(/[₹$,\s]/g, ''));
+const asNumber = (v: string) => Number(v.replace(/[\p{Sc}\s,]/gu, '').replace(/^(Rs\.?|INR|USD)/i, ''));
 const asDate = (v: string) => {
   const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v);
   const d = m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : new Date(v);
@@ -81,9 +86,20 @@ const asDate = (v: string) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
-/** One row as field values, or the problems that stop it. Row numbers count the header as row 1. */
-export function readRow(cells: string[], mapping: string[], targets: Target[], rowNumber: number): { values: Record<string, string | number>; problems: RowProblem[] } {
-  const values: Record<string, string | number> = {};
+const YES = ['yes', 'y', 'true', '1', 'ticked', 'checked'];
+const NO = ['no', 'n', 'false', '0', 'unticked', ''];
+const pad = (n: number) => String(n).padStart(2, '0');
+/** A date as the forms keep it: year-month-day, no time. */
+const plainDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** The list's own spelling of a value, matched without regard to case. */
+const inList = (v: string, choices: string[]) => choices.find((c) => c.toLowerCase() === v.toLowerCase());
+
+/**
+ * One row as field values, or every problem that stops it (fix batch 3, U4: list values must be in the
+ * list, tick-boxes take yes or no, dates are kept as plain dates). Row numbers count the header as row 1.
+ */
+export function readRow(cells: string[], mapping: string[], targets: Target[], rowNumber: number): { values: Record<string, ImportValue>; problems: RowProblem[] } {
+  const values: Record<string, ImportValue> = {};
   const problems: RowProblem[] = [];
   mapping.forEach((key, i) => {
     if (!key) return;
@@ -95,9 +111,24 @@ export function readRow(cells: string[], mapping: string[], targets: Target[], r
       if (!Number.isFinite(n)) problems.push({ row: rowNumber, field: t.label, message: `"${v}" is not a number` });
       else values[key] = n;
     } else if (t.type === 'date') {
-      const d = asDate(v);
-      if (!d) problems.push({ row: rowNumber, field: t.label, message: `"${v}" is not a date` });
-      else values[key] = d.toISOString();
+      const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+      const d = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])) : asDate(v);
+      if (!d || (iso && d.getDate() !== Number(iso[3]))) problems.push({ row: rowNumber, field: t.label, message: `"${v}" is not a date` });
+      else values[key] = plainDay(d);
+    } else if (t.type === 'checkbox') {
+      const s = v.toLowerCase();
+      if (YES.includes(s)) values[key] = true;
+      else if (NO.includes(s)) values[key] = false;
+      else problems.push({ row: rowNumber, field: t.label, message: `"${v}" is not yes or no` });
+    } else if (t.type === 'multi' && t.choices) {
+      const parts = v.split(/[;,|]/).map((s) => s.trim()).filter(Boolean);
+      const off = parts.filter((p) => !inList(p, t.choices!));
+      if (off.length) problems.push({ row: rowNumber, field: t.label, message: `"${off.join('", "')}" ${off.length === 1 ? 'is' : 'are'} not in the list` });
+      else values[key] = parts.map((p) => inList(p, t.choices!)!);
+    } else if (t.choices) {
+      const hit = inList(v, t.choices);
+      if (!hit) problems.push({ row: rowNumber, field: t.label, message: `"${v}" is not in the list (${t.choices.slice(0, 4).join(', ')}${t.choices.length > 4 ? '…' : ''})` });
+      else values[key] = hit;
     } else if (key === 'email' && !isEmail(v)) {
       problems.push({ row: rowNumber, field: t.label, message: `"${v}" is not an email address` });
     } else values[key] = v;
@@ -109,7 +140,7 @@ export function readRow(cells: string[], mapping: string[], targets: Target[], r
 }
 
 /** The existing record a row looks like: same email, or same phone digits, or same name and company. */
-export function findExisting<T extends { id: string; email?: string; phone?: string; name?: string; company?: string }>(values: Record<string, string | number>, rows: T[]): T | undefined {
+export function findExisting<T extends { id: string; email?: string; phone?: string; name?: string; company?: string }>(values: Record<string, ImportValue>, rows: T[]): T | undefined {
   const email = String(values.email ?? '').toLowerCase();
   const phone = String(values.phone ?? '').replace(/\D/g, '');
   const name = String(values.name ?? '').toLowerCase();
@@ -117,4 +148,29 @@ export function findExisting<T extends { id: string; email?: string; phone?: str
     (email && r.email?.toLowerCase() === email) ||
     (phone.length >= 7 && (r.phone ?? '').replace(/\D/g, '') === phone) ||
     (!email && !phone && name && r.name?.toLowerCase() === name && String(values.company ?? '').toLowerCase() === (r.company ?? '').toLowerCase()));
+}
+
+/** How a row is matched to a record already in the CRM, in words for the check box (fix batch 3, U5). */
+export function matchedBy(module: string): string {
+  if (module === 'accounts' || module === 'products') return 'same name';
+  if (module === 'deals') return 'same name';
+  if (module === 'tickets') return 'same subject and requester';
+  return 'same email or phone, or same name and company';
+}
+
+/**
+ * Rows that repeat an earlier row of the same file (fix batch 3, U5): the first one comes in, the
+ * others are listed with the row they repeat.
+ */
+export function repeatsInFile<R extends { values: Record<string, ImportValue>; row: number }>(rows: R[], key: (v: Record<string, ImportValue>) => string): Map<number, number> {
+  const seen = new Map<string, number>();
+  const out = new Map<number, number>();
+  for (const r of rows) {
+    const k = key(r.values);
+    if (!k) continue;
+    const first = seen.get(k);
+    if (first !== undefined) out.set(r.row, first);
+    else seen.set(k, r.row);
+  }
+  return out;
 }

@@ -16,18 +16,20 @@ import { isDone } from '../sla.js';
 
 export const usersRouter = Router();
 
-usersRouter.get('/', requireAuth, requireRole('admin', 'rep'), asyncRoute(async (req, res) => {
+// Names and roles of the bank's people: everyone signed in gets them (bootstrap already does; finding R4).
+usersRouter.get('/', requireAuth, asyncRoute(async (req, res) => {
   const result = await listRecords<User>('users', req.query as any);
   res.json({ ...result, data: result.data.map(publicUser) });
 }));
 
-usersRouter.get('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+usersRouter.get('/:id', requireAuth, (req, res) => {
   const user = store.users.get(req.params.id);
   if (!user) throw notFound('User');
   res.json(publicUser(user));
 });
 
-usersRouter.post('/', requireAuth, requireRole('admin', 'rep'), validateBody(userCreateSchema), (req, res) => {
+// Adding people is an admin's job: a rep could otherwise make themselves an admin (fix batch 3).
+usersRouter.post('/', requireAuth, requireRole('admin'), validateBody(userCreateSchema), (req, res) => {
   const body = req.body as z.infer<typeof userCreateSchema>;
   const email = body.email.trim().toLowerCase();
   if (store.users.all().some((u) => u.email.toLowerCase() === email)) {
@@ -80,14 +82,15 @@ usersRouter.put(
   '/:id',
   requireAuth,
   (req, _res, next) => {
-    if (req.user!.id === req.params.id || ['admin', 'rep'].includes(req.user!.role)) return next();
+    if (req.user!.id === req.params.id || req.user!.role === 'admin') return next();
     throw forbidden();
   },
   validateBody(userUpdateSchema),
   (req, res) => {
     const existing = store.users.get(req.params.id);
     if (!existing) throw notFound('User');
-    const isPrivileged = ['admin', 'rep'].includes(req.user!.role);
+    // Only an admin changes someone's sign-in tier or switches them off; people edit their own name and phone.
+    const isPrivileged = req.user!.role === 'admin';
     const body = req.body as { name: string; email: string; phone?: string; role?: User['role']; active?: boolean };
     const updated = store.users.update(req.params.id, {
       name: body.name,
@@ -188,7 +191,7 @@ usersRouter.post('/:id/handover', requireAuth, requireRole('admin'), validateBod
 });
 
 /** Deactivating can hand the person's open work over in the same step ({ handoverTo }). */
-usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin'), (req, res) => {
   const user = store.users.get(req.params.id);
   if (!user) throw notFound('User');
   const handoverTo = typeof req.body?.handoverTo === 'string' && req.body.handoverTo ? req.body.handoverTo : undefined;
@@ -201,7 +204,7 @@ usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin', 'rep'),
 
 // DELETE /api/users/:id?reassignTo=<userId> — 409 with owned-record counts if the
 // user owns Leads/Accounts/Deals and no reassignTo is given; self-delete is blocked.
-usersRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+usersRouter.delete('/:id', requireAuth, requireRole('admin'), (req, res) => {
   const target = store.users.get(req.params.id);
   if (!target) throw notFound('User');
   if (target.id === req.user!.id) throw forbidden('You cannot delete your own account.');

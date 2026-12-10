@@ -5,6 +5,7 @@ import { env } from '../env.js';
 import { newId, store } from '../db.js';
 import { ApiError, forbidden, notFound, unauthorized } from '../errors.js';
 import { requireAuth } from '../middleware/auth.js';
+import { levelOf, viewerOf } from '../access.js';
 import { analysisLimiter } from '../middleware/rateLimiter.js';
 import { validateBody } from '../middleware/validate.js';
 import { getBankStore } from '../tenancy.js';
@@ -228,6 +229,14 @@ analysisRouter.post('/jobs/:id/result', requireWorkflow, express.json({ limit: '
 /* ---------- signed-in calls ---------- */
 
 analysisRouter.use(requireAuth);
+// Data Studio follows the role's Data Studio row (fix batch 3, S9): View to open it, Create to save
+// datasets and send runs.
+analysisRouter.use((req, _res, next) => {
+  const v = viewerOf(req.user!);
+  if (levelOf(v, 'dataStudio', 'view') === 'none') return next(forbidden('Your role does not use Data Studio.'));
+  if (req.method === 'POST' && /^\/(recipes|jobs)\/?$/.test(req.path) && levelOf(v, 'dataStudio', 'create') === 'none') return next(forbidden('Your role can look at Data Studio but not send work to it.'));
+  next();
+});
 /** This router reads its own bodies (app.ts): small JSON for everything but a dataset. */
 const smallJson = express.json({ limit: '200kb' });
 

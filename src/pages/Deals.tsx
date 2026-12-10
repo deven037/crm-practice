@@ -19,6 +19,7 @@ import { CloseFilter, CLOSE_FILTERS, daysUntil, dueInfo, filterPipeline, isOpenS
 import {
   bankStages, celebrate, ChanceRing, DealRow, ForecastCards, hueStyle, LostReasonDialog, MiniCrest, movedDeal, PhoneBoard, Runway, RunwayList, StageBoard,
 } from './deals/dealBits';
+import { ExportButton } from '../components/ExportButton';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const DEAL_TOOLBOX_LINKS = toolboxLinks('deals');
@@ -176,6 +177,7 @@ export function Deals() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={DEAL_TOOLBOX_LINKS} />
+          <ExportButton module="deals" ids={shown.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-deal" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} /> New deal

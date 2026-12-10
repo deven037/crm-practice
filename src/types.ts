@@ -39,6 +39,8 @@ export interface Lead {
   /** Which Page Layout this record was created with — set once at creation, never editable
    * afterward. Lets rule/AutoFlow conditions reference "Layout" against real record data instead
    * of a runtime-only signal, so they still evaluate correctly on later edits. */
+  /** The AutoFlow process it was made through (fix batch 3, U8). */
+  autoFlowId?: string | null;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null | string[]>;
   /** Set by the server when the lead is converted: what it became. */
@@ -476,6 +478,22 @@ export const COMPUTED_FIELD_TYPES: CustomFieldType[] = ['formula', 'rollup', 'au
 
 export type FieldAccess = 'edit' | 'read' | 'masked' | 'hidden';
 
+/** Checks on what a text, number or money field takes (fix batch 3, F10). */
+export interface FieldValueRules {
+  /** A regular expression the whole value must match, e.g. PAN ^[A-Z]{5}[0-9]{4}[A-Z]$ */
+  pattern?: string;
+  /** How the pattern is named in messages, e.g. "a PAN like ABCDE1234F". */
+  patternLabel?: string;
+  minLength?: number;
+  maxLength?: number;
+  /** Most digits after the point (0 for whole numbers). */
+  decimals?: number;
+  min?: number;
+  max?: number;
+}
+/** What a lookup may point to: a module's records, or people (fix batch 3, F9). */
+export type LookupTarget = CustomFieldModule | 'users';
+
 export interface CustomFieldDef {
   id: string;
   module: CustomFieldModule;
@@ -486,9 +504,11 @@ export interface CustomFieldDef {
   required: boolean;
   createdAt: string;
   listId?: string;
-  target?: CustomFieldModule;
+  target?: LookupTarget;
+  /** Text, number and money fields: what they take (fix batch 3, F10). */
+  rules?: FieldValueRules;
   formula?: string;
-  rollup?: { module: CustomFieldModule; op: 'count' | 'sum' | 'min' | 'max' | 'avg'; field?: string };
+  rollup?: { module: CustomFieldModule; op: 'count' | 'sum' | 'min' | 'max' | 'avg'; field?: string; where?: { field: string; values: string[] } | null };
   autoFormat?: string;
   help?: string;
   recordTypes?: string[];
@@ -612,8 +632,10 @@ export interface AutoFlowNodeData {
   fieldKeys?: string[];
   /** 'state' nodes only — calls into rules.ts rather than reimplementing dedupe/assignment. */
   action?: 'dedupe' | 'assign' | null;
-  /** 'wait' nodes only — meaningful once a runtime engine (future work) exists. */
+  /** 'wait' nodes only: the run adds a follow-up task due this long after the record is made. */
   waitMinutes?: number;
+  /** 'state' nodes with the assign action: a person the flow always gives the record to (else the assignment rules decide). */
+  assignTo?: string | null;
   /** 'decision' nodes only — single true/false branch. */
   condition?: AutoFlowCondition;
 }
@@ -728,7 +750,7 @@ export interface DedupeRule {
 }
 
 /** Fields whose options are safe to reconfigure — never Ticket/Quote status, which have protected transition maps. */
-export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes';
+export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes' | 'accounts' | 'tasks';
 
 export interface StatusCodeSet {
   id: string;
@@ -738,7 +760,11 @@ export interface StatusCodeSet {
   options: string[];
   isSystem: boolean;
   colors?: Record<string, string>;
-  meanings?: Record<string, 'won' | 'lost'>;
+  meanings?: Record<string, 'won' | 'lost' | 'closed'>;
+  /** Values the CRM's own steps rely on: they stay in the list under the same name. */
+  locked?: string[];
+  /** Draft only: values renamed since the last publish (live name -> new name) and whether records move. */
+  renames?: Record<string, { to: string; move: boolean }>;
   recordTypes?: Record<string, string[]>;
   dependsOn?: { setId: string; map: Record<string, string[]> } | null;
 }

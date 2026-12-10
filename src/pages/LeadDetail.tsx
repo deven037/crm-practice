@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Mail, Pencil, Phone, Trash2 } from 'lucide-react';
 import { getAllSync, getById, removeMany, upsert } from '../data/store';
-import { Account, Campaign, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, Product, User } from '../types';
+import { Account, AutoFlowProcess, Campaign, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, Product, User } from '../types';
+import { leadSources } from '../utils/rules';
 import { apiFetch } from '../data/apiFetch';
 import { convertLead, LeadConvertWizard, newWizard, WizardState } from './leads/LeadConvertWizard';
 import { BecameBar } from './leads/ConvertLinks';
@@ -195,6 +196,10 @@ export function LeadDetail() {
       <dd data-testid="lead-campaign">{campaign ? <Link to={`/campaigns/${campaign.id}`}>{campaign.name}</Link> : '—'}</dd>
       <dt>Page layout</dt>
       <dd>{lead.layoutName || '—'}</dd>
+      {lead.autoFlowId && (<>
+        <dt>Made through</dt>
+        <dd data-testid="lead-autoflow">{getAllSync<AutoFlowProcess>('autoFlowProcesses').find((p) => p.id === lead.autoFlowId)?.name ?? 'An AutoFlow process'} (AutoFlow)</dd>
+      </>)}
       <dt>Created</dt>
       <dd>{formatDate(lead.createdAt)}</dd>
       <CustomFieldsSection module="leads" target="detail" mode="view" values={lead.customFields ?? {}} />
@@ -252,7 +257,7 @@ export function LeadDetail() {
             <span className="field-label">Source</span>
             <Select
               value={draft.source}
-              options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
+              options={leadSources().map((s) => ({ value: s, label: s }))}
               onChange={(v) => setDraft({ ...draft, source: v })}
             />
           </div>

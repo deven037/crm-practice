@@ -7,6 +7,7 @@ import { money, moneyShort, plural } from '../quotes/quoteLogic';
 import { Face, typeStyle } from '../activity/activityBits';
 import { activityType } from '../activity/activityLogic';
 import { DayItem, MonthSeries, NEED_KINDS, NeedItem, NeedKind, niceStep, TeamRow } from './dashLogic';
+import { bankLocale, bankTimeZone } from '../../bankFormat';
 
 export const hue = (c: string) => ({ '--c': c }) as CSSProperties;
 
@@ -302,7 +303,7 @@ export function Delta({ change, unit = 'vs the period before' }: { change: numbe
 
 // ---------- your day ----------
 export function DayList({ items, nowIndex, untimed, now = Date.now() }: { items: DayItem[]; nowIndex: number; untimed: number; now?: number }) {
-  const t = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const t = new Date(now).toLocaleTimeString(bankLocale(), { timeZone: bankTimeZone(), hour: '2-digit', minute: '2-digit' });
   if (!items.length) {
     return (
       <div className="db-empty-s"><b>A clear day</b>{untimed ? `${plural(untimed, 'task')} due today with no time set.` : 'Meetings and tasks with a time show here.'}</div>

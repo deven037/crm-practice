@@ -44,17 +44,30 @@ export function viewerOf(user: { id: string; role: Role }): Viewer {
 
 const BASE: Record<Role, ModuleScopes> = {
   admin: { view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'all' },
-  rep: { view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'none' },
+  // A rep deletes only their own records unless the bank says otherwise (fix batch 3, S9).
+  rep: { view: 'all', create: 'all', edit: 'all', delete: 'own', export: 'none' },
   viewer: { view: 'all', create: 'none', edit: 'none', delete: 'none', export: 'none' },
 };
 
-/** The person's level for one module and action. A role can never give more than its sign-in tier allows. */
+const ORDER: ScopeLevel[] = ['none', 'own', 'branch', 'all'];
+const lower = (a: ScopeLevel, b: ScopeLevel) => (ORDER.indexOf(a) <= ORDER.indexOf(b) ? a : b);
+
+/** Rows of the role matrix that are not record modules of their own. Meetings follow Tasks. */
+export const SCOPE_ROW: Record<string, string> = { meetings: 'tasks' };
+
+/**
+ * The person's level for one module and action. A role can never give more than its sign-in tier
+ * allows, and never lets someone change or export what they cannot see (View None with Edit All
+ * means no edit: finding S9).
+ */
 export function levelOf(v: Viewer, module: string, action: ScopeAction): ScopeLevel {
+  const row = SCOPE_ROW[module] ?? module;
   const role = store.roleDefs.get(v.roleId) as RoleDef | undefined;
   const base = BASE[role?.baseRole ?? v.role] ?? BASE[v.role];
-  const set = role?.scopes?.[module]?.[action] ?? base[action];
+  const raw = (a: ScopeAction) => role?.scopes?.[row]?.[a] ?? base[a];
   // The tier still decides what is possible at all (e.g. a viewer never edits).
-  return BASE[v.role][action] === 'none' ? 'none' : set;
+  if (BASE[v.role][action] === 'none') return 'none';
+  return action === 'view' ? raw('view') : lower(raw(action), raw('view'));
 }
 
 type Rec = { id: string; ownerId?: string | null; accountId?: string | null } & Record<string, unknown>;
@@ -103,8 +116,8 @@ export function activityVisible(v: Viewer, a: { recordModule?: string | null; re
 
 export function fieldAccess(v: Viewer, def: CustomFieldDef): FieldAccess {
   const set = def.access?.[v.roleId];
-  if (set) return set;
-  return COMPUTED_FIELD_TYPES.includes(def.type) ? 'read' : 'edit';
+  if (set) return set === 'edit' && v.role === 'viewer' ? 'read' : set;
+  return COMPUTED_FIELD_TYPES.includes(def.type) || v.role === 'viewer' ? 'read' : 'edit';
 }
 
 export function mask(value: unknown): string {

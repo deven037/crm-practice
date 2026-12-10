@@ -65,7 +65,9 @@ describe('picklists come from the bank, not a fixed server list', () => {
 
   it('moves a ticket to a status the bank added', async () => {
     await setup((s) => {
-      s.statusCodeSets.push({ id: 'status-fc-ticket', module: 'tickets', field: 'status', name: 'Ticket Status', options: ['New', 'Open', 'In Progress', 'Waiting on bank', 'Resolved', 'Closed'], isSystem: false });
+      // Ticket Status is a standard list now (fix batch 3): the bank adds its value to it.
+      const list = s.statusCodeSets.find((x: { module: string; field: string }) => x.module === 'tickets' && x.field === 'status');
+      list.options.splice(4, 0, 'Waiting on bank');
     }, 'Waiting on bank');
     const t = await call('POST', '/tickets', { subject: 'FC ticket', requester: 'Kavya', priority: 'Low', status: 'Open' });
     assert.equal(t.status, 201, JSON.stringify(t.body));

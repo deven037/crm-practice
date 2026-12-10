@@ -1,5 +1,7 @@
 import type { SlaClock, SlaConfig, SlaRules, Ticket, TicketPriority, TicketStatus } from '../../types';
 import { TICKET_DONE } from '../../types';
+import { getAllSync } from '../../data/store';
+import type { StatusCodeSet } from '../../types';
 
 /*
  * SLA time for tickets. A copy of server/src/sla.ts (the server writes the due times; the
@@ -101,7 +103,14 @@ export function addSlaMinutes(startMs: number, minutes: number, clock: SlaClock,
   return t;
 }
 
-export const isDone = (status: TicketStatus) => TICKET_DONE.includes(status);
+/** Statuses the bank marks as closing a ticket (Setup › Picklists), next to Resolved and Closed. */
+export function closedByBank(): string[] {
+  try {
+    const set = getAllSync<StatusCodeSet>('statusCodeSets').find((s) => s.module === 'tickets' && s.field === 'status');
+    return Object.entries(set?.meanings ?? {}).filter(([, m]) => m === 'closed').map(([v]) => v);
+  } catch { return []; }
+}
+export const isDone = (status: TicketStatus) => TICKET_DONE.includes(status) || closedByBank().includes(status);
 export const pauses = (status: TicketStatus, rules: SlaRules) => !isDone(status) && rules.pauseStatuses.includes(status);
 
 /** Due times worked out from when the ticket was raised, its priority and the time it has spent paused. */

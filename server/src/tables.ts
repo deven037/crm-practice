@@ -87,11 +87,11 @@ export const TABLE_MAPS: TableMap[] = [
   { collection: 'orgUnits', table: 'org_units', custom: false, children: [], fields: fields('kind', 'name', 'parentId?', 'code', 'city', 'managerId?') },
   {
     collection: 'accounts', table: 'accounts', custom: true, children: [],
-    fields: fields('name', 'industry', 'employees', 'revenue', 'website', 'phone', 'ownerId', 'layoutName?', STAMP),
+    fields: fields('name', 'industry', 'employees', 'revenue', 'website', 'phone', 'ownerId', 'layoutName?', 'recordTypeId?', STAMP),
   },
   {
     collection: 'contacts', table: 'contacts', custom: true,
-    fields: fields('name', 'email', 'phone', 'accountId?', 'title', 'tags', 'avatar?', 'layoutName?', STAMP),
+    fields: fields('name', 'email', 'phone', 'accountId?', 'title', 'tags', 'avatar?', 'layoutName?', 'recordTypeId?', STAMP),
     children: [
       { field: 'notes', table: 'contact_notes', parent: 'contact_id', fields: fields('id', 'text', STAMP) },
       files('contacts'),
@@ -99,23 +99,23 @@ export const TABLE_MAPS: TableMap[] = [
   },
   {
     collection: 'leads', table: 'leads', custom: true, children: [],
-    fields: fields('name', 'company', 'email', 'phone', 'status', 'source', 'ownerId', 'value', 'productId?', 'campaignId?', 'layoutName?',
+    fields: fields('name', 'company', 'email', 'phone', 'status', 'source', 'ownerId', 'value', 'productId?', 'campaignId?', 'layoutName?', 'recordTypeId?', 'autoFlowId?',
       'convertedContactId?', 'convertedAccountId?', 'convertedDealId?', 'convertedAt?', STAMP),
   },
   {
     collection: 'deals', table: 'deals', custom: true,
-    fields: fields('name', 'accountId?', 'amount', 'stage', 'closeDate=', 'probability', 'ownerId', 'campaignId?', 'productId?', 'nextStep', 'lostReason', 'layoutName?', STAMP),
+    fields: fields('name', 'accountId?', 'amount', 'stage', 'closeDate=', 'probability', 'ownerId', 'campaignId?', 'productId?', 'nextStep', 'lostReason', 'layoutName?', 'recordTypeId?', STAMP),
     children: [
       { field: 'stageHistory', table: 'deal_stage_history', parent: 'deal_id', idFromPosition: true, fields: fields('stage', 'at', 'by:by_name', 'note') },
     ],
   },
   {
     collection: 'products', table: 'products', custom: true, children: [],
-    fields: fields('name', 'sku', 'category', 'price', 'description', 'active', 'unit', 'priceHistory', 'layoutName?', STAMP),
+    fields: fields('name', 'sku', 'category', 'price', 'description', 'active', 'unit', 'priceHistory', 'layoutName?', 'recordTypeId?', STAMP),
   },
   {
     collection: 'quotes', table: 'quotes', custom: true,
-    fields: fields('quoteNumber', 'accountId=', 'dealId?', 'status', 'validUntil=', 'ownerId?', 'approval?', 'approvedBy?', 'sentAt?', 'decidedAt?', 'rejectReason?', 'history', 'layoutName?', STAMP),
+    fields: fields('quoteNumber', 'accountId=', 'dealId?', 'status', 'validUntil=', 'ownerId?', 'approval?', 'approvedBy?', 'sentAt?', 'decidedAt?', 'rejectReason?', 'history', 'layoutName?', 'recordTypeId?', STAMP),
     children: [
       {
         field: 'lineItems', table: 'quote_line_items', parent: 'quote_id',
@@ -125,13 +125,13 @@ export const TABLE_MAPS: TableMap[] = [
   },
   {
     collection: 'campaigns', table: 'campaigns', custom: true, children: [],
-    fields: fields('name', 'channel', 'budget', 'startDate=', 'endDate=', 'status', 'ownerId?', 'audience', 'targetLeads?', 'spent', 'cancelReason?', 'spendLog', 'history', 'layoutName?', STAMP),
+    fields: fields('name', 'channel', 'budget', 'startDate=', 'endDate=', 'status', 'ownerId?', 'audience', 'targetLeads?', 'spent', 'cancelReason?', 'spendLog', 'history', 'layoutName?', 'recordTypeId?', STAMP),
   },
   {
     collection: 'tickets', table: 'tickets', custom: true,
     fields: fields(
       'subject', 'description', 'requester', 'priority', 'status', 'channel', 'category', 'contactId?', 'accountId?', 'ownerId?',
-      'slaDue=', 'firstReplyDue?', 'firstReplyAt?', 'pausedAt?', 'pausedMinutes', 'resolvedAt?', 'escalation', 'warnedAt?', 'layoutName?', STAMP,
+      'slaDue=', 'firstReplyDue?', 'firstReplyAt?', 'pausedAt?', 'pausedMinutes', 'resolvedAt?', 'escalation', 'warnedAt?', 'layoutName?', 'recordTypeId?', STAMP,
     ),
     children: [
       { field: 'comments', table: 'ticket_comments', parent: 'ticket_id', fields: fields('id', 'author', 'authorId?', 'kind', 'text', STAMP) },

@@ -719,3 +719,12 @@
 .su-handover b { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600; }
 .su-field { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; }
 .su-field select { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
+/* role matrix: row notes and cells limited by View (fix batch 3) */
+.su-perm-note { display: block; font-weight: 400; font-size: 11.5px; margin-top: 2px; }
+.perm td.su-capped { position: relative; }
+.perm td.su-capped::after { content: ''; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--warning, #c58a00); }
+/* picklist renames waiting for publish (fix batch 3, P7) */
+.su-renames { display: grid; gap: 8px; margin: 0 16px 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.su-rename { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; cursor: pointer; }
+.su-rename input { margin-top: 3px; }
+.su-ci input:disabled { opacity: .7; cursor: not-allowed; }

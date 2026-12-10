@@ -10,7 +10,7 @@ import { useFormRules } from '../components/layoutForm';
 import { runRecoverable } from './accountRecovery';
 import { SearchPicker } from './deals/dealBits';
 import {
-  hoursText, PRIORITY_ORDER, priorityHue, promiseFor, similarTickets, slaRulesNow, staffOf, ticketCategories, ticketChannels, ticketRef, whenText,
+  hoursText, priorityHue, ticketPriorities, promiseFor, similarTickets, slaRulesNow, staffOf, ticketCategories, ticketChannels, ticketRef, whenText,
 } from './tickets/ticketLogic';
 import { PriorityMark, UserFace } from './tickets/ticketBits';
 
@@ -197,7 +197,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   );
   const fPriority = (
     <div className="tk-prio-cards" role="radiogroup" aria-label="Priority">
-      {PRIORITY_ORDER.map((p) => {
+      {ticketPriorities().map((p) => {
         const pol = promiseFor(p, from).policy;
         return (
           <button key={p} type="button" role="radio" aria-checked={draft.priority === p} className="tk-pcard" style={{ '--c': priorityHue(p) } as CSSProperties}

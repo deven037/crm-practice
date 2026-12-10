@@ -5,7 +5,9 @@ import { CustomFieldDef, CustomFieldModule, LayoutDef, LayoutTarget } from '../t
 import { Select } from './Select';
 import { DatePicker } from './DatePicker';
 import type { FormRules } from './layoutForm';
-import { choicesOf, customText, CustomValue, isComputed, lookupChoices, lookupLink } from './customFieldValue';
+import { fittingChoices, customText, CustomValue, isComputed, lookupChoices, lookupLink } from './customFieldValue';
+import { newRecordType } from '../data/newRecordType';
+import { ruleProblem } from './fieldRules';
 
 export type CustomFieldValues = Record<string, CustomValue>;
 
@@ -40,8 +42,11 @@ export function validateCustomFields(
   const errors: Record<string, string> = {};
   for (const field of getLayoutFields(module, target)) {
     if (includeIds && !matchesField(field, includeIds)) continue;
-    if (!field.required || isComputed(field)) continue;
-    if (isBlank(values[field.key])) errors[field.key] = `${field.label} is required.`;
+    if (isComputed(field)) continue;
+    if (field.required && isBlank(values[field.key])) { errors[field.key] = `${field.label} is required.`; continue; }
+    // Pattern, length, decimals and range set in Setup › Fields (fix batch 3, F10).
+    const problem = ruleProblem(field, values[field.key]);
+    if (problem) errors[field.key] = problem;
   }
   return errors;
 }
@@ -123,7 +128,7 @@ export function CustomFieldsSection({
         control = <DatePicker id={controlId} value={typeof raw === 'string' ? raw : null} onChange={(iso) => set(iso)} ariaInvalid={Boolean(error)} ariaDescribedby={error ? errorId : undefined} />;
         break;
       case 'dropdown': {
-        const opts = choicesOf(f);
+        const opts = fittingChoices(f, values, newRecordType(), raw);
         control = (
           <Select id={controlId} value={typeof raw === 'string' ? raw : ''} placeholder="Choose…"
             options={[{ value: '', label: 'None' }, ...opts.map((o) => ({ value: o, label: o }))]}
@@ -135,7 +140,7 @@ export function CustomFieldsSection({
         const picked = Array.isArray(raw) ? raw : typeof raw === 'string' && raw ? raw.split(',').map((s) => s.trim()) : [];
         control = (
           <div id={controlId} className="cf-multi" role="group" aria-label={f.label} {...aria}>
-            {choicesOf(f).map((o) => {
+            {fittingChoices(f, values, newRecordType(), picked).map((o) => {
               const on = picked.includes(o);
               return (
                 <button key={o} type="button" className={on ? 'cf-chip on' : 'cf-chip'} aria-pressed={on}

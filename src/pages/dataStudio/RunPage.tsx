@@ -6,6 +6,7 @@ import { dsApi, errorText, PipelineConfig, RunDetail } from './dsApi';
 import { moduleMeta } from './dsLogic';
 import { GitHubIcon, ModIcon, Pill } from './dsUi';
 import '../../styles/data-studio.css';
+import { bankLocale } from '../../bankFormat';
 
 interface Step { title: string; sub: string; icon: ReactNode; at?: string }
 
@@ -14,10 +15,10 @@ export function stepsOf(run: RunDetail, config: Pick<PipelineConfig, 'script' | 
   const script = config?.script ?? 'analysis.py';
   const done = run.status === 'complete' ? run.completedAt : undefined;
   const steps: Step[] = [
-    { title: 'Queued in the CRM', sub: run.again ? 'Nothing is sent from the CRM: the saved cleaned file is used.' : `Dataset packed: ${run.rows.toLocaleString('en-IN')} rows, ${run.cols} columns.`, icon: <Inbox size={15} />, at: run.createdAt },
+    { title: 'Queued in the CRM', sub: run.again ? 'Nothing is sent from the CRM: the saved cleaned file is used.' : `Dataset packed: ${run.rows.toLocaleString(bankLocale())} rows, ${run.cols} columns.`, icon: <Inbox size={15} />, at: run.createdAt },
     { title: 'Sent to GitHub Actions', sub: `“CRM dataset analysis” started on ${config?.ref ?? 'main'}.`, icon: <Cloud size={15} />, at: run.dispatchedAt },
     run.again
-      ? { title: 'Saved file opened', sub: `The runner loaded ${run.name}-cleaned.csv (${run.rows.toLocaleString('en-IN')} rows) from the repo.`, icon: <ArrowDown size={15} />, at: run.fetchedAt }
+      ? { title: 'Saved file opened', sub: `The runner loaded ${run.name}-cleaned.csv (${run.rows.toLocaleString(bankLocale())} rows) from the repo.`, icon: <ArrowDown size={15} />, at: run.fetchedAt }
       : { title: 'Dataset fetched', sub: 'The runner downloaded the CSV; the CRM deleted its copy.', icon: <ArrowDown size={15} />, at: run.fetchedAt },
     { title: `Running ${script}`, sub: 'Cleaning, statistics and charts.', icon: <Cpu size={15} />, at: done },
     { title: 'Report received', sub: 'Summary, charts, tables and log are here.', icon: <Check size={15} />, at: done },
@@ -144,7 +145,7 @@ export function RunPage() {
             <dl className="kv2">
               <div><dt>Dataset</dt><dd className="mono">{run.name}{run.again ? '-cleaned.csv' : '.csv'}</dd></div>
               <div><dt>Module</dt><dd>{meta.name}</dd></div>
-              <div><dt>Rows</dt><dd>{run.rows.toLocaleString('en-IN')}</dd></div>
+              <div><dt>Rows</dt><dd>{run.rows.toLocaleString(bankLocale())}</dd></div>
               <div><dt>Repo</dt><dd className="mono">{config ? `${config.repository.split('/')[1] ?? config.repository} @ ${config.ref}` : '—'}</dd></div>
               <div><dt>Workflow</dt><dd className="mono">{config?.workflow ?? 'analyze.yml'}</dd></div>
               <div><dt>Keep cleaned</dt><dd>{run.again ? 'Already saved' : run.keep ? `Yes, ${config?.artifact_days ?? 90} days` : 'No'}</dd></div>

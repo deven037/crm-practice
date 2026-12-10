@@ -3,7 +3,7 @@ import { newId, store } from '../db.js';
 import { ApiError, conflict, forbidden, notFound } from '../errors.js';
 import { GuardedModule, Viewer, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
 import { nextAutoNumber } from '../fieldValues.js';
-import { applyLayoutRules, checkCustomFields, checkPicklists, checkPicklistValue } from '../fieldChecks.js';
+import { applyLayoutRules, checkCustomFields, checkListRules, checkPicklists, checkPicklistValue, checkRecordType } from '../fieldChecks.js';
 import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
 import { ApprovalRequest, CustomFieldModule, LinkedModule } from '../types.js';
 import { requireAuth } from './auth.js';
@@ -24,7 +24,7 @@ declare global {
 }
 
 const collection = (module: string) =>
-  (store as unknown as Record<string, { get: (id: string) => Rec | undefined; all: () => Rec[] }>)[module];
+  (store as unknown as Record<string, { get: (id: string) => Rec | undefined; all: () => Rec[]; update: (id: string, patch: Record<string, unknown>) => Rec | undefined }>)[module];
 
 /** Shapes every record in a JSON answer: one record, a list, or a page of a list. */
 function shapeAnswers(res: Response, v: Viewer, module: string) {
@@ -119,6 +119,11 @@ function applyRules(ch: Change, v: Viewer, req: Request, res: Response) {
       throw new ApiError(409, 'duplicate', `${verdict.duplicates.rule.name}: this looks like a record that already exists.`, { ids: verdict.duplicates.ids });
     }
     res.setHeader('X-Possible-Duplicates', verdict.duplicates.ids.join(','));
+    // Import and API callers see the warning in the answer as well (fix batch 3, U2). The saved
+    // record is not changed: the answer is a copy with the note on it.
+    const note = { rule: verdict.duplicates.rule.name, ids: verdict.duplicates.ids };
+    const send = res.json.bind(res);
+    res.json = (body: unknown) => send(body && typeof body === 'object' && !Array.isArray(body) && res.statusCode < 400 ? { ...(body as Rec), possibleDuplicates: note } : body);
   }
   if (verdict.approval && ch.kind === 'create') {
     throw new ApiError(422, 'rule_blocked', `${verdict.approval.name} needs approval: create the record at an earlier stage, then move it.`, { ruleId: verdict.approval.id, rule: verdict.approval.name });
@@ -158,20 +163,28 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, undefined, 'create');
       if (body.customFields === undefined) delete body.customFields;
       checkPicklists(module, body);
+      checkRecordType(module, body);
+      const recordTypeId = body.recordTypeId as string | undefined;
       if (level !== 'all' && 'ownerId' in body === false && module !== 'contacts' && module !== 'products') body.ownerId = v.id;
       const next = { ...body, id: String(body.id ?? '(new)') } as Rec;
       applyLayoutRules(module, v, body, next, undefined);
+      checkListRules(module, next);
       const verdict = applyRules({ module: m, next, kind: 'create' }, v, req, res);
-      if (verdict.ownerId && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
+      // An owner picked by hand (the form says so) wins over the assignment rules (fix batch 3, L4).
+      const ownerChosen = body.ownerChosen === true && typeof body.ownerId === 'string' && body.ownerId !== '';
+      delete body.ownerChosen;
+      if (verdict.ownerId && !ownerChosen && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
       if (!inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
       if (module === 'leads' && body.status === 'Converted') throw new ApiError(422, 'convert_instead', 'A lead becomes Converted only by converting it (Convert lead), which also makes the contact, account and deal.');
       autoNumbers(m, body);
       req.body = body;
       shapeAnswers(res, v, module);
-      const byRule = Boolean(verdict.ownerId);
+      const byRule = Boolean(verdict.ownerId) && !ownerChosen;
       afterSave(res, (saved) => {
         const r = saved as Rec;
         if (!r || typeof r !== 'object' || !('id' in r)) return;
+        // The record type is set once, when the record is made (the module routes do not know it).
+        if (recordTypeId) { col.update(String(r.id), { recordTypeId }); r.recordTypeId = recordTypeId; }
         tellNewOwner(module, r, req, byRule);
         createdActivity(module, r, req);
       });
@@ -213,8 +226,11 @@ function guard(module: GuardedModule, req: Request, res: Response) {
     body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, record.customFields as Record<string, unknown> | undefined, 'update');
     if (body.customFields === undefined) delete body.customFields;
     checkPicklists(module, body, record);
+    // The record type stays what it was made with.
+    delete body.recordTypeId;
     applyLayoutRules(module, v, body, { ...record, ...body, id: record.id } as Rec, record);
     const next = { ...record, ...body, id: record.id } as Rec;
+    checkListRules(module, next, record);
     if (!can(v, module, 'edit', next)) throw forbidden('You cannot give this record to someone outside what you may change.');
     applyRules({ module: m, next, before: record, kind: 'update' }, v, req, res);
     req.body = body;

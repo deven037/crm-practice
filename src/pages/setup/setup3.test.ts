@@ -105,7 +105,7 @@ describe('import', () => {
 
   it('checks rows: required, numbers with ₹ and commas, real dates, emails', () => {
     const map = ['name', 'email', 'value', 'cf:dob'];
-    expect(readRow(['Rhea', 'rhea@x.in', '₹45,00,000', '31/12/1986'], map, targets, 2)).toEqual({ values: { name: 'Rhea', email: 'rhea@x.in', value: 4500000, 'cf:dob': new Date(1986, 11, 31).toISOString() }, problems: [] });
+    expect(readRow(['Rhea', 'rhea@x.in', '₹45,00,000', '31/12/1986'], map, targets, 2)).toEqual({ values: { name: 'Rhea', email: 'rhea@x.in', value: 4500000, 'cf:dob': '1986-12-31' }, problems: [] });
     const bad = readRow(['', 'nope', 'lots', '31/02/2026'], map, targets, 7).problems.map((p) => p.message);
     expect(bad).toEqual(['"nope" is not an email address', '"lots" is not a number', '"31/02/2026" is not a date', 'Name is empty']);
   });

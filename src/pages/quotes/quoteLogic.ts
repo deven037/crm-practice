@@ -1,7 +1,8 @@
 import { Quote, QuoteSettings, QuoteStatus, QUOTE_REJECT_REASONS, User } from '../../types';
-import { bankProfileSync, getAllSync } from '../../data/store';
+import { getAllSync } from '../../data/store';
 import { getStatusOptions } from '../../utils/rules';
 import { needsApproval, quoteSums, settingsOf } from './quoteMath';
+import { bankLocale, bankMoney, bankMoneyShort } from '../../bankFormat';
 
 export const quoteSettingsNow = (): QuoteSettings => settingsOf(getAllSync<QuoteSettings>('quoteSettings'));
 export const rejectReasons = (): string[] => getStatusOptions('quotes', 'rejectReason', QUOTE_REJECT_REASONS);
@@ -21,45 +22,24 @@ export function mayApprove(user: Pick<User, 'id' | 'role'> | null | undefined, s
 export const firstYearOf = (q: Pick<Quote, 'lineItems'>, settings = quoteSettingsNow()) => quoteSums(q.lineItems, settings.taxPercent).firstYear;
 export const waitingApproval = (q: Quote, limit = quoteSettingsNow().discountLimit) => q.status === 'Draft' && needsApproval(q, limit) && q.approval !== 'approved';
 
-// ---- money in the bank's currency ----
-let fmtKey = '';
-let fmtFull: Intl.NumberFormat | null = null;
-let fmtShort: Intl.NumberFormat | null = null;
-function formatters() {
-  const bank = bankProfileSync();
-  const key = `${bank?.locale ?? ''}|${bank?.currency ?? ''}`;
-  if (key !== fmtKey || !fmtFull || !fmtShort) {
-    fmtKey = key;
-    const make = (compact: boolean) => {
-      try {
-        return new Intl.NumberFormat(bank?.locale || 'en-IN', { style: 'currency', currency: bank?.currency || 'INR', maximumFractionDigits: compact ? 1 : 0, ...(compact ? { notation: 'compact' as const } : {}) });
-      } catch {
-        // A wrong locale or currency in the bank's settings must not break the page.
-        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: compact ? 1 : 0, ...(compact ? { notation: 'compact' as const } : {}) });
-      }
-    };
-    fmtFull = make(false);
-    fmtShort = make(true);
-  }
-  return { full: fmtFull, short: fmtShort };
-}
-export const money = (n: number) => formatters().full.format(Math.round(n || 0));
+// ---- money in the bank's currency (see bankFormat.ts) ----
+export const money = (n: number) => bankMoney(Math.round(n || 0));
 /** Compact from 10,000 up (₹2.4L, $310K); smaller sums in full. */
-export const moneyShort = (n: number) => (Math.abs(n || 0) < 10_000 ? money(n) : formatters().short.format(n));
+export const moneyShort = (n: number) => bankMoneyShort(n);
 
 // ---- dates ----
 const DAY = 86_400_000;
 const startOfDay = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 /** Whole calendar days from today to the date (negative when past). */
 export const daysUntil = (iso: string, now = Date.now()) => Math.round((startOfDay(Date.parse(iso)) - startOfDay(now)) / DAY);
-export const dayText = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+export const dayText = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 export function shortDay(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return '—';
   const d = daysUntil(iso, now);
   if (d === 0) return 'Today';
   if (d === -1) return 'Yesterday';
   if (d === 1) return 'Tomorrow';
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' });
 }
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

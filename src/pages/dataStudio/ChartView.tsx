@@ -9,6 +9,7 @@ import {
   colorOf, fitText, fmt, isDrawn, isKnown, multi, niceScale, ReportChart, seriesOf, short, slicesOf, tableOf, typeTag,
 } from './dsCharts';
 import { cssVars } from './dsUi';
+import { bankLocale } from '../../bankFormat';
 
 /** The width the chart has to draw in (it follows the card as the window changes). */
 function useWidth(fallback = 400): [React.RefObject<HTMLDivElement>, number] {
@@ -339,7 +340,7 @@ export function ChartTableView({ chart }: { chart: ReportChart }) {
         <thead><tr>{t.head.map((h, i) => <th key={i} className={h.num ? 'n' : undefined}>{h.text}</th>)}</tr></thead>
         <tbody>
           {t.rows.map((r, k) => <tr key={k}>{r.map((v, j) => <td key={j} className={t.head[j]?.num ? 'n' : undefined}>{v}</td>)}</tr>)}
-          {t.more > 0 && <tr><td colSpan={t.head.length} className="muted">and {t.more.toLocaleString('en-IN')} more points</td></tr>}
+          {t.more > 0 && <tr><td colSpan={t.head.length} className="muted">and {t.more.toLocaleString(bankLocale())} more points</td></tr>}
         </tbody>
       </table>
     </div>

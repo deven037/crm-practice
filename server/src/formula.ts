@@ -193,7 +193,7 @@ const blank = (v: FormulaValue) => v === null || v === '';
 function num(v: FormulaValue): number | null {
   if (blank(v)) return null;
   if (typeof v === 'boolean') return v ? 1 : 0;
-  const n = typeof v === 'number' ? v : Number(String(v).replace(/[,₹$\s]/g, ''));
+  const n = typeof v === 'number' ? v : Number(String(v).replace(/[\p{Sc}\s,]/gu, ''));
   return Number.isFinite(n) ? n : null;
 }
 const truthy = (v: FormulaValue) => (typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : !blank(v) && String(v).toLowerCase() !== 'false');

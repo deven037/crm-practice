@@ -209,7 +209,7 @@ export function App() {
             <Route path="/setup/layouts/:module" element={<Protected roles={['admin']}><Layouts /></Protected>} />
             <Route path="/setup/layouts/:module/:id" element={<Protected roles={['admin']}><LayoutEditor /></Protected>} />
             <Route path="/setup/autoflow" element={<Protected roles={['admin', 'rep']}><AutoFlowList /></Protected>} />
-            <Route path="/setup/autoflow/new" element={<Protected roles={['admin', 'rep']}><AutoFlowIntakeForm /></Protected>} />
+            <Route path="/setup/autoflow/new" element={<Protected roles={['admin']}><AutoFlowIntakeForm /></Protected>} />
             <Route path="/setup/autoflow/:id" element={<Protected roles={['admin', 'rep']}><AutoFlowDesigner /></Protected>} />
             <Route path="/approvals" element={<Protected><Approvals /></Protected>} />
           <Route path="/search" element={<Protected><SearchPage /></Protected>} />

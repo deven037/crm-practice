@@ -36,8 +36,9 @@ export function Dialog({ title, onClose, children, foot, wide, testId }: { title
  * A text box that changes the draft only when the value is good: on Enter or when it loses focus.
  * While typing an empty or bad value it shows the problem instead of saving it.
  */
-export function CommitInput({ value, onCommit, check, label, className, mono, testId, placeholder }: {
+export function CommitInput({ value, onCommit, check, label, className, mono, testId, placeholder, disabled, title }: {
   value: string; onCommit: (v: string) => void; check?: (v: string) => string | null; label: string; className?: string; mono?: boolean; testId?: string; placeholder?: string;
+  disabled?: boolean; title?: string;
 }) {
   const [text, setText] = useState(value);
   const focused = useRef(false);
@@ -56,6 +57,8 @@ export function CommitInput({ value, onCommit, check, label, className, mono, te
         data-testid={testId}
         value={text}
         placeholder={placeholder}
+        disabled={disabled}
+        title={title}
         onFocus={() => { focused.current = true; }}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => { focused.current = false; commit(); }}

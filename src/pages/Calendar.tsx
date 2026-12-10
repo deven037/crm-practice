@@ -15,6 +15,7 @@ import {
   addDays, DAY_END, DAY_START, dayLabel, dayOffset, hm, isoAt, lanes, minutesOf, ownedBy, PRIORITY_HUE, relativeDay, snapStart, spanLabel, weekStart,
 } from './activity/activityLogic';
 import { activityTypes, Face, findTarget, hue, linkTargets, RecordChip, typeStyle } from './activity/activityBits';
+import { bankLocale } from '../bankFormat';
 
 const HOUR = 52;
 const HOURS = (DAY_END - DAY_START) / 60;
@@ -91,8 +92,8 @@ export function Calendar() {
   };
   const monthOf = view === 'month' ? new Date(anchor.getFullYear(), anchor.getMonth() + (anchor.getDate() > 7 ? 1 : 0), 1) : null;
   const title = view === 'month' && monthOf
-    ? monthOf.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-    : `${days[0].getDate()} ${days[0].getMonth() === days[6].getMonth() ? '' : days[0].toLocaleDateString('en-GB', { month: 'short' }) + ' '}– ${days[6].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    ? monthOf.toLocaleDateString(bankLocale(), { month: 'long', year: 'numeric' })
+    : `${days[0].getDate()} ${days[0].getMonth() === days[6].getMonth() ? '' : days[0].toLocaleDateString(bankLocale(), { month: 'short' }) + ' '}– ${days[6].toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
   const openCard = (m: Meeting, el: HTMLElement) => {
     const box = wrap.current?.getBoundingClientRect();
@@ -169,7 +170,7 @@ export function Calendar() {
         <div />
         {days.map((d) => (
           <div key={d.toISOString()} className={classNames(dayOffset(d, now) === 0 && 'today')}>
-            {d.toLocaleDateString('en-GB', { weekday: 'short' })}<b>{d.getDate()}</b>
+            {d.toLocaleDateString(bankLocale(), { weekday: 'short' })}<b>{d.getDate()}</b>
           </div>
         ))}
       </div>

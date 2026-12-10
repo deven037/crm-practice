@@ -3,6 +3,7 @@ import { stageKind, StageInfo } from '../deals/dealLogic';
 import { isOpenTicket, leftMs, slaState, ticketRef, usedShare } from '../tickets/ticketLogic';
 import { needsApproval } from '../quotes/quoteMath';
 import { statsFor, expectedSpend } from '../campaigns/campaignLogic';
+import { bankLocale, bankTimeZone } from '../../bankFormat';
 
 export const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -223,7 +224,7 @@ export function monthSeries(deals: Deal[], scope: Scope, me: string | undefined,
     lastAtToday: lastMonth[Math.min(today, lastDays) - 1] ?? 0,
     expected: wonNow + openThisMonth.reduce((t, x) => t + ((x.amount || 0) * (x.probability || 0)) / 100, 0),
     best: wonNow + openThisMonth.reduce((t, x) => t + (x.amount || 0), 0),
-    monthName: d.toLocaleDateString('en-GB', { month: 'long' }),
+    monthName: d.toLocaleDateString(bankLocale(), { month: 'long' }),
   };
 }
 
@@ -279,7 +280,7 @@ export interface DayItem { key: string; at: number; time: string; title: string;
 export function dayAgenda(meetings: Meeting[], tasks: TaskItem[], me: string | undefined, now = Date.now()) {
   const from = startOfDay(now);
   const to = from + DAY;
-  const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(bankLocale(), { timeZone: bankTimeZone(), hour: '2-digit', minute: '2-digit' });
   const items: DayItem[] = [];
   for (const m of meetings) {
     const at = Date.parse(m.start);

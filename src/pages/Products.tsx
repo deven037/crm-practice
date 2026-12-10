@@ -13,6 +13,7 @@ import { StatusPicker } from './leads/StatusPicker';
 import { familiesIn, familyHue, matchesProduct, productStats, CHARGE_SUFFIX, chargeOf } from './products/productLogic';
 import { MiniCard, ProductCard } from './products/productBits';
 import { canWriteQuotes, money, moneyShort } from './quotes/quoteLogic';
+import { ExportButton } from '../components/ExportButton';
 
 export const PRODUCT_TOOLBOX_LINKS = toolboxLinks('products');
 
@@ -92,6 +93,7 @@ export function Products() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={PRODUCT_TOOLBOX_LINKS} />
+          <ExportButton module="products" ids={visible.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-product" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} aria-hidden="true" /> New product

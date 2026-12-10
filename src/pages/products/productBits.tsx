@@ -5,6 +5,7 @@ import { bankProfileSync } from '../../data/store';
 import { classNames } from '../../utils';
 import { money, moneyShort } from '../quotes/quoteLogic';
 import { chargeOf, CHARGE_SUFFIX, familyHue, familyIcon, FamilyIcon } from './productLogic';
+import { bankLocale } from '../../bankFormat';
 
 const ICONS: Record<FamilyIcon, typeof Wallet> = { wallet: Wallet, card: CreditCard, zap: Zap, coins: Coins, globe: Globe, gem: Gem, box: Package };
 
@@ -104,14 +105,14 @@ export function PriceChart({ history, now = Date.now() }: { history: PricePoint[
         return (
           <g key={i}>
             <circle className="pq-pt" cx={X(p.x)} cy={Y(p.price)} r={5}>
-              <title>{`${money(p.price)} from ${new Date(p.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${p.by ? ` · set by ${p.by}` : ''}`}</title>
+              <title>{`${money(p.price)} from ${new Date(p.at).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}${p.by ? ` · set by ${p.by}` : ''}`}</title>
             </circle>
             <text className="pq-pl" x={X(p.x) + (right ? -8 : 8)} y={Y(p.price) - 9} textAnchor={right ? 'end' : 'start'}>{moneyShort(p.price)}</text>
           </g>
         );
       })}
       {ticks.map((ms) => (
-        <text key={ms} x={X(ms)} y={H - 6} textAnchor="middle">{new Date(ms).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</text>
+        <text key={ms} x={X(ms)} y={H - 6} textAnchor="middle">{new Date(ms).toLocaleDateString(bankLocale(), { month: 'short', year: 'numeric' })}</text>
       ))}
     </svg>
   );

@@ -1,3 +1,4 @@
+import { withSystemLists } from '../systemLists.js';
 import { Request, Router } from 'express';
 import { store } from '../db.js';
 import { activityVisible, shapeRecord, viewerOf, visible } from '../access.js';
@@ -57,7 +58,7 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
     recordTypes: store.recordTypes.all(),
     orgUnits: store.orgUnits.all(),
     policies: [policies()],
-    statusCodeSets: store.statusCodeSets.all(),
+    statusCodeSets: withSystemLists(store.statusCodeSets.all()),
     slaConfigs: store.slaConfigs.all(),
     slaRules: store.slaRules.all(),
     quoteSettings: store.quoteSettings.all(),

@@ -6,9 +6,27 @@ import type { StatusCodeModule, StatusCodeSet } from '../../types';
 import { useSetup } from './SetupContext';
 import { CommitInput, Dialog, ScreenHead } from './setupBits';
 import { keyFor, moduleName, newSetupId, plural, STAGE_FIELD } from './setupLogic';
+import { getAllSync } from '../../data/store';
 
 const COLOURS = ['#2f6fe0', '#0f97a8', '#1f9d63', '#6d4fd6', '#d9467a', '#d33a3a', '#c98a12', '#b8860b', '#0e7c8a', '#8a93a6'];
-const LIST_MODULES: StatusCodeModule[] = ['leads', 'deals', 'campaigns', 'activities', 'tickets', 'products', 'quotes'];
+const LIST_MODULES: StatusCodeModule[] = ['leads', 'deals', 'campaigns', 'activities', 'tickets', 'products', 'quotes', 'accounts', 'tasks'];
+
+/**
+ * Notes a rename for publishing (fix batch 3, P7): the live name it started as, the newest name, and
+ * whether records move (yes unless the admin says no). Renaming back drops the note.
+ */
+export function noteRename(renames: StatusCodeSet['renames'], from: string, to: string): StatusCodeSet['renames'] {
+  const out = { ...(renames ?? {}) };
+  const original = Object.keys(out).find((k) => out[k].to === from) ?? from;
+  if (original === to) delete out[original];
+  else out[original] = { to, move: out[original]?.move ?? true };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** How many records hold a value of a list, from what this browser has loaded. */
+export function recordsWith(module: string, field: string, value: string): number {
+  try { return getAllSync<Record<string, unknown>>(module).filter((r) => r[field] === value).length; } catch { return 0; }
+}
 
 /** Renames a value everywhere a list keeps it by name (colours, meanings, record types, dependency maps). */
 function renameValue(sets: StatusCodeSet[], setId: string, from: string, to: string): StatusCodeSet[] {
@@ -16,7 +34,8 @@ function renameValue(sets: StatusCodeSet[], setId: string, from: string, to: str
   return sets.map((s) => {
     if (s.id === setId) {
       return {
-        ...s, options: s.options.map((o) => (o === from ? to : o)), colors: rekey(s.colors), meanings: rekey(s.meanings), recordTypes: rekey(s.recordTypes),
+        ...s, renames: noteRename(s.renames, from, to),
+        options: s.options.map((o) => (o === from ? to : o)), colors: rekey(s.colors), meanings: rekey(s.meanings), recordTypes: rekey(s.recordTypes),
         dependsOn: s.dependsOn ? { ...s.dependsOn, map: Object.fromEntries(Object.entries(s.dependsOn.map).map(([k, v]) => [k, v.map((x) => (x === from ? to : x))])) } : s.dependsOn,
       };
     }
@@ -59,7 +78,9 @@ export function Picklists() {
     return <><ScreenHead eyebrow="Build · lists" title="Picklists & stages" text="Every list of choices in one place." /><div className="su-card empty"><b>No picklists yet</b></div></>;
   }
   const put = (fn: (s: StatusCodeSet) => StatusCodeSet) => edit((s) => ({ ...s, statusCodeSets: s.statusCodeSets.map((x) => (x.id === list.id ? fn(x) : x)) }));
-  const isStage = STAGE_FIELD[list.module as keyof typeof STAGE_FIELD] === list.field;
+  const isTicketStatus = list.module === 'tickets' && list.field === 'status';
+  const isStage = !isTicketStatus && STAGE_FIELD[list.module as keyof typeof STAGE_FIELD] === list.field;
+  const renamed = Object.entries(list.renames ?? {});
   const rts = settings.recordTypes.filter((r) => (r.module as string) === list.module);
   const usedBy = settings.customFieldDefs.filter((f) => f.listId === list.id);
   const parent = list.dependsOn ? lists.find((l) => l.id === list.dependsOn!.setId) : undefined;
@@ -157,7 +178,7 @@ export function Picklists() {
                         </div>
                       )}
                     </span>
-                    <CommitInput label={`Value ${i + 1}`} value={v}
+                    <CommitInput label={`Value ${i + 1}`} value={v} disabled={list.locked?.includes(v)} title={list.locked?.includes(v) ? "The CRM's own steps use this value, so its name stays. You can change its colour." : undefined}
                       check={(t) => (!t.trim() ? 'A value cannot be empty.' : list.options.some((o) => o !== v && o.toLowerCase() === t.trim().toLowerCase()) ? 'That value is already in the list.' : null)}
                       onCommit={(t) => edit((s) => ({ ...s, statusCodeSets: renameValue(s.statusCodeSets, list.id, v, t) }))} />
                     <span className="rt su-rtsw">
@@ -176,7 +197,13 @@ export function Picklists() {
                         );
                       })}
                     </span>
-                    {isStage ? (
+                    {isTicketStatus ? (
+                      <button type="button" className={`meaning ${mean === 'closed' ? 'won' : ''}`} title="Whether this status closes the ticket" disabled={list.locked?.includes(v)} onClick={() => put((x) => {
+                        const m = { ...(x.meanings ?? {}) };
+                        if (mean === 'closed') delete m[v]; else m[v] = 'closed';
+                        return { ...x, meanings: m };
+                      })}>{mean === 'closed' ? 'Closes' : 'Open'}</button>
+                    ) : isStage ? (
                       <button type="button" className={`meaning ${mean ?? ''}`} title="Open, Won or Lost" onClick={() => put((x) => {
                         const m = { ...(x.meanings ?? {}) };
                         const nextM = !mean ? 'won' : mean === 'won' ? 'lost' : undefined;
@@ -184,7 +211,7 @@ export function Picklists() {
                         return { ...x, meanings: m };
                       })}>{mean === 'won' ? 'Won' : mean === 'lost' ? 'Lost' : 'Open'}</button>
                     ) : <span />}
-                    <button type="button" className="btn btn-ghost sq su-x" aria-label={`Remove ${v}`} disabled={list.options.length <= 1} onClick={() => edit((s) => ({ ...s, statusCodeSets: removeValue(s.statusCodeSets, list.id, v) }))}><X size={14} /></button>
+                    <button type="button" className="btn btn-ghost sq su-x" aria-label={`Remove ${v}`} disabled={list.options.length <= 1 || list.locked?.includes(v)} title={list.locked?.includes(v) ? "The CRM's own steps use this value." : undefined} onClick={() => edit((s) => ({ ...s, statusCodeSets: removeValue(s.statusCodeSets, list.id, v) }))}><X size={14} /></button>
                   </div>
                 );
               })}
@@ -194,8 +221,21 @@ export function Picklists() {
               </div>
             </div>
             <div className="muted" style={{ fontSize: 12.5, padding: '0 16px 14px' }}>
-              Drag to reorder (or use the arrow keys on the handle). {rts.length ? 'The small codes switch a value on or off per record type. ' : ''}{isStage ? 'Won and Lost close the record. ' : ''}Renaming a value does not change records that already have the old one.
+              Drag to reorder (or use the arrow keys on the handle). {rts.length ? 'The small codes switch a value on or off per record type. ' : ''}{isStage ? 'Won and Lost close the record. ' : ''}{isTicketStatus ? 'Statuses marked Closes stop the SLA clock, like Resolved. ' : ''}{list.locked?.length ? 'Greyed names are used by the CRM\'s own steps. ' : ''}Renaming a value offers to move the records that have it.
             </div>
+            {renamed.length > 0 && (
+              <div className="su-renames" data-testid="setup-renames">
+                {renamed.map(([from, r]) => {
+                  const n = recordsWith(list.module, list.field, from);
+                  return (
+                    <label key={from} className="su-rename">
+                      <input type="checkbox" checked={r.move} onChange={(e) => put((x) => ({ ...x, renames: { ...(x.renames ?? {}), [from]: { ...r, move: e.target.checked } } }))} />
+                      <span><b>{from}</b> → <b>{r.to}</b>: move {n ? plural(n, moduleName(list.module).toLowerCase().replace(/s$/, '')) : 'the records'} that {n === 1 ? 'has' : 'have'} {from} to {r.to} when Setup is published.{!r.move && ' They keep the old name, which is no longer in the list.'}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <Dependent list={list} parent={parent} />
         </div>

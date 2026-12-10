@@ -154,7 +154,7 @@ export function BankSettings() {
   };
 
   return (
-    <form data-testid="bank-settings-page" className="bs-page" onSubmit={save} noValidate>
+    <form data-testid="bank-settings-page" className={`bs-page${readOnly ? " bs-read" : ""}`} onSubmit={save} noValidate>
       <nav className="breadcrumbs">
         <Link to="/setup">Setup</Link> <span>/</span> <span>Bank profile</span>
       </nav>
@@ -165,28 +165,37 @@ export function BankSettings() {
         </div>
         <div className="page-actions">
           {saved && <span className="bs-saved"><SavedTick size={18} /> Saved</span>}
-          <button type="submit" className="btn btn-primary" data-testid="bank-save-btn" disabled={readOnly || saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+          {!readOnly && <button type="submit" className="btn btn-primary" data-testid="bank-save-btn" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>}
         </div>
       </div>
 
       {readOnly && (
         <div className="banner banner-info" data-testid="admin-readonly-banner">
-          Only an administrator can change the bank's profile. You can look, but not edit.
+          Only an administrator can change the bank's profile. This page is for reading.
         </div>
       )}
 
       <section className="card">
         <h3>Branding</h3>
         <fieldset className="bs-brand" disabled={readOnly}>
-          <div>
-            <ImagePicker kind="logo" label="Logo" hint="PNG, JPEG or WebP, up to 1 MB. Square works best." value={images.logo} onChange={(v) => changeImage('logo', v)} testId="bank-logo" />
-            <ImagePicker kind="login" label="Sign-in page picture" hint="Shown on the right of your sign-in page. Up to 3 MB." value={images.login} onChange={(v) => changeImage('login', v)} testId="bank-login-image" />
-            <ColorPicker value={form.brandColor} onChange={(v) => set('brandColor', v)} error={problems.brandColor} />
-          </div>
+          {readOnly ? (
+            // Read-only (fix batch 3, Y8): what the bank looks like, with nothing that looks clickable.
+            <dl className="bs-brand-read" data-testid="bank-brand-read">
+              <dt>Logo</dt><dd>{images.logo ? <img src={images.logo} alt="" className="bs-brand-logo" /> : 'None'}</dd>
+              <dt>Sign-in page picture</dt><dd>{images.login ? 'Set' : 'None'}</dd>
+              <dt>Brand colour</dt><dd>{form.brandColor ? (<><i className="bs-brand-dot" style={{ background: form.brandColor }} aria-hidden="true" /> <span className="mono">{form.brandColor}</span></>) : 'The CRM’s default'}</dd>
+            </dl>
+          ) : (
+            <div>
+              <ImagePicker kind="logo" label="Logo" hint="PNG, JPEG or WebP, up to 1 MB. Square works best." value={images.logo} onChange={(v) => changeImage('logo', v)} testId="bank-logo" />
+              <ImagePicker kind="login" label="Sign-in page picture" hint="Shown on the right of your sign-in page. Up to 3 MB." value={images.login} onChange={(v) => changeImage('login', v)} testId="bank-login-image" />
+              <ColorPicker value={form.brandColor} onChange={(v) => set('brandColor', v)} error={problems.brandColor} />
+            </div>
+          )}
           <div className="rg-brand-preview">
-            <span className="fd-label">Your sign-in page</span>
+            <span className="fd-label">{readOnly ? 'The sign-in page' : 'Your sign-in page'}</span>
             <LoginPreview name={form.displayName} color={form.brandColor} logo={images.logo} image={images.login} />
-            <span className="fd-hint">Pictures save as soon as you choose them. The colour and name save with the button above.</span>
+            {!readOnly && <span className="fd-hint">Pictures save as soon as you choose them. The colour and name save with the button above.</span>}
           </div>
         </fieldset>
       </section>

@@ -1,4 +1,5 @@
 import { Deal, DealStage } from './types';
+import { bankDate, bankMoney, bankTime } from './bankFormat';
 
 /**
  * Stamps closeDate to now when a deal newly transitions into a closed stage
@@ -12,11 +13,9 @@ export function autoCloseDate(previousStage: DealStage, deal: Deal): Deal {
   return !wasClosed && isClosed ? { ...deal, closeDate: new Date().toISOString() } : deal;
 }
 
+/** An amount in the bank's own currency and grouping (fix batch 3, Y7). */
 export function formatCurrency(amount: number, cents = false): string {
-  return (
-    '$' +
-    amount.toLocaleString('en-US', cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined)
-  );
+  return bankMoney(amount, cents);
 }
 
 /** Rounds to the nearest cent — used to avoid compounding float error in quote line-item math. */
@@ -33,14 +32,12 @@ export function slugify(label: string): string {
 }
 
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  return bankDate(iso);
 }
 
+/** Date and clock time in the bank's time zone. */
 export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return bankTime(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 export function timeAgo(iso: string): string {

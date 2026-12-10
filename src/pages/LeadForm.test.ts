@@ -28,7 +28,7 @@ vi.mock('../data/store', () => ({
 }));
 vi.mock('../utils/rules', () => ({
   applyAssignmentRule: () => null, findDuplicate: () => null,
-  getStatusOptions: () => ['New'], matchesCondition: () => false,
+  getStatusOptions: () => ['New'], matchesCondition: () => false, leadSources: () => ['Web'],
 }));
 vi.mock('../utils/moduleFields', () => ({ getCustomFieldsAsModuleFields: () => [] }));
 vi.mock('../components/CustomFieldsSection', () => ({

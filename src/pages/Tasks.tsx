@@ -3,7 +3,8 @@ import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Clock, GripVertical, Link2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { getAll, newId, removeMany, saveAll, upsert } from '../data/store';
-import { Meeting, Role, TaskItem, TASK_PRIORITIES, User } from '../types';
+import { Meeting, Role, TaskItem, User } from '../types';
+import { taskPriorities } from '../utils/rules';
 import { Modal } from '../components/Modal';
 import { SkeletonRows } from '../components/Spinner';
 import { ToolBoxMenu } from '../components/ToolBoxMenu';
@@ -17,6 +18,7 @@ import {
   startOfDay, TASK_GROUPS, TaskGroupId, taskGroup,
 } from './activity/activityLogic';
 import { findTarget, hue, linkTargets, RecordChip, typeStyle, Face } from './activity/activityBits';
+import { bankLocale } from '../bankFormat';
 
 export const canManageTasks = (role: Role | undefined): boolean => role === 'admin' || role === 'rep';
 
@@ -290,7 +292,7 @@ export function Tasks() {
     <div className="act3 act-tasks-page" data-testid="tasks-page">
       <div className="page-header">
         <div>
-          <span className="act-eyebrow">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <span className="act-eyebrow">{now.toLocaleDateString(bankLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <h1>Tasks</h1>
           <p className="page-subtitle">What needs doing, by when, and for which customer.</p>
         </div>
@@ -360,7 +362,7 @@ export function Tasks() {
         <TagPicker
           testId="task-priority-filter"
           label={<>Priority{priorities.length ? ` · ${priorities.length}` : ''} <ChevronDown size={14} aria-hidden="true" /></>}
-          tags={[...TASK_PRIORITIES]}
+          tags={taskPriorities()}
           selected={priorities}
           onToggle={(p) => setPriorities((list) => (list.includes(p) ? list.filter((x) => x !== p) : [...list, p]))}
         />

@@ -21,11 +21,11 @@ describe('custom field values as people read them', () => {
   });
 
   it('formats each kind', () => {
-    expect(customText({ type: 'currency' }, 1200000)).toBe('$1,200,000');
+    expect(customText({ type: 'currency' }, 1200000)).toBe('₹12,00,000'); // the bank's currency; rupees until a profile is loaded
     expect(customText({ type: 'multi' }, ['Savings', 'Current'])).toBe('Savings, Current');
     expect(customText({ type: 'checkbox' }, true)).toBe('Yes');
     expect(customText({ type: 'checkbox' }, false)).toBe('No');
-    expect(customText({ type: 'formula' }, 300000)).toBe('300,000');
+    expect(customText({ type: 'formula' }, 300000)).toBe('3,00,000'); // the bank's grouping
     expect(customText({ type: 'lookup', target: 'contacts' }, 'c2')).toBe('Zara');
     expect(customText({ type: 'text' }, '')).toBe('');
     expect(isComputed({ type: 'auto' })).toBe(true);

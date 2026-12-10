@@ -10,6 +10,7 @@ import { getAllSync } from '../data/store';
 import type { CustomFieldDef } from '../types';
 import { plural } from './quotes/quoteLogic';
 import '../styles/data-studio.css';
+import { bankLocale } from '../bankFormat';
 
 /**
  * Data Studio home (module 13, design/v3/data-studio.html). Pick the data here; the bank's
@@ -61,7 +62,7 @@ export function DataStudio() {
       ['Runs this month', String(month.length), `${done.length} finished, ${failed} failed`],
       ['Average run', avg === null ? '—' : avg < 60 ? `${avg}s` : `${Math.floor(avg / 60)}m ${avg % 60}s`, 'queue to report'],
       ['Cleaned datasets', `${cleaned?.length ?? 0} / ${config?.artifacts_kept ?? 10}`, 'oldest goes first'],
-      ['Rows analysed', done.reduce((a, r) => a + r.rows, 0).toLocaleString('en-IN'), 'this month'],
+      ['Rows analysed', done.reduce((a, r) => a + r.rows, 0).toLocaleString(bankLocale()), 'this month'],
     ];
   }, [runs, cleaned, config]);
 
@@ -138,7 +139,7 @@ export function DataStudio() {
                     <tr key={c.id} style={cssVars({ '--d': `${i * 40}ms` })}>
                       <td><span className="file">{c.file_name}</span><div className="muted" style={{ fontSize: 12 }}>{sizeText(c.size_bytes)} · made {ago(c.created_at)}</div></td>
                       <td className="hide-s"><Pill color={moduleMeta(c.category).color}>{moduleMeta(c.category).name}</Pill></td>
-                      <td className="n">{c.rows === null ? '—' : c.rows.toLocaleString('en-IN')}</td>
+                      <td className="n">{c.rows === null ? '—' : c.rows.toLocaleString(bankLocale())}</td>
                       <td className="n hide-s">{c.cols ?? '—'}</td>
                       <td className="hide-s"><div className="keep" style={cssVars({ '--w': `${Math.min(100, (left / days) * 100)}%`, '--c': left < 30 ? 'var(--amber)' : 'var(--ok-text)' })}>{plural(left, 'day')}<i /></div></td>
                       <td style={{ textAlign: 'right' }}>

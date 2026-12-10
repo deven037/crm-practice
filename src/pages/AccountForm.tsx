@@ -12,8 +12,8 @@ import { forRole, useFormRules } from '../components/layoutForm';
 import { classNames } from '../utils';
 import { runRecoverable } from './accountRecovery';
 import { AccountTilePreview } from './accounts/accountBits';
+import { industries } from '../utils/rules';
 
-const INDUSTRIES = ['Technology', 'Finance', 'Healthcare', 'Retail', 'Manufacturing', 'Energy', 'Logistics', 'Media'];
 
 /**
  * The account form, as a full page with a live tile beside it. With no `existing` account it creates one;
@@ -63,7 +63,8 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
   }, [errors, customErrors]);
 
   const backTo = existing ? `/accounts/${existing.id}` : '/accounts';
-  const industries = INDUSTRIES.includes(draft.industry) || !draft.industry ? INDUSTRIES : [draft.industry, ...INDUSTRIES];
+  const bankIndustries = industries();
+  const industryChoices = bankIndustries.includes(draft.industry) || !draft.industry ? bankIndustries : [draft.industry, ...bankIndustries];
 
   const submit = async () => {
     const errs: typeof errors = {};
@@ -140,7 +141,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
                   <Select
                     id="account-industry-input"
                     value={draft.industry}
-                    options={industries.map((i) => ({ value: i, label: i }))}
+                    options={industryChoices.map((i) => ({ value: i, label: i }))}
                     onChange={(v) => setDraft({ ...draft, industry: v })}
                     testId="account-industry"
                   />

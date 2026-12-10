@@ -5,6 +5,7 @@
  */
 
 import { readCharts, ReportChart } from './dsCharts';
+import { bankLocale } from '../../bankFormat';
 
 export type { ReportChart };
 export interface ReportTable { title: string; columns: string[]; rows: (string | number | null)[][] }
@@ -138,5 +139,5 @@ export const percent = (v: unknown) => {
 /** Short number text: 12,345 or 12.35. */
 export const numText = (v: unknown) => {
   const n = toNum(v);
-  return n === null ? (v === null || v === undefined || v === '' ? '—' : String(v)) : n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return n === null ? (v === null || v === undefined || v === '' ? '—' : String(v)) : n.toLocaleString(bankLocale(), { maximumFractionDigits: 2 });
 };

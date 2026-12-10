@@ -101,7 +101,10 @@ export function addSlaMinutes(startMs: number, minutes: number, clock: SlaClock,
   return t;
 }
 
-export const isDone = (status: TicketStatus) => TICKET_DONE.includes(status);
+let closedByBank: () => string[] = () => [];
+/** Lets the server add the statuses a bank marks as closing a ticket (Setup › Picklists). */
+export function useClosedStatuses(fn: () => string[]) { closedByBank = fn; }
+export const isDone = (status: TicketStatus) => TICKET_DONE.includes(status) || closedByBank().includes(status);
 export const pauses = (status: TicketStatus, rules: SlaRules) => !isDone(status) && rules.pauseStatuses.includes(status);
 
 /** Due times worked out from when the ticket was raised, its priority and the time it has spent paused. */

@@ -21,6 +21,7 @@ import { bankStages, celebrate, ChanceRing, hueStyle, LostReasonDialog, movedDea
 import { FromLeadLink } from './leads/ConvertLinks';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 import { FieldHistory } from '../components/FieldHistory';
+import { bankLocale } from '../bankFormat';
 
 /**
  * The deal room: the deal's stage path you can click to move it, its four key figures, and the record page cards
@@ -232,7 +233,7 @@ export function DealDetail() {
       </div>
       <div className="deal-fig"><b><CountUp value={(deal.amount * deal.probability) / 100} format={shortMoney} /></b><small>Weighted value</small></div>
       <div className="deal-fig">
-        <b>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b>
+        <b>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' }) : '—'}</b>
         <small>{isOpenStage(deal.stage) ? 'Expected close' : 'Closed'}{deal.closeDate ? `, ${new Date(deal.closeDate).getFullYear()}` : ''}</small>
       </div>
     </section>

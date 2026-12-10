@@ -5,6 +5,7 @@
  * a type the CRM doesn't draw is kept and shown as a table.
  */
 import { money, moneyShort } from '../quotes/quoteLogic';
+import { bankLocale } from '../../bankFormat';
 
 export const CHART_TYPES = ['bar', 'column', 'line', 'area', 'pie', 'donut', 'scatter', 'histogram', 'box', 'image'] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
@@ -191,7 +192,7 @@ export const multi = (c: ReportChart) => (c.series?.length ?? 0) > 1;
 
 /* ---------- numbers as text ---------- */
 
-const plain = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const plain = (n: number) => n.toLocaleString(bankLocale(), { maximumFractionDigits: 2 });
 /** A value in full: ₹1,20,000 · 38% · 1,234.5 */
 export function fmt(v: number | null | undefined, f: Format = 'number'): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '—';
@@ -202,7 +203,7 @@ export function short(v: number, f: Format = 'number'): string {
   if (f === 'money') return moneyShort(v);
   if (f === 'percent') return `${plain(v)}%`;
   const a = Math.abs(v);
-  const cut = (d: number, s: string) => `${Number((v / d).toFixed(1)).toLocaleString('en-IN')}${s}`;
+  const cut = (d: number, s: string) => `${Number((v / d).toFixed(1)).toLocaleString(bankLocale())}${s}`;
   return a >= 1e7 ? cut(1e7, 'Cr') : a >= 1e5 ? cut(1e5, 'L') : a >= 1e3 ? cut(1e3, 'k') : plain(v);
 }
 

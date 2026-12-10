@@ -16,6 +16,8 @@ export const leadSchema = z.object({
   productId: z.string().nullable().optional(),
   campaignId: z.string().nullable().optional(),
   layoutName: z.string().nullable().optional(),
+  /** The AutoFlow process the lead was made through (fix batch 3, U8). */
+  autoFlowId: z.string().max(120).nullable().optional(),
   customFields: customFieldsSchema,
 });
 

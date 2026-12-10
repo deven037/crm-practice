@@ -1,3 +1,4 @@
+import { newRecordType } from './newRecordType';
 import { apiFetch, ListEnvelope } from './apiFetch';
 
 const cache: Record<string, any[]> = {};
@@ -70,11 +71,17 @@ export async function saveAll<T extends { id: string }>(key: string, items: T[])
   return saved;
 }
 
+/** A new record made from a New page carries the record type chosen there. */
+function withRecordType<T>(item: T): T {
+  const rt = newRecordType();
+  return rt && item && typeof item === 'object' && !('recordTypeId' in item) ? { ...item, recordTypeId: rt } : item;
+}
+
 export async function upsert<T extends { id: string }>(key: string, item: T): Promise<T> {
   const exists = (cache[key] ?? []).some((i) => i.id === item.id);
   const saved = exists
     ? await apiFetch<T>(`/${key}/${item.id}`, { method: 'PUT', body: JSON.stringify(item) })
-    : await apiFetch<T>(`/${key}`, { method: 'POST', body: JSON.stringify(item) });
+    : await apiFetch<T>(`/${key}`, { method: 'POST', body: JSON.stringify(withRecordType(item)) });
   const list = cache[key] ?? [];
   const idx = list.findIndex((i) => i.id === (saved as any).id);
   if (idx >= 0) list[idx] = saved;

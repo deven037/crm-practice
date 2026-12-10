@@ -2,13 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, Lock, Plus, Trash2 } from 'lucide-react';
-import type { CustomFieldDef, CustomFieldModule, FieldAccess, RecordType } from '../../types';
+import type { CustomFieldDef, CustomFieldModule, FieldAccess, FieldValueRules, LookupTarget, RecordType } from '../../types';
+import { PATTERN_PRESETS } from '../../components/fieldRules';
 import { CUSTOM_FIELD_MODULES } from '../../types';
 import { useSetup } from './SetupContext';
 import { CommitInput, Dialog, KindTag, ScreenHead, Switch } from './setupBits';
-import { autoPreview, KIND_ORDER, KINDS, keyFor, MODULES, moduleName, newSetupId, plural, STAGE_FIELD, stagesOf, withKind } from './setupLogic';
+import { autoPreview, defaultAccess, readOnlyRole, KIND_ORDER, KINDS, keyFor, MODULES, moduleName, newSetupId, plural, STAGE_FIELD, stagesOf, withKind } from './setupLogic';
 import { getFields, testFormula, type FieldRow } from './setupApi';
 import { moduleIcon } from './moduleIcons';
+import { bankLocale } from '../../bankFormat';
 
 const ACCESS: { v: FieldAccess; name: string }[] = [{ v: 'edit', name: 'Edit' }, { v: 'read', name: 'Read' }, { v: 'masked', name: 'Masked' }, { v: 'hidden', name: 'Hidden' }];
 /** Child modules that point at a parent, for roll-ups. */
@@ -129,7 +131,7 @@ function Inspector({ module, fieldKey, used, onDeleted, onRekey }: { module: Cus
   }
   const d = def!;
   const put = (patch: Partial<CustomFieldDef> | ((x: CustomFieldDef) => CustomFieldDef)) =>
-    edit((s) => ({ ...s, customFieldDefs: s.customFieldDefs.map((x) => (x.id === d.id ? (typeof patch === 'function' ? patch(x) : { ...x, ...patch }) : x)) }));
+    edit((s) => ({ ...s, customFieldDefs: s.customFieldDefs.map((x) => (x.id === d.id ? (typeof patch === 'function' ? patch(x) : withoutBlanks({ ...x, ...patch })) : x)) }));
   const computed = d.type === 'formula' || d.type === 'rollup' || d.type === 'auto';
   const rts = settings.recordTypes.filter((r) => r.module === module);
   const blockers = used.filter((u) => u.kind !== 'Layout');
@@ -192,13 +194,14 @@ function Inspector({ module, fieldKey, used, onDeleted, onRekey }: { module: Cus
           <span className="lab">Who can see it</span>
           <div className="vis" style={{ marginTop: 6 }}>
             {settings.roleDefs.map((r) => {
-              const cur: FieldAccess = d.access?.[r.id] ?? (computed ? 'read' : 'edit');
+              const set = d.access?.[r.id];
+              const cur: FieldAccess = set === 'edit' && readOnlyRole(r) ? 'read' : set ?? defaultAccess(r, computed);
               return (
                 <div className="vis-row" key={r.id}>
                   <span>{r.name}</span>
                   <div className="vseg" role="radiogroup" aria-label={`${r.name} can`}>
                     {ACCESS.map((a) => (
-                      <button key={a.v} type="button" role="radio" aria-checked={cur === a.v} aria-pressed={cur === a.v} data-v={a.name} disabled={computed && a.v === 'edit'}
+                      <button key={a.v} type="button" role="radio" aria-checked={cur === a.v} aria-pressed={cur === a.v} data-v={a.name} disabled={(computed || readOnlyRole(r)) && a.v === 'edit'} title={readOnlyRole(r) && a.v === 'edit' ? `${r.name} signs in read-only` : undefined}
                         onClick={() => put((x) => ({ ...x, access: { ...(x.access ?? {}), [r.id]: a.v } }))}>{a.name}</button>
                     ))}
                   </div>
@@ -232,6 +235,11 @@ function UsedIn({ used }: { used: { kind: string; name: string }[] }) {
       </div>
     </div>
   );
+}
+
+/** A setting set back to nothing leaves no key behind, so undoing an edit is no change at all. */
+function withoutBlanks<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
 /* ---------- settings that depend on the kind ---------- */
@@ -289,6 +297,7 @@ function KindSettings({ def, module, put }: { def: CustomFieldDef; module: Custo
             {numeric.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
         )}
+        <RollupFilter r={r} put={put} />
         <div className="muted" style={{ fontSize: 12.5, marginTop: 5 }}>Worked out when a record opens; nothing extra is stored.</div>
       </div>
     );
@@ -297,13 +306,111 @@ function KindSettings({ def, module, put }: { def: CustomFieldDef; module: Custo
     return (
       <div className="f">
         <span className="flab">Points to</span>
-        <select aria-label="Points to" value={def.target ?? 'accounts'} onChange={(e) => put({ target: e.target.value as CustomFieldModule })}>
+        <select aria-label="Points to" value={def.target ?? 'accounts'} onChange={(e) => put({ target: e.target.value as LookupTarget })}>
           {MODULES.filter((m) => m.key !== module).map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
+          <option value="users">People (users), e.g. a relationship manager</option>
         </select>
       </div>
     );
   }
+  if (def.type === 'text' || def.type === 'number' || def.type === 'currency') return <ValueRules def={def} put={put} />;
   return null;
+}
+
+/** Only some child records, e.g. open deals only (fix batch 3, F8). */
+function RollupFilter({ r, put }: { r: NonNullable<CustomFieldDef['rollup']>; put: (p: Partial<CustomFieldDef>) => void }) {
+  const { settings, state } = useSetup();
+  const lists = [
+    ...(state?.core[r.module] ?? []).filter((f) => f.type === 'dropdown').map((f) => ({ key: f.key, label: f.label, values: settings.statusCodeSets.find((s) => s.module === r.module && s.field === f.key)?.options ?? [] })),
+    ...settings.customFieldDefs.filter((f) => f.module === r.module && (f.type === 'dropdown' || f.type === 'multi')).map((f) => ({ key: f.key, label: f.label, values: f.listId ? settings.statusCodeSets.find((s) => s.id === f.listId)?.options ?? [] : f.options ?? [] })),
+  ].filter((l) => l.values.length);
+  const where = r.where ?? null;
+  const field = lists.find((l) => l.key === where?.field);
+  return (
+    <div style={{ marginTop: 6, display: 'grid', gap: 6 }}>
+      <select aria-label="Only when" value={where?.field ?? ''} data-testid="setup-rollup-where" onChange={(e) => {
+        const l = lists.find((x) => x.key === e.target.value);
+        put({ rollup: { ...r, where: l ? { field: l.key, values: [l.values[0]] } : null } });
+      }}>
+        <option value="">Every {moduleName(r.module).toLowerCase().replace(/s$/, '')}</option>
+        {lists.map((l) => <option key={l.key} value={l.key}>Only when {l.label} is…</option>)}
+      </select>
+      {where && field && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+          {field.values.map((v) => {
+            const on = where.values.includes(v);
+            return (
+              <button key={v} type="button" className={on ? 'cf-chip on' : 'cf-chip'} aria-pressed={on}
+                onClick={() => {
+                  const values = on ? where.values.filter((x) => x !== v) : [...where.values, v];
+                  if (values.length) put({ rollup: { ...r, where: { field: where.field, values } } });
+                }}>{v}</button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- what a text, number or money field takes (fix batch 3, F10) ---------- */
+
+function ValueRules({ def, put }: { def: CustomFieldDef; put: (p: Partial<CustomFieldDef>) => void }) {
+  const r = def.rules ?? {};
+  const set = (p: Partial<FieldValueRules>) => {
+    const next = { ...r, ...p };
+    for (const k of Object.keys(next) as (keyof FieldValueRules)[]) if (next[k] === undefined || next[k] === '') delete next[k];
+    // No rules left: drop the key, so setting a field back is no change at all.
+    put({ rules: Object.keys(next).length ? next : undefined });
+  };
+  const num = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  const whole = (v: string) => { const n = num(v); return n === undefined ? undefined : Math.max(0, Math.round(n)); };
+  const preset = PATTERN_PRESETS.find((p) => p.pattern === r.pattern)?.id ?? (r.pattern ? 'custom' : '');
+  const box = (label: string, value: number | undefined, on: (v: string) => void, testId: string) => (
+    <label style={{ display: 'grid', gap: 3, fontSize: 12.5 }}>
+      <span className="muted">{label}</span>
+      <input inputMode="decimal" value={value ?? ''} onChange={(e) => on(e.target.value)} data-testid={testId} />
+    </label>
+  );
+  if (def.type === 'text') {
+    return (
+      <div className="f">
+        <span className="flab">What it takes</span>
+        <select aria-label="Format" value={preset} data-testid="setup-field-format" onChange={(e) => {
+          const p = PATTERN_PRESETS.find((x) => x.id === e.target.value);
+          if (p) set({ pattern: p.pattern, patternLabel: p.label });
+          else if (e.target.value === 'custom') set({ pattern: r.pattern || '^.*$', patternLabel: r.patternLabel || 'in the set format' });
+          else set({ pattern: undefined, patternLabel: undefined });
+        }}>
+          <option value="">Any text</option>
+          {PATTERN_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <option value="custom">My own pattern</option>
+        </select>
+        {preset === 'custom' && (
+          <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+            <CommitInput label="Pattern" mono value={r.pattern ?? ''} check={(v) => { try { new RegExp(v); return null; } catch { return 'This is not a valid pattern.'; } }} onCommit={(v) => set({ pattern: v || undefined })} />
+            <CommitInput label="Told as" value={r.patternLabel ?? ''} placeholder="e.g. a customer ID like C-12345" onCommit={(v) => set({ patternLabel: v || undefined })} />
+          </div>
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+          {box('Shortest', r.minLength, (v) => set({ minLength: whole(v) }), 'setup-field-minlength')}
+          {box('Longest', r.maxLength, (v) => set({ maxLength: whole(v) }), 'setup-field-maxlength')}
+        </div>
+        {r.pattern && <div className="muted" style={{ fontSize: 12.5, marginTop: 5 }}>People see: “{def.label} must be {r.patternLabel || 'in the set format'}.”</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="f">
+      <span className="flab">What it takes</span>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+        {box('Lowest', r.min, (v) => set({ min: num(v) }), 'setup-field-min')}
+        {box('Highest', r.max, (v) => set({ max: num(v) }), 'setup-field-max')}
+        {box('Decimals', r.decimals, (v) => set({ decimals: whole(v) === undefined ? undefined : Math.min(6, whole(v)!) }), 'setup-field-decimals')}
+      </div>
+      <div className="muted" style={{ fontSize: 12.5, marginTop: 5 }}>Leave a box empty for no limit. Decimals 0 means whole numbers only.</div>
+    </div>
+  );
 }
 
 function OptionChips({ options, onChange }: { options: string[]; onChange: (o: string[]) => void }) {
@@ -360,7 +467,7 @@ function FormulaEditor({ def, module, put }: { def: CustomFieldDef; module: Cust
       const values: Record<string, string | number | null> = {};
       for (const r of refs) { const v = tries[r.key]; values[r.key] = v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : v; }
       testFormula({ module, formula: text, values, fieldKey: def.key })
-        .then((res) => setOut('error' in res ? { ok: false, text: res.error } : { ok: true, text: res.value === null ? '(blank: fill in the values below)' : typeof res.value === 'number' ? res.value.toLocaleString('en-IN') : String(res.value) }))
+        .then((res) => setOut('error' in res ? { ok: false, text: res.error } : { ok: true, text: res.value === null ? '(blank: fill in the values below)' : typeof res.value === 'number' ? res.value.toLocaleString(bankLocale()) : String(res.value) }))
         .catch((e) => setOut({ ok: false, text: e instanceof Error ? e.message : 'Could not test it' }));
     }, 450);
     return () => clearTimeout(t);

@@ -1,4 +1,5 @@
 import { Activity, LinkedModule, Meeting, TaskItem, TaskPriority } from '../../types';
+import { bankLocale } from '../../bankFormat';
 
 /*
  * Activity, Tasks and Calendar 3.0 logic with no React in it: dates and times, task groups, the quick-add
@@ -25,7 +26,7 @@ export const parseHm = (text: string | null | undefined): number | null => {
 export const isoAt = (day: Date, minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60).toISOString();
 /** "1 h 30 m", "45 min". */
 export const spanLabel = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} m` : ''}` : `${min} min`);
-export const dayLabel = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+export const dayLabel = (d: Date) => d.toLocaleDateString(bankLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 export function relativeDay(d: Date, now: Date = new Date()): string {
   const n = dayOffset(d, now);
   return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : dayLabel(d);

@@ -42,6 +42,8 @@ export interface Lead {
   productId?: string | null;
   campaignId?: string | null;
   createdAt: string;
+  /** The AutoFlow process it was made through. */
+  autoFlowId?: string | null;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null>;
   /** Set by the convert route: what the lead became. */
@@ -472,12 +474,30 @@ export const COMPUTED_FIELD_TYPES: CustomFieldType[] = ['formula', 'rollup', 'au
 /** What one role may do with one field: Edit, Read, Masked (e.g. XXXXXX471M) or Hidden. */
 export type FieldAccess = 'edit' | 'read' | 'masked' | 'hidden';
 
+/** Checks on what a text, number or money field takes (fix batch 3, F10). */
+export interface FieldValueRules {
+  /** A regular expression the whole value must match, e.g. PAN ^[A-Z]{5}[0-9]{4}[A-Z]$ */
+  pattern?: string;
+  /** How the pattern is named in messages, e.g. "a PAN like ABCDE1234F". */
+  patternLabel?: string;
+  minLength?: number;
+  maxLength?: number;
+  /** Most digits after the point (0 for whole numbers). */
+  decimals?: number;
+  min?: number;
+  max?: number;
+}
+/** What a lookup may point to: a module's records, or people (fix batch 3, F9). */
+export type LookupTarget = CustomFieldModule | 'users';
+
 export interface RollupDef {
   /** The child module whose records point at this one (e.g. quotes under a deal). */
   module: CustomFieldModule;
   op: 'count' | 'sum' | 'min' | 'max' | 'avg';
   /** The child field summed etc. (not needed for count). */
   field?: string;
+  /** Only the child records whose field holds one of these values, e.g. open deals only (fix batch 3, F8). */
+  where?: { field: string; values: string[] } | null;
 }
 
 export interface CustomFieldDef {
@@ -491,8 +511,10 @@ export interface CustomFieldDef {
   createdAt: string;
   /** A shared picklist (StatusCodeSet id) instead of own options. */
   listId?: string;
-  /** Lookup: the module it points at. */
-  target?: CustomFieldModule;
+  /** Lookup: the module it points at, or people. */
+  target?: LookupTarget;
+  /** Text, number and money fields: what they take. */
+  rules?: FieldValueRules;
   /** Formula text in the shared formula language (server/src/formula.ts). */
   formula?: string;
   rollup?: RollupDef;
@@ -744,6 +766,7 @@ export interface AutoFlowNodeData {
   label: string;
   fieldKeys?: string[];
   action?: 'dedupe' | 'assign' | null;
+  assignTo?: string | null;
   waitMinutes?: number;
   condition?: AutoFlowCondition;
 }
@@ -844,7 +867,7 @@ export interface DedupeRule {
   matchType: DedupeMatchType;
 }
 
-export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes';
+export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes' | 'accounts' | 'tasks';
 
 export interface StatusCodeSet {
   id: string;
@@ -855,8 +878,12 @@ export interface StatusCodeSet {
   isSystem: boolean;
   /** Colour per value (missing = grey). */
   colors?: Record<string, string>;
-  /** Stages: which values mean won or lost. */
-  meanings?: Record<string, 'won' | 'lost'>;
+  /** Stages: which values mean won or lost; ticket statuses: which close the ticket. */
+  meanings?: Record<string, 'won' | 'lost' | 'closed'>;
+  /** Values the CRM's own steps rely on: they stay in the list under the same name. */
+  locked?: string[];
+  /** Draft only: values renamed since the last publish (live name -> new name) and whether records move. */
+  renames?: Record<string, { to: string; move: boolean }>;
   /** Value -> record type ids it is offered on; missing value = every record type. */
   recordTypes?: Record<string, string[]>;
   /** Dependent picklist: the parent list and, per parent value, the values allowed here. */
