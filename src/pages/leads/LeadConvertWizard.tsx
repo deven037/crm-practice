@@ -1,7 +1,9 @@
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Check, TrendingUp, User } from 'lucide-react';
-import { Account, Contact, Deal, DealStage, Lead, Product, User as Person } from '../../types';
+import { Account, Contact, CustomFieldDef, Deal, DealStage, Lead, Product, User as Person } from '../../types';
+import { CustomFieldsSection, CustomFieldValues } from '../../components/CustomFieldsSection';
+import { isComputed } from '../../components/customFieldValue';
 import { Modal } from '../../components/Modal';
 import { SearchableSelect } from '../../components/Select';
 import { classNames } from '../../utils';
@@ -33,6 +35,8 @@ export interface WizardState {
   dealOwnerId?: string;
   /** Defaults to the lead's interested product. */
   dealProductId?: string | null;
+  /** Values for the bank's required custom fields on what the conversion makes (re-test 2026-12-10). */
+  customFields?: Partial<Record<ConvertModule, CustomFieldValues>>;
   /** Set once the conversion is saved: the wizard then shows what was made. */
   done?: boolean;
   /** The records the server made, for the links on the closing screen. */
@@ -40,6 +44,33 @@ export interface WizardState {
 }
 
 export const CONVERT_STEPS = ['Contact', 'Account', 'Deal', 'Review'];
+
+export type ConvertModule = 'contacts' | 'accounts' | 'deals';
+const blank = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+
+/** The bank's required custom fields for a record the conversion makes (worked-out fields fill themselves). */
+export const requiredKeys = (module: ConvertModule): string[] =>
+  getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => d.module === module && d.required && !isComputed(d)).map((d) => d.key);
+
+/** Which records a step makes, given the choices so far. */
+export function modulesOfStep(wizard: WizardState, step: number): ConvertModule[] {
+  if (step === 1) return ['contacts'];
+  if (step === 2) return wizard.accountMode === 'new' ? ['accounts'] : [];
+  if (step === 3) return wizard.createDeal ? ['deals'] : [];
+  return [];
+}
+
+/** Required fields left empty on a step: key → message. */
+export function missingOnStep(wizard: WizardState, step: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const module of modulesOfStep(wizard, step)) {
+    const values = wizard.customFields?.[module] ?? {};
+    for (const d of getAllSync<CustomFieldDef>('customFieldDefs')) {
+      if (d.module === module && d.required && !isComputed(d) && blank(values[d.key])) out[`${module}.${d.key}`] = `${d.label} is required.`;
+    }
+  }
+  return out;
+}
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -84,6 +115,9 @@ export async function convertLead(wizard: WizardState): Promise<{ lead: Lead; co
       accountName: wizard.accountName,
       contactName: wizard.contactName, contactEmail: wizard.contactEmail, contactPhone: wizard.contactPhone,
       contactTitle: wizard.contactTitle ?? '',
+      contactCustomFields: wizard.customFields?.contacts,
+      accountCustomFields: wizard.accountMode === 'new' ? wizard.customFields?.accounts : undefined,
+      dealCustomFields: wizard.createDeal ? wizard.customFields?.deals : undefined,
       createDeal: wizard.createDeal,
       ...(wizard.createDeal ? {
         dealName: wizard.dealName, dealAmount: wizard.dealAmount, dealStage: wizard.dealStage,
@@ -141,10 +175,32 @@ export function LeadConvertWizard({ wizard, setWizard, accounts, onFinish, isFin
   const users = getAllSync<Person>('users').filter((u) => u.active !== false && u.role !== 'viewer');
   const products = getAllSync<Product>('products');
   const stages = bankStages().filter((s) => s.kind === 'open');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const next = () => {
+    const missing = missingOnStep(wizard, wizard.step);
+    setFieldErrors(missing);
+    if (Object.keys(missing).length === 0) setWizard({ ...wizard, step: wizard.step + 1 });
+  };
   const continueFromStepOne = () => {
     const errors = validateStepOne(wizard.contactName, wizard.contactEmail);
     setStepOneErrors(errors);
-    if (Object.keys(errors).length === 0) setWizard({ ...wizard, step: wizard.step + 1 });
+    if (Object.keys(errors).length === 0) next();
+  };
+  // The bank's required fields for the record this step makes, with their errors.
+  const askFor = (module: ConvertModule, what: string) => {
+    const keys = requiredKeys(module);
+    if (keys.length === 0) return null;
+    const errors = Object.fromEntries(Object.entries(fieldErrors).filter(([k]) => k.startsWith(`${module}.`)).map(([k, v]) => [k.slice(module.length + 1), v]));
+    return (
+      <div className="convert-required" data-testid={`convert-required-${module}`}>
+        <p className="muted convert-hint">Your bank needs these on every new {what}.</p>
+        <div className="form-grid">
+          <CustomFieldsSection bare module={module} target="form" mode="edit" includeIds={keys} errors={errors}
+            values={wizard.customFields?.[module] ?? {}}
+            onChange={(key, value) => setWizard({ ...wizard, customFields: { ...wizard.customFields, [module]: { ...(wizard.customFields?.[module] ?? {}), [key]: value } } })} />
+        </div>
+      </div>
+    );
   };
 
   if (wizard.done) {
@@ -205,6 +261,7 @@ export function LeadConvertWizard({ wizard, setWizard, accounts, onFinish, isFin
             <label className="field-label" htmlFor="convert-contact-title">Job title</label>
             <input id="convert-contact-title" className="input" value={wizard.contactTitle ?? ''} placeholder="Optional" onChange={(e) => setWizard({ ...wizard, contactTitle: e.target.value })} />
           </div>
+          {askFor('contacts', 'contact')}
         </>
       )}
 
@@ -233,6 +290,7 @@ export function LeadConvertWizard({ wizard, setWizard, accounts, onFinish, isFin
             </div>
           )}
           {wizard.accountMode === 'none' && <p className="muted convert-hint">The contact is saved on its own. You can link an account later.</p>}
+          {wizard.accountMode === 'new' && askFor('accounts', 'account')}
         </>
       )}
 
@@ -297,6 +355,7 @@ export function LeadConvertWizard({ wizard, setWizard, accounts, onFinish, isFin
               </div>
             </div>
           )}
+          {wizard.createDeal && askFor('deals', 'deal')}
         </>
       )}
 
@@ -318,7 +377,7 @@ export function LeadConvertWizard({ wizard, setWizard, accounts, onFinish, isFin
           <button
             className="btn btn-primary"
             disabled={wizard.step === 2 && wizard.accountMode === 'existing' && !wizard.existingAccountId}
-            onClick={wizard.step === 1 ? continueFromStepOne : () => setWizard({ ...wizard, step: wizard.step + 1 })}
+            onClick={wizard.step === 1 ? continueFromStepOne : next}
           >
             Next ›
           </button>

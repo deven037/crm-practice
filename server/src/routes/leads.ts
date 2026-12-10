@@ -6,7 +6,7 @@ import { leadSchema, leadConvertSchema } from '../schemas/lead.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { notFound, conflict } from '../errors.js';
-import { checkPicklistValue } from '../fieldChecks.js';
+import { checkCustomFields, checkPicklistValue } from '../fieldChecks.js';
 import { Account, Contact, Deal, Lead } from '../types.js';
 import { autoNumbers } from '../middleware/recordGuard.js';
 import { notify, recordLink } from '../notify.js';
@@ -80,6 +80,9 @@ leadsRouter.post(
       dealCloseDate?: string;
       dealOwnerId?: string;
       dealProductId?: string | null;
+      contactCustomFields?: Record<string, unknown>;
+      accountCustomFields?: Record<string, unknown>;
+      dealCustomFields?: Record<string, unknown>;
     };
     if (body.dealStage) checkPicklistValue('deals', 'stage', body.dealStage);
     const owner = body.dealOwnerId ?? lead.ownerId;
@@ -87,6 +90,11 @@ leadsRouter.post(
     const productId = body.dealProductId === undefined ? lead.productId ?? null : body.dealProductId;
     if (body.createDeal && productId && !store.products.get(productId)) throw notFound('Product');
     const now = new Date().toISOString();
+    // The bank's custom fields hold here as on any New form: required ones filled, values that fit.
+    // Checked before anything is made, so a refusal leaves no half-converted lead (re-test 2026-12-10).
+    const contactCf = checkCustomFields('contacts', body.contactCustomFields, undefined, 'create');
+    const accountCf = body.accountMode === 'new' ? checkCustomFields('accounts', body.accountCustomFields, undefined, 'create') : undefined;
+    const dealCf = body.createDeal ? checkCustomFields('deals', body.dealCustomFields, undefined, 'create') : undefined;
 
     // A person with no business (a retail customer) needs no account.
     let account: Account | null = null;
@@ -107,6 +115,7 @@ leadsRouter.post(
         phone: body.contactPhone,
         ownerId: lead.ownerId,
         createdAt: now,
+        customFields: accountCf,
       } as Account & Record<string, unknown>;
       autoNumbers('accounts', made);
       account = store.accounts.create(made);
@@ -124,6 +133,7 @@ leadsRouter.post(
       notes: [],
       files: [],
       createdAt: now,
+      customFields: contactCf,
     } as Contact & Record<string, unknown>;
     autoNumbers('contacts', contact);
     store.contacts.create(contact);
@@ -144,6 +154,7 @@ leadsRouter.post(
         nextStep: '',
         lostReason: '',
         createdAt: now,
+        customFields: dealCf as Deal["customFields"],
       }, undefined, req) as Deal & Record<string, unknown>;
       autoNumbers('deals', made);
       deal = store.deals.create(made);

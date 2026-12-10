@@ -41,4 +41,8 @@ export const leadConvertSchema = z.object({
   dealCloseDate: z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Enter a valid close date.').optional(),
   dealOwnerId: z.string().optional(),
   dealProductId: z.string().nullable().optional(),
+  // Custom field values for what the conversion makes, checked like a normal create (re-test 2026-12-10).
+  contactCustomFields: customFieldsSchema,
+  accountCustomFields: customFieldsSchema,
+  dealCustomFields: customFieldsSchema,
 });

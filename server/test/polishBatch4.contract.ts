@@ -111,4 +111,23 @@ describe('records keep their branch (W2)', () => {
     assert.equal(waiting.length, 1);
     await publish((s) => { s.setupRules = s.setupRules.filter((r: any) => r.id !== 'rt-win'); }, 'Remove the re-test rule');
   });
+
+  it('convert asks for the new account required fields and makes nothing without them (re-test 2026-12-10)', async () => {
+    await publish((s) => {
+      s.customFieldDefs = s.customFieldDefs.filter((d: any) => d.id !== 'cf-rt-note');
+      s.customFieldDefs.push({ id: 'cf-rt-note', module: 'accounts', key: 'rt_note', label: 'RM Note', type: 'text', required: true, createdAt: new Date().toISOString() });
+    }, 'Required account note');
+    const lead = (await call('POST', '/leads', { name: 'Convert Me', company: 'Convert Co', email: 'convert.me@example.com', phone: '', status: 'Qualified', source: 'Web', value: 1, ownerId: 'user-1' })).body;
+    const before = (await call('GET', '/accounts?pageSize=500')).body.data.length;
+    const body = { accountMode: 'new', accountName: 'Convert Co', contactName: 'Convert Me', contactEmail: 'convert.me@example.com' };
+    const refused = await call('POST', `/leads/${lead.id}/convert`, body);
+    assert.equal(refused.status, 422);
+    assert.match(refused.body.error.message, /RM Note is required/);
+    assert.equal((await call('GET', '/accounts?pageSize=500')).body.data.length, before, 'no account made');
+    assert.notEqual((await call('GET', `/leads/${lead.id}`)).body.status, 'Converted');
+    const done = await call('POST', `/leads/${lead.id}/convert`, { ...body, accountCustomFields: { rt_note: 'Met at branch' } });
+    assert.equal(done.status, 200);
+    assert.equal(done.body.account.customFields.rt_note, 'Met at branch');
+    await publish((s) => { s.customFieldDefs = s.customFieldDefs.filter((d: any) => d.id !== 'cf-rt-note'); }, 'Remove the re-test field');
+  });
 });
