@@ -16,6 +16,11 @@ import { formatCurrency, formatDate } from '../utils';
 import { ContactFace } from './contacts/contactBits';
 import { AccountCrest, CountUp, industryStyle, isOpenDeal, openPipeline, shortMoney } from './accounts/accountBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { FromLeadLink } from './leads/ConvertLinks';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
+import { plural } from './quotes/quoteLogic';
+import { bankLocale } from '../bankFormat';
+import { bankStages } from './deals/dealBits';
 
 const STAGE_TONE: Record<string, string> = {
   Qualification: '#2f6fe0',
@@ -132,7 +137,7 @@ export function AccountDetail() {
   const figuresCard = (
     <section className="card acct-figs" aria-label="Key figures">
       <div className="acct-fig"><b title={formatCurrency(account.revenue)}><CountUp value={account.revenue} format={shortMoney} /></b><small>Annual revenue</small></div>
-      <div className="acct-fig"><b><CountUp value={account.employees} format={(n) => Math.round(n).toLocaleString()} /></b><small>Employees</small></div>
+      <div className="acct-fig"><b><CountUp value={account.employees} format={(n) => Math.round(n).toLocaleString(bankLocale())} /></b><small>Employees</small></div>
       <div className="acct-fig"><b><CountUp value={openPipeline(deals)} format={shortMoney} /></b><small>Open pipeline · {openDeals.length} {openDeals.length === 1 ? 'deal' : 'deals'}</small></div>
       <div className="acct-fig"><b><CountUp value={won} format={shortMoney} /></b><small>Won to date</small></div>
     </section>
@@ -142,12 +147,13 @@ export function AccountDetail() {
       <div className="acct-box-h"><h2>Deals</h2><span className="muted">{deals.length}</span></div>
       {deals.length === 0 ? <p className="muted acct-none">No deals for this account.</p> : (
         <div className="acct-track">
-          {DEAL_STAGES.map((stage) => {
+          {/* The bank's own stages, plus any a deal still sits in (re-test 2026-12-10, F20). */}
+          {[...bankStages().map((st) => ({ name: st.name, hue: st.hue })), ...[...new Set(deals.map((d) => d.stage))].filter((name) => !bankStages().some((st) => st.name === name)).map((name) => ({ name, hue: STAGE_TONE[name] ?? '#8a93a6' }))].map(({ name: stage, hue }) => {
             const inStage = deals.filter((d) => d.stage === stage);
             return (
               <div className="acct-lane" key={stage}>
                 <div className="acct-lane-h">
-                  <i style={{ background: STAGE_TONE[stage] }} />{stage}
+                  <i style={{ background: hue }} />{stage}
                   {inStage.length > 0 && <span>{shortMoney(inStage.reduce((sum, d) => sum + d.amount, 0))}</span>}
                 </div>
                 {inStage.length === 0 ? <div className="acct-lane-none">None</div> : inStage.map((deal, index) => (
@@ -207,6 +213,7 @@ export function AccountDetail() {
           <p>
             <span className="acct-pill"><i />{account.industry || 'No industry'}</span>
             <span>Owner: <b>{owner?.name ?? '—'}</b></span>
+            <FromLeadLink module="accounts" id={account.id} />
             {account.website && (
               <a className="acct-link" href={account.website} target="_blank" rel="noreferrer">
                 {site} <ArrowUpRight size={13} aria-hidden="true" />
@@ -283,7 +290,7 @@ export function AccountDetail() {
           }
         >
           <div className="banner banner-error" role="alert" data-testid="delete-blocked-banner">
-            Close or reassign these {openDeals.length} open deal(s) first. The account stays as it is.
+            Close these {plural(openDeals.length, 'open deal')} or move them to another account first. The account stays as it is. Once they are closed you can choose what happens to its contacts and closed deals; quotes keep their own copy.
           </div>
           <ul className="related-list">
             {openDeals.map((d) => (
@@ -318,10 +325,8 @@ export function AccountDetail() {
               Account couldn’t be deleted. Some related records may have changed. Reload the page and check before you try again.
             </div>
           )}
-          <p>
-            This can’t be undone. Choose what happens to its <strong>{contacts.length} contact(s)</strong> and{' '}
-            <strong>{deals.length} closed deal(s)</strong>.
-          </p>
+          <DeleteImpactNote module="accounts" id={account.id} />
+          {(contacts.length > 0 || deals.length > 0) && <p>Choose what happens to its <strong>{plural(contacts.length, 'contact')}</strong> and <strong>{plural(deals.length, 'closed deal')}</strong>.</p>}
           <label className={`acct-choice${cascade === 'unlink' ? ' on' : ''}`}>
             <input type="radio" name="delete-mode" checked={cascade === 'unlink'} onChange={() => setCascade('unlink')} />
             Keep them, but unlink from this account

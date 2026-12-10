@@ -6,6 +6,7 @@
  */
 import type { Account, Campaign, CustomFieldDef, Deal, OrgUnit, Quote, User } from '../../types';
 import { lineAmount } from '../quotes/quoteMath';
+import { bankLocale, bankTimeZone } from '../../bankFormat';
 
 export const DS_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'tickets', 'campaigns', 'products', 'quotes'] as const;
 export type DsModule = (typeof DS_MODULES)[number];
@@ -252,14 +253,14 @@ export function profile(module: DsModule, chosen: string[], filters: DsFilter[],
   const checks: DsCheck[] = [];
   if (!fields.length) checks.push({ level: 'bad', title: 'No fields chosen', sub: 'Choose at least one field to send.' });
   if (fields.length && !rows.length) checks.push({ level: 'bad', title: 'No records match', sub: 'Loosen the filters: the pipeline needs at least one row.' });
-  if (rows.length > LIMITS.rows) checks.push({ level: 'bad', title: `${rows.length.toLocaleString('en-IN')} rows is over the limit`, sub: 'The pipeline takes up to 50,000 rows. Add a filter.' });
+  if (rows.length > LIMITS.rows) checks.push({ level: 'bad', title: `${rows.length.toLocaleString(bankLocale())} rows is over the limit`, sub: 'The pipeline takes up to 50,000 rows. Add a filter.' });
   if (bytes > LIMITS.bytes) checks.push({ level: 'bad', title: 'Over 20 MB', sub: 'Choose fewer fields or add a filter.' });
   if (fields.length > LIMITS.cols) checks.push({ level: 'bad', title: 'Over 200 fields', sub: 'Choose fewer fields.' });
   fields.forEach((f, j) => {
     const empty = 1 - filled[j];
     if (rows.length && empty > 0) checks.push({ level: 'warn', title: `${f.label} is empty in ${Math.max(1, Math.round(empty * 100))}% of rows`, sub: 'The pipeline reports it in Missing values; rows are kept.' });
   });
-  if (duplicates) checks.push({ level: 'warn', title: `${duplicates.toLocaleString('en-IN')} ${duplicates === 1 ? 'row looks' : 'rows look'} the same`, sub: 'The pipeline removes exact duplicates while cleaning.' });
+  if (duplicates) checks.push({ level: 'warn', title: `${duplicates.toLocaleString(bankLocale())} ${duplicates === 1 ? 'row looks' : 'rows look'} the same`, sub: 'The pipeline removes exact duplicates while cleaning.' });
   if (fields.length && !fields.some((f) => f.kind === 'm' || f.kind === 'n')) checks.push({ level: 'info', title: 'No number or amount fields', sub: 'Add one to get averages, spread and outliers in the report.' });
   if (fields.length && !fields.some((f) => f.kind === 'p')) {
     const hint = all.find((f) => f.label === MODULE_META[module].category && f.kind === 'p') ?? all.find((f) => f.kind === 'p');
@@ -299,10 +300,10 @@ export function took(from?: string, to?: string): string {
 export function whenText(iso: string | undefined, now = new Date()): string {
   if (!iso) return '';
   const d = new Date(iso);
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(bankLocale(), { timeZone: bankTimeZone(), hour: '2-digit', minute: '2-digit' });
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
   if (diff === 0) return `Today ${time}`;
   if (diff === 1) return `Yesterday ${time}`;
-  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`;
+  return `${d.toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' })} ${time}`;
 }

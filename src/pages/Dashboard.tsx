@@ -24,6 +24,7 @@ import {
 import {
   CardHead, ClosingList, DayList, Delta, Feed, GetStarted, MonthChart, MonthFigures, NeedsCard, PulseCard, PulseTile, River, TeamTable, Unavailable, Waffle,
 } from './dashboard/dashCards';
+import { bankLocale } from '../bankFormat';
 
 const LOAD_TIMEOUT_MS = 10_000;
 type DataKey = 'leads' | 'deals' | 'tasks' | 'tickets' | 'activities' | 'meetings' | 'quotes' | 'campaigns';
@@ -208,7 +209,8 @@ export function Dashboard() {
       note: approvals ? <span className="db-d down">{plural(approvals, 'discount')} waiting for you</span> : <span className="db-d flat">No approvals waiting</span>,
       to: '/quotes', hue: '#0f97a8', series: buckets(mine(quotes), days, (q) => Date.parse(q.createdAt), () => 1, now) },
   ];
-  const day = dayAgenda(meetings, tasks, scope === 'mine' ? me : undefined, now);
+  // "Your day" is yours whatever the dashboard scope, so it matches My calendar (fix batch 4, W7).
+  const day = dayAgenda(meetings, tasks, me, now);
   const stages = bankStages();
   const river = stageRiver(scopedDeals, stages);
   const outcome = monthOutcome(scopedDeals, now);
@@ -394,7 +396,7 @@ export function Dashboard() {
       case 'day':
         return (
           <>
-            <CardHead title="Your day" sub={new Date(now).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}>{controls(c)}</CardHead>
+            <CardHead title="Your day" sub={new Date(now).toLocaleDateString(bankLocale(), { weekday: 'short', day: 'numeric', month: 'short' })}>{controls(c)}</CardHead>
             <div className="db-wb">
               {isFailed('meetings') ? <Unavailable what="meetings" onRetry={retryOne('meetings')} /> : <DayList items={day.items} nowIndex={day.nowIndex} untimed={day.untimed} now={now} />}
             </div>
@@ -477,7 +479,7 @@ export function Dashboard() {
       <div className="db-brief">
         <div className="t">
           <span className="db-lab" data-testid="dashboard-identity">
-            {new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {bankName}
+            {new Date(now).toLocaleDateString(bankLocale(), { weekday: 'long', day: 'numeric', month: 'long' })} · {bankName}
           </span>
           <h1>Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}{first ? `, ${first}` : ''}</h1>
           {!loading && !allFailed && <p data-testid="dashboard-summary">{summary}</p>}

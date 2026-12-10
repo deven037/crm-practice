@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { bankLocale } from '../bankFormat';
 
 /** True when the person's device asks for less motion. Every animation here checks it. */
 export function prefersReducedMotion(): boolean {
@@ -62,7 +63,7 @@ export function countAt(from: number, to: number, progress: number): number {
 }
 
 /** A figure that counts up to its value when it first appears and whenever it changes. */
-export function AnimatedNumber({ value, format = (n) => Math.round(n).toLocaleString(), duration = 700 }: {
+export function AnimatedNumber({ value, format = (n) => Math.round(n).toLocaleString(bankLocale()), duration = 700 }: {
   value: number;
   format?: (n: number) => string;
   duration?: number;

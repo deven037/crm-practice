@@ -17,7 +17,7 @@ export function createApp() {
 
   // Render puts one proxy in front of the API; this makes rate limits count real visitors.
   app.set('trust proxy', 1);
-  app.use(cors({ origin: env.corsOrigin }));
+  app.use(cors({ origin: env.corsOrigin, exposedHeaders: ['X-Possible-Duplicates'] }));
   app.use((req, res, next) => {
     if (OWN_BODY_PARSER.some((prefix) => req.path.startsWith(prefix))) return next();
     return express.json()(req, res, next);

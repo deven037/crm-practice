@@ -3,13 +3,14 @@ import { apiFetch } from '../../data/apiFetch';
 import type { DsFilter } from './dsLogic';
 import type { ReportChart } from './dsReport';
 
+/** Repository, branch, script and links come to admins only; bank staff get null (H4). */
 export interface PipelineConfig {
-  repository: string;
-  repository_url: string;
-  workflow_url: string;
-  ref: string;
-  script: string;
-  workflow: string;
+  repository: string | null;
+  repository_url: string | null;
+  workflow_url: string | null;
+  ref: string | null;
+  script: string | null;
+  workflow: string | null;
   ready: boolean;
   max_rows: number;
   max_dataset_bytes: number;
@@ -60,7 +61,7 @@ export interface Run {
 export interface RunDetail extends Run {
   report?: unknown;
   previous: { id: string; createdAt: string; summary: { label: string; value: string | number }[] | null } | null;
-  workflow_url: string;
+  workflow_url: string | null;
 }
 
 export interface CleanedDataset {

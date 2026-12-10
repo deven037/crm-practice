@@ -278,3 +278,16 @@ button.pc-storage:disabled { cursor: default; }
   .pc-bank-quick { width: 100%; padding: 0 14px 12px; justify-content: flex-end; }
   .pc-search { max-width: none; }
 }
+
+/* Bank profile for people who may only read it (fix batch 3, Y8): values, not boxes. */
+.bs-read .input:disabled, .bs-read button:disabled.select-trigger, .bs-read [aria-disabled="true"] {
+  border-color: transparent; background: transparent; box-shadow: none; padding-left: 0; color: var(--text); opacity: 1; cursor: default;
+}
+.bs-read .input:disabled::placeholder { color: transparent; }
+.bs-brand-read { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 0; align-content: start; font-size: 14px; }
+.bs-brand-read dt { color: var(--text-muted); }
+.bs-brand-read dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.bs-brand-logo { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+.bs-brand-dot { width: 18px; height: 18px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.bs-read .caret { display: none; }
+.bs-read .caret { display: none; }

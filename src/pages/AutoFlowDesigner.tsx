@@ -16,7 +16,8 @@ import {
   useReactFlow,
   useViewport,
 } from '@xyflow/react';
-import { getById, newId, upsert } from '../data/store';
+import { getAllSync, getById, newId, upsert } from '../data/store';
+import type { User } from '../types';
 import { AutoFlowCondition, AutoFlowEdge, AutoFlowLane, AutoFlowMilestone, AutoFlowNode, AutoFlowNodeType, AutoFlowProcess } from '../types';
 import { Spinner } from '../components/Spinner';
 import { Select } from '../components/Select';
@@ -422,6 +423,20 @@ function NodeInspector({
               disabled={readOnly}
             />
           </div>
+          {node.data.action === 'assign' && (
+            <div className="field">
+              <span className="field-label">Give the record to</span>
+              <Select
+                value={node.data.assignTo ?? ''}
+                options={[
+                  { value: '', label: 'Whoever the assignment rules pick' },
+                  ...getAllSync<User>('users').filter((u) => u.active !== false && u.role !== 'viewer').map((u) => ({ value: u.id, label: u.name })),
+                ]}
+                onChange={(v) => onChange({ data: { ...node.data, assignTo: v || null } })}
+                disabled={readOnly}
+              />
+            </div>
+          )}
           <h5 style={{ marginBottom: 4 }}>Fields shown on this step</h5>
           <div className="dnd-columns">
             <div className="card">
@@ -703,7 +718,7 @@ export function AutoFlowDesigner() {
           <button className="btn" onClick={() => navigate('/setup/autoflow')}>
             Cancel
           </button>
-          {!isNew && (
+          {!isNew && !readOnly && (
             <button className="btn" onClick={clone}>
               Clone
             </button>

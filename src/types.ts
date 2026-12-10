@@ -39,8 +39,15 @@ export interface Lead {
   /** Which Page Layout this record was created with — set once at creation, never editable
    * afterward. Lets rule/AutoFlow conditions reference "Layout" against real record data instead
    * of a runtime-only signal, so they still evaluate correctly on later edits. */
+  /** The AutoFlow process it was made through (fix batch 3, U8). */
+  autoFlowId?: string | null;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
+  /** Set by the server when the lead is converted: what it became. */
+  convertedContactId?: string | null;
+  convertedAccountId?: string | null;
+  convertedDealId?: string | null;
+  convertedAt?: string | null;
 }
 
 /** The standard product families; a bank edits its own list in Setup → Status codes ("Products — Family"). */
@@ -74,7 +81,7 @@ export interface Product {
   /** Every price the product has had, oldest first. The server adds a point when the price changes. */
   priceHistory?: PricePoint[];
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 export interface ContactNote {
@@ -102,7 +109,7 @@ export interface Contact {
   files: FileRef[];
   createdAt: string;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 export interface Account {
@@ -116,7 +123,7 @@ export interface Account {
   ownerId: string;
   createdAt: string;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 /** The built-in stages. A bank renames them or adds its own in Setup (status codes), so any stage name is allowed. */
@@ -141,6 +148,8 @@ export interface Deal {
   probability: number;
   ownerId: string;
   campaignId?: string | null;
+  /** The product the deal is about (carried from the lead on convert). */
+  productId?: string | null;
   /** Name of the page layout the deal was created with. */
   layoutName?: string | null;
   /** What happens next, and who does it. */
@@ -150,7 +159,7 @@ export interface Deal {
   /** Every stage the deal entered, oldest first. Written by the server, never by the browser. */
   stageHistory?: DealStageEvent[];
   createdAt: string;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
 export type CampaignStatus = 'Planned' | 'Active' | 'Completed' | 'Cancelled';
@@ -175,7 +184,7 @@ export interface Campaign {
   status: CampaignStatus;
   createdAt: string;
   layoutName?: string | null;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
   ownerId?: string | null;
   /** Who the campaign is for, in the planner's words. */
   audience?: string;
@@ -281,6 +290,8 @@ export interface TicketComment {
 
 export interface Ticket {
   id: string;
+  /** TK-0015: given in order when the ticket is made (fix batch 4, T4). Older tickets read it from their id. */
+  ticketNo?: number | null;
   subject: string;
   description: string;
   requester: string;
@@ -291,7 +302,7 @@ export interface Ticket {
   createdAt: string;
   comments: TicketComment[];
   attachments: FileRef[];
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
   // 3.0 fields, all optional so older tickets keep working.
   contactId?: string | null;
   accountId?: string | null;
@@ -356,7 +367,7 @@ export interface Quote {
   status: QuoteStatus;
   validUntil: string;
   createdAt: string;
-  customFields?: Record<string, string | number | boolean | null>;
+  customFields?: Record<string, string | number | boolean | null | string[]>;
   ownerId?: string | null;
   approval?: QuoteApproval;
   approvedBy?: string | null;
@@ -412,6 +423,36 @@ export interface AppNotification {
   text: string;
   read: boolean;
   when: string;
+  /** The person it is for (the server only sends a person their own). */
+  userId?: string | null;
+  /** Where clicking it goes, e.g. /deals/deal-3. */
+  link?: string | null;
+}
+
+/** One field that changed on a record (custom fields as customFields.<key>). */
+export interface FieldChange {
+  field: string;
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
+}
+
+/** One save that changed fields, from GET /<module>/:id/field-history. */
+export interface FieldHistoryEntry {
+  id: string;
+  module: string;
+  recordId: string;
+  changes: FieldChange[];
+  byId?: string | null;
+  byName: string;
+  at: string;
+}
+
+/** What deleting a record touches, from GET /<module>/:id/delete-check. */
+export interface DeleteImpact {
+  binDays: number;
+  groups: { module: string; label: string; count: number; effect: string; changes: boolean }[];
+  blockedBy?: string;
+  needsConfirm: boolean;
 }
 
 /** Modules that support admin-defined custom fields and designable layouts. */
@@ -439,6 +480,22 @@ export const COMPUTED_FIELD_TYPES: CustomFieldType[] = ['formula', 'rollup', 'au
 
 export type FieldAccess = 'edit' | 'read' | 'masked' | 'hidden';
 
+/** Checks on what a text, number or money field takes (fix batch 3, F10). */
+export interface FieldValueRules {
+  /** A regular expression the whole value must match, e.g. PAN ^[A-Z]{5}[0-9]{4}[A-Z]$ */
+  pattern?: string;
+  /** How the pattern is named in messages, e.g. "a PAN like ABCDE1234F". */
+  patternLabel?: string;
+  minLength?: number;
+  maxLength?: number;
+  /** Most digits after the point (0 for whole numbers). */
+  decimals?: number;
+  min?: number;
+  max?: number;
+}
+/** What a lookup may point to: a module's records, or people (fix batch 3, F9). */
+export type LookupTarget = CustomFieldModule | 'users';
+
 export interface CustomFieldDef {
   id: string;
   module: CustomFieldModule;
@@ -449,9 +506,11 @@ export interface CustomFieldDef {
   required: boolean;
   createdAt: string;
   listId?: string;
-  target?: CustomFieldModule;
+  target?: LookupTarget;
+  /** Text, number and money fields: what they take (fix batch 3, F10). */
+  rules?: FieldValueRules;
   formula?: string;
-  rollup?: { module: CustomFieldModule; op: 'count' | 'sum' | 'min' | 'max' | 'avg'; field?: string };
+  rollup?: { module: CustomFieldModule; op: 'count' | 'sum' | 'min' | 'max' | 'avg'; field?: string; where?: { field: string; values: string[] } | null };
   autoFormat?: string;
   help?: string;
   recordTypes?: string[];
@@ -575,8 +634,10 @@ export interface AutoFlowNodeData {
   fieldKeys?: string[];
   /** 'state' nodes only — calls into rules.ts rather than reimplementing dedupe/assignment. */
   action?: 'dedupe' | 'assign' | null;
-  /** 'wait' nodes only — meaningful once a runtime engine (future work) exists. */
+  /** 'wait' nodes only: the run adds a follow-up task due this long after the record is made. */
   waitMinutes?: number;
+  /** 'state' nodes with the assign action: a person the flow always gives the record to (else the assignment rules decide). */
+  assignTo?: string | null;
   /** 'decision' nodes only — single true/false branch. */
   condition?: AutoFlowCondition;
 }
@@ -691,7 +752,7 @@ export interface DedupeRule {
 }
 
 /** Fields whose options are safe to reconfigure — never Ticket/Quote status, which have protected transition maps. */
-export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes';
+export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes' | 'accounts' | 'tasks';
 
 export interface StatusCodeSet {
   id: string;
@@ -701,7 +762,11 @@ export interface StatusCodeSet {
   options: string[];
   isSystem: boolean;
   colors?: Record<string, string>;
-  meanings?: Record<string, 'won' | 'lost'>;
+  meanings?: Record<string, 'won' | 'lost' | 'closed'>;
+  /** Values the CRM's own steps rely on: they stay in the list under the same name. */
+  locked?: string[];
+  /** Draft only: values renamed since the last publish (live name -> new name) and whether records move. */
+  renames?: Record<string, { to: string; move: boolean }>;
   recordTypes?: Record<string, string[]>;
   dependsOn?: { setId: string; map: Record<string, string[]> } | null;
 }

@@ -24,6 +24,8 @@ interface Props {
   onOpen: (lead: Lead) => void;
   onContextMenu: (e: React.MouseEvent, lead: Lead) => void;
   onRowMenu: (e: React.MouseEvent<HTMLElement>, lead: Lead) => void;
+  /** Tick-boxes only when the role can do something with a selection (finding R4). */
+  selectable?: boolean;
 }
 
 export function LeadsTable({
@@ -40,6 +42,7 @@ export function LeadsTable({
   onOpen,
   onContextMenu,
   onRowMenu,
+  selectable = true,
 }: Props) {
   const { user } = useAuth();
   const showContactDetails = user?.role === 'admin' || user?.role === 'rep';
@@ -72,9 +75,11 @@ export function LeadsTable({
       <table className="table">
         <thead>
           <tr>
-            <th className="checkbox-cell">
-              <input type="checkbox" aria-label="Select all" checked={allPageSelected} onChange={onToggleSelectAll} />
-            </th>
+            {selectable && (
+              <th className="checkbox-cell">
+                <input type="checkbox" aria-label="Select all" checked={allPageSelected} onChange={onToggleSelectAll} />
+              </th>
+            )}
             {sortable('name', 'Lead')}
             {sortable('status', 'Status')}
             {sortable('source', 'Source')}
@@ -107,14 +112,16 @@ export function LeadsTable({
               }}
               onContextMenu={(e) => onContextMenu(e, lead)}
             >
-              <td className="checkbox-cell" onClick={(e) => e.stopPropagation()}>
-                <input
-                  type="checkbox"
-                  aria-label={`Select ${lead.name}`}
-                  checked={selected.includes(lead.id)}
-                  onChange={() => onToggleSelect(lead.id)}
-                />
-              </td>
+              {selectable && (
+                <td className="checkbox-cell" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${lead.name}`}
+                    checked={selected.includes(lead.id)}
+                    onChange={() => onToggleSelect(lead.id)}
+                  />
+                </td>
+              )}
               <td title={lead.name}>
                 <span className="lead-who">
                   <span className="lead-avatar" aria-hidden="true">{initials(lead.name)}</span>
@@ -167,14 +174,16 @@ export function LeadsTable({
     <ul className="lead-cards" aria-label="Leads">
       {rows.map((lead) => (
         <li key={lead.id} className={`lead-card${selected.includes(lead.id) ? ' row-selected' : ''}`}>
-          <label className="lead-card-check">
-            <input
-              type="checkbox"
-              aria-label={`Select ${lead.name}`}
-              checked={selected.includes(lead.id)}
-              onChange={() => onToggleSelect(lead.id)}
-            />
-          </label>
+          {selectable && (
+            <label className="lead-card-check">
+              <input
+                type="checkbox"
+                aria-label={`Select ${lead.name}`}
+                checked={selected.includes(lead.id)}
+                onChange={() => onToggleSelect(lead.id)}
+              />
+            </label>
+          )}
           <button type="button" className="lead-card-top" onClick={() => onOpen(lead)}>
             <b>{lead.name}</b>
             <span className="muted">{lead.company}</span>

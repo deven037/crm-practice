@@ -6,6 +6,7 @@
  */
 import { cloneElement, Fragment, isValidElement, ReactElement, ReactNode, useState } from 'react';
 import { CustomFieldsSection, CustomFieldValues } from './CustomFieldsSection';
+import { isComputed, type CustomValue } from './customFieldValue';
 import { getAllSync } from '../data/store';
 import type { CustomFieldDef, CustomFieldModule, PageLayout, User } from '../types';
 import { conditionMet, LField, LPage } from '../pages/setup/layoutEditorLogic';
@@ -83,18 +84,23 @@ export function layoutRules(
     if (allowed) allowedTabs.add(t.id);
     for (const s of t.sections ?? []) for (const f of s.fields) if (!fields.has(f.key)) fields.set(f.key, { field: f, tab: t.id });
   }
+  // Layouts name a custom field by its key; older rules and conditions by its id: both read the value.
   const values = { ...(record as Record<string, unknown>) };
-  for (const d of defs) if (!(d.id in values)) values[d.id] = (values.customFields as Record<string, unknown> | undefined)?.[d.key];
+  const custom = values.customFields as Record<string, unknown> | undefined;
+  for (const d of defs) {
+    if (!(d.id in values)) values[d.id] = custom?.[d.key];
+    if (!(d.key in values)) values[d.key] = custom?.[d.key];
+  }
   const shown = (key: string) => {
     const f = fields.get(key);
     if (!f) return true;
     if (!allowedTabs.has(f.tab)) return false;
     return conditionMet(f.field, values);
   };
-  const builtIn = new Set([...builtInRequired, ...defs.filter((d) => d.required).map((d) => d.id)]);
+  const builtIn = new Set([...builtInRequired, ...defs.filter((d) => d.required).flatMap((d) => [d.id, d.key])]);
   const extraRequired = (key: string) => !!fields.get(key)?.field.required && !builtIn.has(key);
   const missing = () => [...fields.keys()].filter((k) => (!only || only(k)) && extraRequired(k) && shown(k) && isEmpty(fieldValue(record, k, customKeyById)));
-  const label = (key: string) => getAllModuleFields(module).find((f) => f.key === key)?.label ?? defs.find((d) => d.id === key)?.label ?? key;
+  const label = (key: string) => getAllModuleFields(module).find((f) => f.key === key)?.label ?? defs.find((d) => d.id === key || d.key === key)?.label ?? key;
   return {
     page,
     fields,
@@ -104,7 +110,9 @@ export function layoutRules(
     label,
     tabs: <T extends { id: string }>(tabs: T[]) => (page ? tabs.filter((t) => allowedTabs.has(t.id) || !page.tabs.some((p) => p.id === t.id)) : tabs),
     tabOf: (key: string) => fields.get(key)?.tab,
-    customIds: new Set(defs.map((d) => d.id)),
+    customIds: new Set(defs.flatMap((d) => [d.id, d.key])),
+    /** Required custom fields the layout leaves off: the form still has to offer them. */
+    requiredCustom: defs.filter((d) => d.required && !isComputed(d) && !fields.has(d.key) && !fields.has(d.id)).map((d) => d.key),
   };
 }
 
@@ -170,9 +178,9 @@ export function useFormRules(
       return null;
     };
     // Fields the form cannot save without, that the layout leaves off: drawn on the first tab so they can be filled in.
-    const needed = tab.id === allowedTabs[0].id
-      ? builtInRequired.filter((k) => !r.fields.has(k) && (opts.nodes?.[k] ?? placed.get(k)))
-      : [];
+    const first = tab.id === allowedTabs[0].id;
+    const needed = first ? builtInRequired.filter((k) => !r.fields.has(k) && (opts.nodes?.[k] ?? placed.get(k))) : [];
+    const neededCustom = first && opts.custom ? r.requiredCustom : [];
     return (
       <div className="lf-page" data-testid="layout-form-page">
 
@@ -192,9 +200,12 @@ export function useFormRules(
             </section>
           );
         })}
-        {needed.length > 0 && (
-          <section className="lf-sec">
-            <div className="form-grid lf-grid" style={{ ['--cols' as string]: 2 }}>{needed.map((k) => <Fragment key={k}>{opts.nodes?.[k] ?? placed.get(k)}</Fragment>)}</div>
+        {needed.length + neededCustom.length > 0 && (
+          <section className="lf-sec" data-testid="layout-section-needed">
+            <div className="form-grid lf-grid" style={{ ['--cols' as string]: 2 }}>
+              {needed.map((k) => <Fragment key={k}>{opts.nodes?.[k] ?? placed.get(k)}</Fragment>)}
+              {neededCustom.map((k) => <Fragment key={k}>{CustomFieldsSection({ module, target: 'form', mode: 'edit', ...opts.custom!, includeIds: [k], bare: true })}</Fragment>)}
+            </div>
           </section>
         )}
       </div>
@@ -222,6 +233,6 @@ export function useFormRules(
 /** What custom fields need to be drawn inside a layout's sections. */
 export interface CustomProps {
   values: CustomFieldValues;
-  onChange: (key: string, value: string | number | boolean | null) => void;
+  onChange: (key: string, value: CustomValue) => void;
   errors?: Record<string, string>;
 }

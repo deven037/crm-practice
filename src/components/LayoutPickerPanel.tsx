@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllSync } from '../data/store';
 import { apiFetch } from '../data/apiFetch';
-import { AutoFlowProcess, CustomFieldModule, PageLayout } from '../types';
+import { AutoFlowProcess, CustomFieldModule, PageLayout, RecordType } from '../types';
 import { SlideOver } from './SlideOver';
 import { useAuth } from '../auth/AuthContext';
 
@@ -51,17 +51,24 @@ export function LayoutPickerPanel({
     (p) => p.targetModule === module && p.status === 'published' && (!user || p.allowedRoles.includes(user.role))
   );
   const noun = NOUN[module];
+  // Record types the admin made for this module (Setup › Record types), fix batch 3 P9.
+  const recordTypes = getAllSync<RecordType>('recordTypes').filter((r) => r.module === module && r.active !== false).sort((a, b) => a.order - b.order);
+  const [recordTypeId, setRecordTypeId] = useState<string>('');
 
   const open = (layoutId: string | null) => {
     onClose();
-    navigate(`${basePath}/new${layoutId ? `?layout=${encodeURIComponent(layoutId)}` : ''}`);
+    const q = new URLSearchParams();
+    q.set('layout', layoutId ?? 'default');
+    if (recordTypeId) q.set('rt', recordTypeId);
+    const qs = q.toString();
+    navigate(`${basePath}/new${qs ? `?${qs}` : ''}`);
   };
 
   useEffect(() => {
     let live = true;
     const use = (c: LayoutChoices) => {
       if (!live) return;
-      if (c.skip && autoFlows.length === 0) open(c.defaultId);
+      if (c.skip && autoFlows.length === 0 && recordTypes.length === 0) open(c.defaultId);
       else setChoices(c);
     };
     apiFetch<LayoutChoices>(`/pageLayouts/choices/${module}`).then(use, () => use(choicesFromStore(module)));
@@ -105,6 +112,16 @@ export function LayoutPickerPanel({
       <p className="muted lp-intro">
         Pick how this {noun} is laid out. It keeps that layout for good: its form, its record page and its other pages.
       </p>
+      {recordTypes.length > 0 && (
+        <div className="field lp-rt">
+          <label className="field-label" htmlFor="new-record-type">Record type</label>
+          <select id="new-record-type" className="input" data-testid="layout-picker-record-type" value={recordTypeId} onChange={(e) => setRecordTypeId(e.target.value)}>
+            <option value="">None</option>
+            {recordTypes.map((r) => <option key={r.id} value={r.id}>{r.name}{r.code ? ` (${r.code})` : ''}</option>)}
+          </select>
+          <small className="muted">Set once, when the {noun} is made. It decides which list values, rules and numbers apply.</small>
+        </div>
+      )}
       <div className="lp-sheet" data-testid="layout-picker-sheet">
         <div className="lp-head">
           Layouts<span className="mono">{count} option{count === 1 ? '' : 's'}</span>

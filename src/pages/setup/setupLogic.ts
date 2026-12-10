@@ -3,6 +3,7 @@ import type {
   CustomFieldDef,
   CustomFieldModule,
   CustomFieldType,
+  FieldAccess,
   ModuleScopes,
   OrgUnit,
   RoleDef,
@@ -15,6 +16,7 @@ import type {
   User,
 } from '../../types';
 import type { SetupChange } from './setupApi';
+import { bankLocale, bankTimeZone } from '../../bankFormat';
 
 /* ---------- modules on the blueprint ---------- */
 
@@ -117,16 +119,38 @@ export const nextLevel = (l: ScopeLevel): ScopeLevel => LEVELS[(levelIndex(l) + 
 
 const BASE: Record<'admin' | 'rep' | 'viewer', ModuleScopes> = {
   admin: { view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'all' },
-  rep: { view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'none' },
+  rep: { view: 'all', create: 'all', edit: 'all', delete: 'own', export: 'none' },
   viewer: { view: 'all', create: 'none', edit: 'none', delete: 'none', export: 'none' },
 };
 
-/** The levels a role has in a module, as the server reads them. */
-export function scopesOf(role: RoleDef, module: string): ModuleScopes {
+/** Rows of the role matrix: the record modules, then tasks, activity and Data Studio (fix batch 3, S9). */
+export const MATRIX_ROWS: { key: string; name: string; note?: string }[] = [
+  ...MODULES.map((m) => ({ key: m.key as string, name: m.name })),
+  { key: 'tasks', name: 'Tasks & meetings' },
+  { key: 'activities', name: 'Activity', note: 'Seeing activity follows the record it is about.' },
+  { key: 'dataStudio', name: 'Data Studio', note: 'Create = save datasets and send runs.' },
+];
+
+/** The raw levels set on a role, before the View cap. */
+export function rawScopesOf(role: RoleDef, module: string): ModuleScopes {
   const tier = role.baseRole ?? (role.id === 'role-admin' ? 'admin' : role.id === 'role-viewer' ? 'viewer' : 'rep');
-  const set = { ...BASE[tier], ...(role.scopes?.[module] ?? {}) };
+  const set = { ...BASE[tier], ...(role.scopes?.[module === 'meetings' ? 'tasks' : module] ?? {}) };
   for (const a of ACTIONS) if (BASE[tier][a] === 'none') set[a] = 'none';
   return set;
+}
+
+/** The levels a role has in a module, as the server reads them: nothing above View. */
+export function scopesOf(role: RoleDef, module: string): ModuleScopes {
+  const set = rawScopesOf(role, module);
+  for (const a of ACTIONS) if (a !== 'view' && levelIndex(set[a]) > levelIndex(set.view)) set[a] = set.view;
+  return set;
+}
+
+/** Why a cell shows less than was set, for its tooltip. */
+export function cappedBy(role: RoleDef, module: string, action: ScopeAction): string | null {
+  if (action === 'view') return null;
+  const raw = rawScopesOf(role, module);
+  return levelIndex(raw[action]) > levelIndex(raw.view) ? `Limited to ${LEVEL_NAME[raw.view]}: nobody changes what they cannot see.` : null;
 }
 
 /** Whether a cell can be changed: admins can do everything; the sign-in tier caps the rest. */
@@ -134,6 +158,12 @@ export function cellLocked(role: RoleDef, action: ScopeAction): boolean {
   const tier = role.baseRole ?? (role.id === 'role-admin' ? 'admin' : role.id === 'role-viewer' ? 'viewer' : 'rep');
   return tier === 'admin' || BASE[tier][action] === 'none';
 }
+
+/** Whether a role signs in read-only (it can never edit a field or approve). */
+export const readOnlyRole = (role: RoleDef) => (role.baseRole ?? (role.id === 'role-viewer' ? 'viewer' : role.id === 'role-admin' ? 'admin' : 'rep')) === 'viewer';
+
+/** What a field is for a role nobody has set it for, as the server reads it (fix batch 3, S2). */
+export const defaultAccess = (role: RoleDef, computed: boolean): FieldAccess => (computed || readOnlyRole(role) ? 'read' : 'edit');
 
 export function roleOfUser(u: User, roles: RoleDef[]): RoleDef | undefined {
   return roles.find((r) => r.id === (u.roleId ?? `role-${u.role}`));
@@ -250,11 +280,11 @@ export function when(iso: string, now = new Date()): string {
   if (mins < 1) return 'just now';
   if (mins < 60) return `${mins} min ago`;
   const sameDay = d.toDateString() === now.toDateString();
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(bankLocale(), { timeZone: bankTimeZone(), hour: '2-digit', minute: '2-digit' });
   if (sameDay) return `Today ${time}`;
   const y = new Date(now); y.setDate(now.getDate() - 1);
   if (d.toDateString() === y.toDateString()) return `Yesterday ${time}`;
-  return `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })}, ${time}`;
+  return `${d.getDate()} ${d.toLocaleString(bankLocale(), { month: 'short' })}, ${time}`;
 }
 
 export const plural = (n: number, w: string) => (w === 'person' ? (n === 1 ? '1 person' : `${n} people`) : `${n} ${w}${n === 1 ? '' : 's'}`);

@@ -2,6 +2,13 @@ import { getAllSync } from '../data/store';
 import { AssignmentRuleModule, CustomFieldDef, DedupeRuleModule, PageLayout, RuleCondition, SetupRule, StatusCodeModule, StatusCodeSet } from '../types';
 
 /** Setup → Status Codes: options for a module+field <Select>, falling back to the hardcoded constant if unconfigured. */
+/** The bank's lead sources (Setup › Picklists), fix batch 3. */
+export const leadSources = () => getStatusOptions('leads', 'source', ['Web', 'Referral', 'Cold Call', 'Event', 'Partner']);
+/** The bank's industries for accounts. */
+export const industries = () => getStatusOptions('accounts', 'industry', ['Agriculture', 'Education', 'Energy', 'Finance', 'Government', 'Healthcare', 'Logistics', 'Manufacturing', 'Media', 'Real estate', 'Retail', 'Technology', 'Textiles', 'Other']);
+/** The bank's task priorities. */
+export const taskPriorities = () => getStatusOptions('tasks', 'priority', ['Low', 'Medium', 'High']);
+
 export function getStatusOptions(module: StatusCodeModule, field: string, fallback: string[]): string[] {
   const set = getAllSync<StatusCodeSet>('statusCodeSets').find((s) => s.module === module && s.field === field);
   return set && set.options.length > 0 ? set.options : fallback;
@@ -46,7 +53,7 @@ function valueOf(record: object, field: string): unknown {
 
 /** "₹1 Cr", "45 lakh", "2.5L", "10,000" -> a number (the server reads amounts the same way). */
 export function amount(text: string): number | null {
-  const m = /(-?[\d,]*\.?\d+)\s*(cr|crore|l|lakh|lac|k)?\b/i.exec(text.replace(/₹|%/g, ''));
+  const m = /(-?[\d,]*\.?\d+)\s*(cr|crore|l|lakh|lac|k)?\b/i.exec(text.replace(/\p{Sc}|%/gu, ''));
   if (!m) return null;
   const n = Number(m[1].replace(/,/g, ''));
   const u = (m[2] ?? '').toLowerCase();

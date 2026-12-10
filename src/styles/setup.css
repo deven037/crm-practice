@@ -712,3 +712,23 @@
   .su3 .rx-sec { padding: 14px; }
   .su3 .rx-foot { flex-wrap: nowrap; } .su3 .rx-foot .rx-left, .su3 .rx-foot .rx-lbl, .su3 .rx-foot .sp { display: none; } .su3 .rx-foot .btn-primary { flex: 1; }
 }
+
+/* Switching someone off: their open work and who takes it (fix batch 2). */
+.su-handover { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.su-handover li { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: 13px; }
+.su-handover b { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600; }
+.su-field { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.su-field select { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
+/* role matrix: row notes and cells limited by View (fix batch 3) */
+.su-perm-note { display: block; font-weight: 400; font-size: 11.5px; margin-top: 2px; }
+.perm td.su-capped { position: relative; }
+.perm td.su-capped::after { content: ''; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--warning, #c58a00); }
+/* picklist renames waiting for publish (fix batch 3, P7) */
+.su-renames { display: grid; gap: 8px; margin: 0 16px 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.su-rename { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; cursor: pointer; }
+.su-rename input { margin-top: 3px; }
+.su-ci input:disabled { opacity: .7; cursor: not-allowed; }
+
+/* A field no layout places yet (fix batch 4, S3). */
+.su-hint { margin-bottom: 12px; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--warn-text, #b7791f) 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn-text, #b7791f) 30%, transparent); }
+.su-hint a { color: var(--bank-ink); font-weight: 600; text-decoration: underline; }

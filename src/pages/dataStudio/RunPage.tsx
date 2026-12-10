@@ -6,20 +6,22 @@ import { dsApi, errorText, PipelineConfig, RunDetail } from './dsApi';
 import { moduleMeta } from './dsLogic';
 import { GitHubIcon, ModIcon, Pill } from './dsUi';
 import '../../styles/data-studio.css';
+import { bankLocale } from '../../bankFormat';
 
 interface Step { title: string; sub: string; icon: ReactNode; at?: string }
 
 /** The steps of a run, each with the time it was reached (none yet = not reached). */
 export function stepsOf(run: RunDetail, config: Pick<PipelineConfig, 'script' | 'ref' | 'artifact_days'> | null): Step[] {
-  const script = config?.script ?? 'analysis.py';
+  // Script and branch names reach admins only (H4); bank staff read what each step does.
+  const script = config?.script;
   const done = run.status === 'complete' ? run.completedAt : undefined;
   const steps: Step[] = [
-    { title: 'Queued in the CRM', sub: run.again ? 'Nothing is sent from the CRM: the saved cleaned file is used.' : `Dataset packed: ${run.rows.toLocaleString('en-IN')} rows, ${run.cols} columns.`, icon: <Inbox size={15} />, at: run.createdAt },
-    { title: 'Sent to GitHub Actions', sub: `“CRM dataset analysis” started on ${config?.ref ?? 'main'}.`, icon: <Cloud size={15} />, at: run.dispatchedAt },
+    { title: 'Queued in the CRM', sub: run.again ? 'Nothing is sent from the CRM: the saved cleaned file is used.' : `Dataset packed: ${run.rows.toLocaleString(bankLocale())} rows, ${run.cols} columns.`, icon: <Inbox size={15} />, at: run.createdAt },
+    { title: config?.ref ? 'Sent to GitHub Actions' : 'Sent for analysis', sub: config?.ref ? `“CRM dataset analysis” started on ${config.ref}.` : 'The secure cloud service started the analysis.', icon: <Cloud size={15} />, at: run.dispatchedAt },
     run.again
-      ? { title: 'Saved file opened', sub: `The runner loaded ${run.name}-cleaned.csv (${run.rows.toLocaleString('en-IN')} rows) from the repo.`, icon: <ArrowDown size={15} />, at: run.fetchedAt }
-      : { title: 'Dataset fetched', sub: 'The runner downloaded the CSV; the CRM deleted its copy.', icon: <ArrowDown size={15} />, at: run.fetchedAt },
-    { title: `Running ${script}`, sub: 'Cleaning, statistics and charts.', icon: <Cpu size={15} />, at: done },
+      ? { title: 'Saved file opened', sub: `The analysis loaded ${run.name}-cleaned.csv (${run.rows.toLocaleString(bankLocale())} rows) from storage.`, icon: <ArrowDown size={15} />, at: run.fetchedAt }
+      : { title: 'Dataset fetched', sub: 'The analysis downloaded the CSV; the CRM deleted its copy.', icon: <ArrowDown size={15} />, at: run.fetchedAt },
+    { title: script ? `Running ${script}` : 'Analysing', sub: 'Cleaning, statistics and charts.', icon: <Cpu size={15} />, at: done },
     { title: 'Report received', sub: 'Summary, charts, tables and log are here.', icon: <Check size={15} />, at: done },
   ];
   if (run.keep && !run.again) steps.push({ title: 'Cleaned dataset saved', sub: `${run.name}-cleaned.csv kept for ${config?.artifact_days ?? 90} days.`, icon: <Save size={15} />, at: done && run.artifactId ? done : undefined });
@@ -118,7 +120,7 @@ export function RunPage() {
                     <b>{s.title}</b><small>{s.sub}</small>
                     {k === 'fail' && (
                       <div className="fail-box" data-testid="ds-run-error">
-                        <b>{run.failedAt === 'send' ? 'GitHub Actions could not be started' : run.failedAt === 'fetch' ? 'The runner did not get the dataset' : `${config?.script ?? 'analysis.py'} stopped with an error`}</b>
+                        <b>{run.failedAt === 'send' ? (config?.ref ? 'GitHub Actions could not be started' : 'The analysis could not be started') : run.failedAt === 'fetch' ? (config?.ref ? 'The runner did not get the dataset' : 'The analysis did not get the dataset') : `${config?.script ?? 'The analysis'} stopped with an error`}</b>
                         {' '}The pipeline sent back the message below. Nothing was saved{run.again || run.failedAt === 'send' ? '' : run.fetchedAt ? '; the CRM copy of the data is already deleted' : ''}.
                         <code>{run.error ?? 'No message.'}</code>
                       </div>
@@ -134,7 +136,7 @@ export function RunPage() {
             {failed && run.again && <button type="button" className="btn btn-primary" onClick={again} disabled={busy} data-testid="ds-retry"><RefreshCw size={14} aria-hidden="true" />Try again</button>}
             {failed && !run.again && run.datasetId && <Link className="btn btn-primary" to={`/data-studio/datasets/${run.datasetId}?send=1`} data-testid="ds-retry"><RefreshCw size={14} aria-hidden="true" />Try again</Link>}
             {failed && !run.again && !run.datasetId && <Link className="btn btn-primary" to="/data-studio/new" data-testid="ds-retry"><RefreshCw size={14} aria-hidden="true" />Build it again</Link>}
-            {failed && <a className="btn" href={run.workflow_url} target="_blank" rel="noreferrer"><GitHubIcon size={15} />See the run on GitHub</a>}
+            {failed && run.workflow_url && <a className="btn" href={run.workflow_url} target="_blank" rel="noreferrer"><GitHubIcon size={15} />See the run on GitHub</a>}
             {!done && !failed && <span className="muted" style={{ fontSize: 12.5 }}>You can leave this page; the run carries on and shows under Recent runs.</span>}
           </div>
         </section>
@@ -144,9 +146,9 @@ export function RunPage() {
             <dl className="kv2">
               <div><dt>Dataset</dt><dd className="mono">{run.name}{run.again ? '-cleaned.csv' : '.csv'}</dd></div>
               <div><dt>Module</dt><dd>{meta.name}</dd></div>
-              <div><dt>Rows</dt><dd>{run.rows.toLocaleString('en-IN')}</dd></div>
-              <div><dt>Repo</dt><dd className="mono">{config ? `${config.repository.split('/')[1] ?? config.repository} @ ${config.ref}` : '—'}</dd></div>
-              <div><dt>Workflow</dt><dd className="mono">{config?.workflow ?? 'analyze.yml'}</dd></div>
+              <div><dt>Rows</dt><dd>{run.rows.toLocaleString(bankLocale())}</dd></div>
+              {config?.repository && <div><dt>Repo</dt><dd className="mono">{`${config.repository.split('/')[1] ?? config.repository} @ ${config.ref}`}</dd></div>}
+              {config?.workflow && <div><dt>Workflow</dt><dd className="mono">{config.workflow}</dd></div>}
               <div><dt>Keep cleaned</dt><dd>{run.again ? 'Already saved' : run.keep ? `Yes, ${config?.artifact_days ?? 90} days` : 'No'}</dd></div>
               <div><dt>Started by</dt><dd>{run.startedBy}</dd></div>
             </dl>

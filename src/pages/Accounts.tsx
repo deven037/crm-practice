@@ -13,6 +13,8 @@ import { useAccountRelated } from '../hooks/useAccountRelated';
 import { classNames } from '../utils';
 import { TagPicker } from './contacts/contactBits';
 import { AccountCrest, AccountSort, filterByIndustry, industryStyle, isOpenDeal, openPipeline, PortfolioMap, shortMoney, sortAccounts, useNarrow } from './accounts/accountBits';
+import { bankLocale } from '../bankFormat';
+import { ExportButton } from '../components/ExportButton';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const ACCOUNT_TOOLBOX_LINKS = toolboxLinks('accounts');
@@ -132,6 +134,7 @@ export function Accounts() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={ACCOUNT_TOOLBOX_LINKS} />
+          <ExportButton module="accounts" ids={filtered.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-account" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} /> New account
@@ -240,7 +243,7 @@ export function Accounts() {
                       <small>{account.industry}</small>
                     </div>
                   </div>
-                  <span className="acct-num">{account.employees.toLocaleString()}</span>
+                  <span className="acct-num">{account.employees.toLocaleString(bankLocale())}</span>
                   <div className="acct-bar">
                     <b>{shortMoney(account.revenue)}</b>
                     <i><span style={{ width: `${Math.max(3, (account.revenue / maxRevenue) * 100)}%` }} /></i>

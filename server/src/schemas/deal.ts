@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
 
 export const dealSchema = z.object({
   id: z.string().optional(),
@@ -13,6 +13,7 @@ export const dealSchema = z.object({
   probability: z.number().min(0).max(100).default(20),
   ownerId: z.string().min(1, 'Owner is required.'),
   campaignId: z.string().nullable().optional(),
+  productId: z.string().nullable().optional(),
   layoutName: z.string().nullable().optional(),
   nextStep: z.string().max(500).optional(),
   lostReason: z.string().max(200).optional(),

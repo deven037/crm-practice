@@ -3,6 +3,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../../data/apiFetch';
 import type { Role } from '../../types';
+import { bankLocale } from '../../bankFormat';
 
 /** Search 3.0 (module 11): what GET /api/search returns. Mirrors server/src/routes/search.ts. */
 export const SEARCH_TYPES = ['lead', 'contact', 'account', 'deal', 'ticket', 'quote', 'product', 'campaign', 'meeting', 'task'] as const;
@@ -140,7 +141,7 @@ export function agoText(iso: string, now = Date.now()): string {
   if (days === -1) return 'Tomorrow';
   if (days > 1 && days < 7) return `${days} days ago`;
   if (days < -1 && days > -7) return `In ${-days} days`;
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** The line under a result's name: where the term was found, when it was not the name. */

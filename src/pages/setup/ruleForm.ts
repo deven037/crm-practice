@@ -5,6 +5,7 @@
 import type { CustomFieldDef, CustomFieldModule, PageLayout, RuleCondition, RuleEvent, SetupRule, SetupRuleKind, SetupSnapshot } from '../../types';
 import { moduleName, newRule, stagesOf } from './setupLogic';
 import { amount } from '../../utils/rules';
+import { bankMoney, bankMoneyShort, currencySymbol, usesLakh } from '../../bankFormat';
 
 export const KIND_LOOK: Record<SetupRuleKind, { name: string; color: string; say: string }> = {
   assignment: { name: 'Assignment', color: '#2f6fe0', say: 'Give new records to the right person or team.' },
@@ -110,15 +111,18 @@ export const OPS_FOR: Record<CondField['type'], RuleCondition['op'][]> = {
 };
 export const needsValue = (op: RuleCondition['op']) => op !== 'is empty' && op !== 'is not empty';
 
-/** What an amount typed in a condition means, in rupees: "5000000" -> "₹50 L", "50 lakh" -> "₹50,00,000". */
+/**
+ * What an amount typed in a condition means, in the bank's currency: "5000000" -> "₹50 L" or "$5M",
+ * "50 lakh" -> "₹50,00,000".
+ */
 export function moneyHint(v: string | undefined): string {
   const text = String(v ?? '').trim();
   const n = text ? amount(text) : null;
   if (n === null || !Number.isFinite(n) || n <= 0) return '';
-  if (!/^[\d,.]+$/.test(text)) return `₹${n.toLocaleString('en-IN')}`;
-  if (n >= 1e7) return `₹${+(n / 1e7).toFixed(2)} Cr`;
-  if (n >= 1e5) return `₹${+(n / 1e5).toFixed(2)} L`;
-  return `₹${n.toLocaleString('en-IN')}`;
+  if (!/^[\d,.]+$/.test(text)) return bankMoney(n);
+  if (usesLakh() && n >= 1e7) return `${currencySymbol()}${+(n / 1e7).toFixed(2)} Cr`;
+  if (usesLakh() && n >= 1e5) return `${currencySymbol()}${+(n / 1e5).toFixed(2)} L`;
+  return n >= 1e5 ? bankMoneyShort(n) : bankMoney(n);
 }
 
 /* ---------- what is missing ---------- */

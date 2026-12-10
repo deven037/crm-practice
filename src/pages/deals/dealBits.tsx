@@ -10,6 +10,7 @@ import {
   bubbleSize, buildStages, chanceAfterMove, daysUntil, dueInfo, forecastBuckets, forecastMonth, isOpenStage, runwayX, RUNWAY_FROM, RUNWAY_TO,
   StageInfo, stageOf, total, weighted,
 } from './dealLogic';
+import { bankLocale } from '../../bankFormat';
 
 /** The bank's lost reasons. Banks edit this list in Setup like any status code. */
 export const DEFAULT_LOST_REASONS = ['Price or rate too high', 'Chose another bank', 'Credit not approved', 'Customer stopped responding', 'Project cancelled', 'Timing, revisit next year', 'Missing documents'];
@@ -469,7 +470,7 @@ export function Runway({ deals, stages, accounts, users, fresh }: { deals: Deal[
   const months: { left: number; label: string }[] = [];
   for (let d = RUNWAY_FROM; d <= RUNWAY_TO; d++) {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d);
-    if (day.getDate() === 1) months.push({ left: x(d), label: day.toLocaleDateString('en-GB', { month: 'short' }) });
+    if (day.getDate() === 1) months.push({ left: x(d), label: day.toLocaleDateString(bankLocale(), { month: 'short' }) });
   }
   const tipDeal = open.find((d) => d.id === tip);
   const tipSize = tipDeal ? bubbleSize(tipDeal.amount, largest) : 0;

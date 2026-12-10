@@ -1,3 +1,4 @@
+import { ApiError } from '../data/apiFetch';
 import { CSSProperties, MouseEvent as ReactMouseEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowUpRight, Check, ChevronLeft, ChevronRight, Clock, Flag, Pencil, Plus, Trash2, Trophy, Undo2, XCircle } from 'lucide-react';
@@ -17,11 +18,22 @@ import { AccountCrest, CountUp, industryHue, shortMoney } from './accounts/accou
 import { canWriteDeals } from './Deals';
 import { daysUntil, dueInfo, historyLines, isOpenStage, PlacedCard, placeCards, StageInfo, stageOf } from './deals/dealLogic';
 import { bankStages, celebrate, ChanceRing, hueStyle, LostReasonDialog, movedDeal } from './deals/dealBits';
+import { FromLeadLink } from './leads/ConvertLinks';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
+import { FieldHistory } from '../components/FieldHistory';
+import { bankLocale } from '../bankFormat';
 
 /**
  * The deal room: the deal's stage path you can click to move it, its four key figures, and the record page cards
  * the bank's page layout lists (next step, history, account, quotes and details as standard).
  */
+/** What to tell the person when the server says no: sent for approval, a rule's own words, or the fallback. */
+function saveFailure(e: unknown, fallback: string): ['success' | 'error', string] {
+  if (e instanceof ApiError && e.code === 'approval_needed') return ['success', `${e.message} You’ll find it in Approvals.`];
+  if (e instanceof ApiError && (e.status === 422 || e.status === 409)) return ['error', e.message];
+  return ['error', fallback];
+}
+
 export function DealDetail() {
   const { id } = useParams();
   const toast = useToast();
@@ -119,8 +131,8 @@ export function DealDetail() {
       setDeal(saved);
       setSiblings((list) => list.map((d) => (d.id === saved.id ? saved : d)));
       toast.push('success', message);
-    } catch {
-      toast.push('error', 'The deal couldn’t be saved. Check your connection and try again.');
+    } catch (e) {
+      toast.push(...saveFailure(e, 'The deal couldn’t be saved. Check your connection and try again.'));
     }
     setBusy(false);
   };
@@ -221,7 +233,7 @@ export function DealDetail() {
       </div>
       <div className="deal-fig"><b><CountUp value={(deal.amount * deal.probability) / 100} format={shortMoney} /></b><small>Weighted value</small></div>
       <div className="deal-fig">
-        <b>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}</b>
+        <b>{deal.closeDate ? new Date(deal.closeDate).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' }) : '—'}</b>
         <small>{isOpenStage(deal.stage) ? 'Expected close' : 'Closed'}{deal.closeDate ? `, ${new Date(deal.closeDate).getFullYear()}` : ''}</small>
       </div>
     </section>
@@ -240,6 +252,7 @@ export function DealDetail() {
             <span className="deal-pill" style={hueStyle(stage.hue)} data-testid="deal-detail-stage"><i />{deal.stage}</span>
             {account ? <Link className="acct-link" to={`/accounts/${account.id}`}>{account.name}</Link> : <span>No account</span>}
             <span className={classNames('deal-due', due.tone)}>{due.tone === 'late' ? <AlertTriangle size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}{due.text}</span>
+            <FromLeadLink module="deals" id={deal.id} />
           </p>
         </div>
         <div className="deal-hero-acts">
@@ -297,13 +310,14 @@ export function DealDetail() {
                 onClick={async () => {
                   setDeleteBusy(true);
                   try {
-                    await removeMany('deals', [deal.id], isWonStage(deal.stage) ? 'DELETE' : undefined);
+                    // The dialog showed what the delete touches, so it is confirmed (quotes unlinked, waiting approvals cancelled).
+                    await removeMany('deals', [deal.id], 'DELETE');
                     removeViews([deal.id]);
                     toast.push('success', `Deal "${deal.name}" deleted.`);
                     navigate('/deals');
-                  } catch {
+                  } catch (e) {
                     setDeleteBusy(false);
-                    toast.push('error', 'The deal couldn’t be deleted. Reload the page and try again.');
+                    toast.push(...saveFailure(e, 'The deal couldn’t be deleted. Reload the page and try again.'));
                   }
                 }}
               >
@@ -312,10 +326,7 @@ export function DealDetail() {
             </>
           }
         >
-          <p>
-            This can’t be undone. The deal and its history go.
-            {quotes.length > 0 && ` Its ${quotes.length} ${quotes.length === 1 ? 'quote stays' : 'quotes stay'}, without a link to a deal.`}
-          </p>
+          <DeleteImpactNote module="deals" id={deal.id} />
           {isWonStage(deal.stage) && (
             <>
               <div className="banner banner-error" role="alert" data-testid="closed-won-warning">
@@ -390,6 +401,8 @@ function HistoryCard({ className, style, deal, stages }: CardProps & { deal: Dea
           </li>
         ))}
       </ol>
+      <h3 className="deal-fh-h">Field changes</h3>
+      <FieldHistory module="deals" record={deal as unknown as { id: string; [key: string]: unknown }} older={[]} />
     </section>
   );
 }
@@ -440,6 +453,7 @@ function QuotesCard({ className, style, quotes, canWrite, dealId }: CardProps & 
 
 function DetailsCard({ className, style, deal, owner }: CardProps & { deal: Deal; owner: string }) {
   const campaign = getAllSync<{ id: string; name: string }>('campaigns').find((c) => c.id === deal.campaignId);
+  const product = deal.productId ? getAllSync<{ id: string; name: string }>('products').find((p) => p.id === deal.productId) : undefined;
   return (
     <section className={className} style={style} data-testid="deal-details">
       <div className="deal-box-h"><h2>Details</h2></div>
@@ -452,6 +466,8 @@ function DetailsCard({ className, style, deal, owner }: CardProps & { deal: Deal
         <dd>{formatDate(deal.createdAt)}</dd>
         <dt>Campaign</dt>
         <dd>{campaign ? <Link className="acct-link" to={`/campaigns/${campaign.id}`}>{campaign.name}</Link> : '—'}</dd>
+        <dt>Product</dt>
+        <dd data-testid="deal-product">{product ? <Link className="acct-link" to={`/products/${product.id}`}>{product.name}</Link> : '—'}</dd>
         <dt>Page layout</dt>
         <dd>{deal.layoutName || '—'}</dd>
         <CustomFieldsSection module="deals" target="detail" mode="view" values={deal.customFields ?? {}} />

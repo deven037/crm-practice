@@ -1,4 +1,5 @@
 import { Deal, DealStageEvent, RecordCard } from '../../types';
+import { bankLocale } from '../../bankFormat';
 
 /*
  * Deals 3.0 logic with no React in it: stages, dates, the forecast and the record page cards.
@@ -84,8 +85,8 @@ export function daysUntil(iso: string, now: Date = new Date()): number {
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' });
+const longDate = (iso: string) => new Date(iso).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 export interface DueInfo {
   text: string;
@@ -175,7 +176,7 @@ export function forecastBuckets(deals: Deal[], now: Date = new Date()): Forecast
   if (late.length) buckets.push({ key: 'late', label: 'Past close date', deals: late, late: true });
   for (let m = 0; m < 5; m++) {
     const key = first + m;
-    const label = new Date(Math.floor(key / 12), key % 12, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+    const label = new Date(Math.floor(key / 12), key % 12, 1).toLocaleDateString(bankLocale(), { month: 'short', year: 'numeric' });
     buckets.push({ key: String(key), label, deals: upcoming.filter((d) => monthIndex(d.closeDate) === key) });
   }
   const later = upcoming.filter((d) => monthIndex(d.closeDate) > first + 4);
@@ -188,7 +189,7 @@ export function forecastMonth(iso: string, stage: string, now: Date = new Date()
   if (!isOpenStage(stage)) return 'Not forecast';
   if (!iso) return 'No close date';
   if (daysUntil(iso, now) < 0) return 'Past close date';
-  return new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(bankLocale(), { month: 'long', year: 'numeric' });
 }
 
 // ---------- stage history ----------

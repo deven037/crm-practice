@@ -14,7 +14,10 @@ export interface ToolBoxLink {
 }
 
 /** The module's set-up shortcuts (rules, status codes, import, fields, layout) behind one button in the page header. */
-export function ToolBoxMenu({ links }: { links: ToolBoxLink[] }) {
+export function ToolBoxMenu({ links: all }: { links: ToolBoxLink[] }) {
+  // Setup pages are admin-only, so a rep is not offered links that end on "no permission" (re-test 2026-12-10).
+  const { user } = useAuth();
+  const links = linksFor(all, user?.role);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
 

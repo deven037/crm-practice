@@ -1,7 +1,9 @@
+import { checkPicklistValue } from '../fieldChecks.js';
 import { toBin } from '../recycleBin.js';
 import { Request, Router } from 'express';
 import { z } from 'zod';
 import { store, newId } from '../db.js';
+import { admins, notify, recordLink } from '../notify.js';
 import { crudRouter } from './crud.js';
 import {
   ticketAssignSchema,
@@ -29,11 +31,22 @@ function userName(id: string | null | undefined): string {
   return (id && store.users.get(id)?.name) || 'nobody';
 }
 
+/** The number a ticket made now gets: one more than the highest so far (fix batch 4, T4). */
+export function nextTicketNo(): number {
+  let top = 0;
+  for (const t of store.tickets.all()) {
+    const n = t.ticketNo ?? (/^ticket-(\d{1,6})$/.exec(t.id)?.[1] !== undefined ? Number(/^ticket-(\d{1,6})$/.exec(t.id)![1]) : 0);
+    if (n > top) top = n;
+  }
+  return top + 1;
+}
+
 function buildTicket(body: any, req: Request): Ticket {
   const createdAt = new Date().toISOString();
   const r = rules();
   const base: Ticket = {
     id: body.id ?? newId('ticket'),
+    ticketNo: nextTicketNo(),
     subject: body.subject,
     description: body.description ?? '',
     requester: body.requester,
@@ -135,15 +148,16 @@ export function runSlaCheck(now = Date.now()): Ticket[] {
       if (r.escalateOnBreach && now > due && level < 1) {
         patch.escalation = 1;
         notes.push(systemNote(`Escalated to level 1 (${userName(r.level1UserId) === 'nobody' ? 'team lead' : userName(r.level1UserId)}) · SLA breached`));
-        store.notifications.create({ id: newId('notif'), text: `Ticket "${ticket.subject}" breached its SLA and went to level 1`, read: false, when: new Date(now).toISOString() });
+        notify([ticket.ownerId, r.level1UserId, ...(ticket.ownerId || r.level1UserId ? [] : admins())], `Ticket "${ticket.subject}" breached its SLA and went to level 1`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
       }
       if (r.escalateOnBreach && r.level2 && now > due + r.level2AfterMinutes * 60_000 && (patch.escalation ?? level) < 2) {
         patch.escalation = 2;
         notes.push(systemNote(`Escalated to level 2 (${userName(r.level2UserId) === 'nobody' ? 'service manager' : userName(r.level2UserId)}) · still open after the breach`));
+        notify([r.level2UserId ?? null, ...(r.level2UserId ? [] : admins())], `Ticket "${ticket.subject}" is still open after its SLA breach and went to level 2`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
       }
       if (r.notifyOnWarn && !ticket.warnedAt && now <= due && usedShare(ticket, now) * 100 >= r.warnPercent) {
         patch.warnedAt = new Date(now).toISOString();
-        store.notifications.create({ id: newId('notif'), text: `Ticket "${ticket.subject}" has used ${r.warnPercent}% of its SLA time`, read: false, when: new Date(now).toISOString() });
+        notify(ticket.ownerId ? [ticket.ownerId] : admins(), `Ticket "${ticket.subject}" has used ${r.warnPercent}% of its SLA time`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
       }
     }
     if (r.autoAssign && !ticket.ownerId && staff.length && now - Date.parse(ticket.createdAt) > r.autoAssignMinutes * 60_000) {
@@ -151,6 +165,7 @@ export function runSlaCheck(now = Date.now()): Ticket[] {
       patch.ownerId = pick.id;
       load.set(pick.id, (load.get(pick.id) ?? 0) + 1);
       notes.push(systemNote(`Assigned to ${pick.name} · nobody took it within ${r.autoAssignMinutes} minutes`));
+      notify([pick.id], `Ticket "${ticket.subject}" was assigned to you: nobody took it within ${r.autoAssignMinutes} minutes`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
     }
     if (Object.keys(patch).length) {
       changed.push(store.tickets.update(ticket.id, { ...patch, comments: [...ticket.comments, ...notes] })!);
@@ -175,8 +190,21 @@ ticketsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res
   res.status(204).end();
 });
 
+/**
+ * Whether a ticket may go from one status to another. The CRM's own statuses follow its workflow;
+ * a status the bank added in Setup (for example "Waiting on bank") can be reached from, and left
+ * for, any other status.
+ */
+export function canMove(from: string, to: string): boolean {
+  if (from === to) return false;
+  const known = (s: string) => s in TICKET_TRANSITIONS;
+  if (known(from) && known(to)) return TICKET_TRANSITIONS[from as TicketStatus].includes(to as TicketStatus);
+  return true;
+}
+
 function moveStatus(ticket: Ticket, to: TicketStatus, req: Request, extra: TicketComment[] = []): Ticket {
-  if (!TICKET_TRANSITIONS[ticket.status]?.includes(to)) {
+  checkPicklistValue('tickets', 'status', to);
+  if (!canMove(ticket.status, to)) {
     throw conflict('illegal_transition', `Cannot move ticket from ${ticket.status} to ${to}.`);
   }
   const r = rules();
@@ -215,7 +243,8 @@ ticketsRouter.post('/:id/priority', requireAuth, requireRole('admin', 'rep'), va
 ticketsRouter.post('/:id/comments', requireAuth, requireRole('admin', 'rep'), validateBody(ticketCommentSchema), (req, res) => {
   const ticket = load(req.params.id);
   const { text, kind, thenStatus } = req.body as { text: string; kind: 'reply' | 'note'; thenStatus?: TicketStatus };
-  if (thenStatus && !TICKET_TRANSITIONS[ticket.status]?.includes(thenStatus) && !(ticket.status === 'New' && kind === 'reply' && TICKET_TRANSITIONS.Open.includes(thenStatus))) {
+  if (thenStatus) checkPicklistValue('tickets', 'status', thenStatus);
+  if (thenStatus && !canMove(ticket.status, thenStatus) && !(ticket.status === 'New' && kind === 'reply' && canMove('Open', thenStatus))) {
     throw conflict('illegal_transition', `Cannot move ticket from ${ticket.status} to ${thenStatus}.`);
   }
   const comment: TicketComment = { id: newId('tcomment'), author: req.user!.name, authorId: req.user!.id, text, createdAt: new Date().toISOString(), kind };

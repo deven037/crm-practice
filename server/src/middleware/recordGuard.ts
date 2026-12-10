@@ -1,11 +1,15 @@
 import { NextFunction, Request, Response } from 'express';
 import { newId, store } from '../db.js';
-import { ApiError, forbidden, notFound } from '../errors.js';
-import { GuardedModule, Viewer, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
+import { ApiError, conflict, forbidden, notFound } from '../errors.js';
+import { BRANCHED_MODULES, GuardedModule, Viewer, branchOfUser, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
 import { nextAutoNumber } from '../fieldValues.js';
+import { applyLayoutRules, checkCustomFields, checkListRules, checkPicklists, checkPicklistValue, checkRecordType } from '../fieldChecks.js';
 import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
-import { ApprovalRequest, CustomFieldModule } from '../types.js';
+import { ApprovalRequest, CustomFieldModule, LinkedModule } from '../types.js';
 import { requireAuth } from './auth.js';
+import { recordChanges } from '../fieldHistory.js';
+import { admins, notify, peopleInRoles, recordLink } from '../notify.js';
+import { recordSystemActivity } from '../routes/activities.js';
 
 type Rec = { id: string } & Record<string, unknown>;
 
@@ -20,7 +24,7 @@ declare global {
 }
 
 const collection = (module: string) =>
-  (store as unknown as Record<string, { get: (id: string) => Rec | undefined; all: () => Rec[] }>)[module];
+  (store as unknown as Record<string, { get: (id: string) => Rec | undefined; all: () => Rec[]; update: (id: string, patch: Record<string, unknown>) => Rec | undefined }>)[module];
 
 /** Shapes every record in a JSON answer: one record, a list, or a page of a list. */
 function shapeAnswers(res: Response, v: Viewer, module: string) {
@@ -36,6 +40,41 @@ function shapeAnswers(res: Response, v: Viewer, module: string) {
 }
 
 const label = (r: Rec) => String(r.name ?? r.subject ?? r.title ?? r.quoteNumber ?? r.id);
+
+const SINGULAR: Record<string, string> = {
+  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', tickets: 'ticket',
+  campaigns: 'campaign', quotes: 'quote', tasks: 'task', meetings: 'meeting',
+};
+
+/** Runs `fn` with the answer once the route has saved without an error, before it is sent (so it is saved too). */
+function afterSave(res: Response, fn: (body: unknown) => void) {
+  const send = res.json.bind(res);
+  res.json = (body: unknown) => {
+    if (res.statusCode < 400) {
+      try { fn(body); } catch (e) { console.error('After-save step failed', e); }
+    }
+    return send(body);
+  };
+}
+
+/** Puts a new lead, or a ticket about a customer, on the customer's activity timeline (finding A4). */
+function createdActivity(module: string, r: Rec, req: Request) {
+  const who = req.user!.name;
+  if (module === 'leads') {
+    recordSystemActivity(req, 'Lead update', `${who} added the lead ${label(r)}`, 'leads', r.id);
+  } else if (module === 'tickets' && (r.contactId || r.accountId)) {
+    const on: [LinkedModule, string] = r.contactId ? ['contacts', String(r.contactId)] : ['accounts', String(r.accountId)];
+    recordSystemActivity(req, 'Ticket update', `${who} opened the ticket “${label(r)}”`, on[0], on[1]);
+  }
+}
+
+/** Tells the new owner a record was given to them (not when they took it themselves). */
+function tellNewOwner(module: string, record: Rec, req: Request, byRule: boolean) {
+  const owner = record.ownerId as string | null | undefined;
+  if (!owner || owner === req.user!.id) return;
+  const what = `${SINGULAR[module] ?? 'record'} ${label(record)}`;
+  notify([owner], byRule ? `New ${what} assigned to you by a rule` : `${req.user!.name} gave you the ${what}`, { link: recordLink(module, record.id) });
+}
 
 /**
  * An approved, unused request lets the change through once. Otherwise a pending request is made
@@ -66,6 +105,8 @@ function needApproval(ch: Change, rule: NonNullable<ReturnType<typeof judge>['ap
     const old = Date.now() - 90 * 86_400_000;
     store.approvals.removeMany(store.approvals.all().filter((a) => a.status !== 'pending' && Date.parse(a.decidedAt ?? a.requestedAt) < old).map((a) => a.id));
     store.logAudit(req.user!.name, 'approval.request', `Asked for approval: ${rule.name} (${pending.label})`);
+    const deciders = peopleInRoles(ap.approverRoleIds);
+    notify(deciders.some((id) => id !== req.user!.id) ? deciders : admins(), `${req.user!.name} asks for approval: ${rule.name} (${pending.label})`, { link: '/approvals', skip: req.user!.id });
   }
   throw new ApiError(409, 'approval_needed', `${rule.name}: sent for approval. It goes ahead once it is approved.`, { approvalId: pending.id });
 }
@@ -78,6 +119,11 @@ function applyRules(ch: Change, v: Viewer, req: Request, res: Response) {
       throw new ApiError(409, 'duplicate', `${verdict.duplicates.rule.name}: this looks like a record that already exists.`, { ids: verdict.duplicates.ids });
     }
     res.setHeader('X-Possible-Duplicates', verdict.duplicates.ids.join(','));
+    // Import and API callers see the warning in the answer as well (fix batch 3, U2). The saved
+    // record is not changed: the answer is a copy with the note on it.
+    const note = { rule: verdict.duplicates.rule.name, ids: verdict.duplicates.ids };
+    const send = res.json.bind(res);
+    res.json = (body: unknown) => send(body && typeof body === 'object' && !Array.isArray(body) && res.statusCode < 400 ? { ...(body as Rec), possibleDuplicates: note } : body);
   }
   if (verdict.approval && ch.kind === 'create') {
     throw new ApiError(422, 'rule_blocked', `${verdict.approval.name} needs approval: create the record at an earlier stage, then move it.`, { ruleId: verdict.approval.id, rule: verdict.approval.name });
@@ -86,8 +132,19 @@ function applyRules(ch: Change, v: Viewer, req: Request, res: Response) {
   return verdict;
 }
 
+/**
+ * A change another route makes to a record (accepting a quote wins its deal): the bank's stage,
+ * validation and approval rules apply as they would to a normal save. Throws 422 rule_blocked or
+ * 409 approval_needed (after asking for the approval), like a save would.
+ */
+export function checkRulesFor(ch: Change, req: Request) {
+  const verdict = judge(ch, viewerOf(req.user!));
+  if (verdict.blocked) throw new ApiError(422, 'rule_blocked', verdict.blocked.message, { ruleId: verdict.blocked.rule.id, rule: verdict.blocked.rule.name });
+  if (verdict.approval) needApproval(ch, verdict.approval, req);
+}
+
 /** Fills auto-number fields on a new record. */
-function autoNumbers(module: CustomFieldModule, body: Rec) {
+export function autoNumbers(module: CustomFieldModule, body: Rec) {
   const defs = store.customFieldDefs.all().filter((d) => d.module === module && d.type === 'auto');
   if (!defs.length) return;
   const rt = body.recordTypeId ? store.recordTypes.get(String(body.recordTypeId)) : undefined;
@@ -114,15 +171,37 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       if (level === 'none') throw forbidden('Your role cannot create these records.');
       const body = (req.body ?? {}) as Rec;
       body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, undefined);
+      body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, undefined, 'create');
       if (body.customFields === undefined) delete body.customFields;
+      checkPicklists(module, body);
+      checkRecordType(module, body);
+      const recordTypeId = body.recordTypeId as string | undefined;
+      delete body.branchId; // set from the owner once saved (W2)
       if (level !== 'all' && 'ownerId' in body === false && module !== 'contacts' && module !== 'products') body.ownerId = v.id;
       const next = { ...body, id: String(body.id ?? '(new)') } as Rec;
+      applyLayoutRules(module, v, body, next, undefined);
+      checkListRules(module, next);
       const verdict = applyRules({ module: m, next, kind: 'create' }, v, req, res);
-      if (verdict.ownerId && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
+      // An owner picked by hand (the form says so) wins over the assignment rules (fix batch 3, L4).
+      const ownerChosen = body.ownerChosen === true && typeof body.ownerId === 'string' && body.ownerId !== '';
+      delete body.ownerChosen;
+      if (verdict.ownerId && !ownerChosen && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
       if (!inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
+      if (module === 'leads' && body.status === 'Converted') throw new ApiError(422, 'convert_instead', 'A lead becomes Converted only by converting it (Convert lead), which also makes the contact, account and deal.');
       autoNumbers(m, body);
       req.body = body;
       shapeAnswers(res, v, module);
+      const byRule = Boolean(verdict.ownerId) && !ownerChosen;
+      afterSave(res, (saved) => {
+        const r = saved as Rec;
+        if (!r || typeof r !== 'object' || !('id' in r)) return;
+        // The record type is set once, when the record is made (the module routes do not know it).
+        if (recordTypeId) { col.update(String(r.id), { recordTypeId }); r.recordTypeId = recordTypeId; }
+        // The record belongs to its owner's branch from now on, even if the owner moves later (fix batch 4, W2).
+        if (BRANCHED_MODULES.includes(module)) { const branchId = branchOfUser(r.ownerId as string | null); col.update(String(r.id), { branchId }); r.branchId = branchId; }
+        tellNewOwner(module, r, req, byRule);
+        createdActivity(module, r, req);
+      });
     }
     return;
   }
@@ -142,9 +221,44 @@ function guard(module: GuardedModule, req: Request, res: Response) {
 
   if (!can(v, module, 'edit', record)) throw forbidden('Your role cannot change this record.');
   const body = (req.body ?? {}) as Rec;
+  if (module === 'leads' && record.status === 'Converted' && segs.length === 1) {
+    throw conflict('converted', 'This lead is converted. It is kept as a record of where the customer came from and cannot be changed.');
+  }
+  if (module === 'leads' && body.status === 'Converted' && record.status !== 'Converted') {
+    throw new ApiError(422, 'convert_instead', 'A lead becomes Converted only by converting it (Convert lead), which also makes the contact, account and deal.');
+  }
+  // Field history and the new owner's bell, once the change is saved.
+  const before = structuredClone(record);
+  afterSave(res, (saved) => {
+    let after = col.get(record.id);
+    if (!after) return;
+    // What the CRM set and the form never sends survives an edit: the record type, and the branch unless
+    // the owner changed (fix batch 4, W2). The module routes replace the whole record on PUT.
+    const kept: Record<string, unknown> = {};
+    if (before.recordTypeId && !after.recordTypeId) kept.recordTypeId = before.recordTypeId;
+    if (BRANCHED_MODULES.includes(module) && after.ownerId === before.ownerId && before.branchId !== undefined && after.branchId !== before.branchId) kept.branchId = before.branchId;
+    if (Object.keys(kept).length) {
+      after = col.update(String(record.id), kept) ?? after;
+      if (saved && typeof saved === "object") Object.assign(saved, kept);
+    }
+    recordChanges(module, before, after, { id: req.user!.id, name: req.user!.name });
+    if (after.ownerId !== before.ownerId) {
+      tellNewOwner(module, after, req, false);
+      // Given to someone else: it goes to their branch (W2).
+      if (BRANCHED_MODULES.includes(module)) col.update(String(after.id), { branchId: branchOfUser(after.ownerId as string | null) });
+    }
+  });
   if (segs.length === 1 && (req.method === 'PUT' || req.method === 'PATCH')) {
     body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, record.customFields as Record<string, unknown>);
+    body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, record.customFields as Record<string, unknown> | undefined, 'update');
+    if (body.customFields === undefined) delete body.customFields;
+    checkPicklists(module, body, record);
+    // The record type stays what it was made with.
+    delete body.recordTypeId;
+    delete body.branchId; // set by the CRM from the owner, never by the form
+    applyLayoutRules(module, v, body, { ...record, ...body, id: record.id } as Rec, record);
     const next = { ...record, ...body, id: record.id } as Rec;
+    checkListRules(module, next, record);
     if (!can(v, module, 'edit', next)) throw forbidden('You cannot give this record to someone outside what you may change.');
     applyRules({ module: m, next, before: record, kind: 'update' }, v, req, res);
     req.body = body;
@@ -153,6 +267,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   // Moves made through a sub-route: /transition, /status.
   const field = STAGE_FIELD[m];
   if (req.method === 'POST' && field && typeof body.status === 'string' && ['transition', 'status'].includes(segs[1] ?? '')) {
+    checkPicklistValue(module, field, body.status);
     applyRules({ module: m, next: { ...record, [field]: body.status }, before: record, kind: 'update' }, v, req, res);
   }
 }

@@ -242,6 +242,16 @@ tr:hover .lead-quick, tr:focus-within .lead-quick { opacity: 1; transform: none;
 .convert-made > div { padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); animation: v3-pop 520ms var(--ease-spring) backwards; }
 .convert-made span { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: var(--text-muted); }
 .convert-made b { font-weight: 600; overflow-wrap: anywhere; }
+.convert-made b a { color: var(--bank-ink); text-decoration: underline; text-underline-offset: 3px; }
+.convert-deal-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+/* A converted lead and what it became (fix batch 2). */
+.convert-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-color: var(--bank-soft); background: linear-gradient(90deg, var(--bank-soft), var(--surface) 60%); animation: v3-rise var(--duration-base) var(--ease-out); }
+.convert-links-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--bank-ink); }
+.convert-links-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.convert-links-list a { padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; text-decoration: none; transition: border-color var(--duration-fast), transform var(--duration-fast); }
+.convert-links-list a:hover { border-color: var(--bank-ink); transform: translateY(-1px); }
+.convert-links-note { flex-basis: 100%; font-size: 12px; }
+.from-lead { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 13px; color: var(--bank-ink); }
 .convert-done-head { display: grid; justify-items: center; gap: 4px; margin-bottom: 16px; text-align: center; }
 .convert-done-head h3 { margin: 8px 0 0; font-size: 19px; }
 .convert-done-head p { margin: 0; }

@@ -37,12 +37,18 @@ vi.mock('../hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ recor
 vi.mock('../utils/rules', () => ({
   applyAssignmentRule: (...args: unknown[]) => harness.rule(...args),
   getStatusOptions: (_module: string, _field: string, fallback: string[]) => fallback,
+  leadSources: () => ['Web', 'Referral'],
 }));
 vi.mock('../data/store', () => ({
   getAll: (...args: unknown[]) => harness.read(...args),
   getAllSync: (...args: unknown[]) => harness.cached(...args),
   saveAll: (...args: unknown[]) => harness.save(...args),
   removeMany: (...args: unknown[]) => harness.remove(...args),
+  // Bulk actions save one by one and report failures (fix batch 2): same writes as saveAll here.
+  saveEach: async (key: string, items: { id: string }[]) => { await harness.save(key, items); return { done: items, failed: [] }; },
+  removeEach: async (key: string, ids: string[]) => { await harness.remove(key, ids); return { done: ids, failed: [] }; },
+  bulkMessage: () => ({ tone: 'success', text: 'done' }),
+  setCached: vi.fn(),
   getById: vi.fn(), upsert: vi.fn(), newId: vi.fn(), bankProfileSync: () => null,
 }));
 interface Props {
@@ -102,8 +108,8 @@ describe('AIO-401 fresh affected-record writes', () => {
   });
 
   it.each([false, true])('product unlink preserves fresh lead fields (empty stale relation list: %s)', async (empty) => {
-    // 3.0 product page states: product, load state, leads, quotes, menu, deleting, confirm name, busy.
-    harness.states = [product, 'ready', empty ? [] : [lead], [], false, true, product.name, false];
+    // 3.0 product page states: product, load state, leads, quotes, deals (batch 4), menu, deleting, confirm name, busy.
+    harness.states = [product, 'ready', empty ? [] : [lead], [], [], false, true, product.name, false];
     const fresh = { ...lead, status: 'Qualified', phone: 'new phone', customFields: { region: 'West' } };
     harness.cached.mockReturnValue([lead]);
     harness.read.mockResolvedValue([fresh, { ...lead, id: 'l2', productId: 'p2' }]);

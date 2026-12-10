@@ -189,7 +189,7 @@ export function QuoteForm({ existing }: { existing?: Quote } = {}) {
         } else {
           const res = await apiFetch<{ quote: Quote }>(`/quotes/${saved.id}/transition`, { method: 'POST', body: JSON.stringify({ status: 'Sent' }) });
           saved = res.quote;
-          toast.push('success', `${saved.quoteNumber} sent to ${contacts.find((c) => c.accountId === accountId)?.name ?? account?.name ?? 'the customer'}.`);
+          toast.push('success', `${saved.quoteNumber} marked as sent. Use Print or PDF to give it to ${contacts.find((c) => c.accountId === accountId)?.name ?? account?.name ?? 'the customer'}.`);
         }
       } else {
         toast.push('success', existing ? 'Changes saved.' : `${saved.quoteNumber} saved as a draft.`);
@@ -307,7 +307,7 @@ export function QuoteForm({ existing }: { existing?: Quote } = {}) {
           <button type="button" className="btn" disabled={busy} data-testid="save-quote-btn" onClick={() => save(false)}>{existing ? 'Save changes' : 'Save draft'}</button>
           {sendable && (
             <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="save-and-send" onClick={() => save(true)}>
-              {needs ? <><ShieldCheck size={15} aria-hidden="true" /> Save and ask for approval</> : <><Send size={15} aria-hidden="true" /> Save and send</>}
+              {needs ? <><ShieldCheck size={15} aria-hidden="true" /> Save and ask for approval</> : <><Send size={15} aria-hidden="true" /> Save and mark sent</>}
             </button>
           )}
         </div>

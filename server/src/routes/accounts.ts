@@ -1,3 +1,4 @@
+import { deleteImpact } from '../deleteImpact.js';
 import { toBin } from '../recycleBin.js';
 import { Router } from 'express';
 import { store, newId } from '../db.js';
@@ -47,7 +48,7 @@ accountsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, re
 
   const openDeals = deals.filter((d) => !d.stage.startsWith('Closed'));
   if (openDeals.length > 0) {
-    throw conflict('open_deals', `Account has ${openDeals.length} open deal(s). Close or reassign them first.`);
+    throw conflict('open_deals', deleteImpact('accounts', account.id).blockedBy!);
   }
 
   if (cascade) {

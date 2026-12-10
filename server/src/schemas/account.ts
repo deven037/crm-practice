@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
 
 export const accountSchema = z.object({
   id: z.string().optional(),

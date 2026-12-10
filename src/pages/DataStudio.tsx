@@ -10,6 +10,7 @@ import { getAllSync } from '../data/store';
 import type { CustomFieldDef } from '../types';
 import { plural } from './quotes/quoteLogic';
 import '../styles/data-studio.css';
+import { bankLocale } from '../bankFormat';
 
 /**
  * Data Studio home (module 13, design/v3/data-studio.html). Pick the data here; the bank's
@@ -36,7 +37,7 @@ export function DataStudio() {
       .catch((e) => live && setLoadError(errorText(e, 'Data Studio could not be loaded.')));
     dsApi.cleaned()
       .then((c) => live && setCleaned(c))
-      .catch((e) => { if (live) { setCleaned([]); setCleanedError(errorText(e, 'GitHub could not list the cleaned datasets.')); } });
+      .catch((e) => { if (live) { setCleaned([]); setCleanedError(errorText(e, 'The cleaned datasets could not be listed.')); } });
     return () => { live = false; };
   }, []);
 
@@ -61,7 +62,7 @@ export function DataStudio() {
       ['Runs this month', String(month.length), `${done.length} finished, ${failed} failed`],
       ['Average run', avg === null ? '—' : avg < 60 ? `${avg}s` : `${Math.floor(avg / 60)}m ${avg % 60}s`, 'queue to report'],
       ['Cleaned datasets', `${cleaned?.length ?? 0} / ${config?.artifacts_kept ?? 10}`, 'oldest goes first'],
-      ['Rows analysed', done.reduce((a, r) => a + r.rows, 0).toLocaleString('en-IN'), 'this month'],
+      ['Rows analysed', done.reduce((a, r) => a + r.rows, 0).toLocaleString(bankLocale()), 'this month'],
     ];
   }, [runs, cleaned, config]);
 
@@ -122,9 +123,9 @@ export function DataStudio() {
         <Link className="ds-card dset new" to="/data-studio/new"><span><Plus size={22} aria-hidden="true" /><b>New dataset</b>Choose a module, fields and filters</span></Link>
       </div>
 
-      <div className="sec-t"><h3>Cleaned datasets</h3><span className="muted">Saved by the pipeline after each run. The {config?.artifacts_kept ?? 10} newest in the repo are kept, each for {config?.artifact_days ?? 90} days.</span></div>
+      <div className="sec-t"><h3>Cleaned datasets</h3><span className="muted">Saved by the pipeline after each run. The {config?.artifacts_kept ?? 10} newest are kept, each for {config?.artifact_days ?? 90} days.</span></div>
       <div className="ds-card tw" data-testid="ds-cleaned">
-        {cleanedError ? <div className="empty"><b>Could not reach GitHub</b>{cleanedError}</div>
+        {cleanedError ? <div className="empty"><b>Could not reach the analysis service</b>{cleanedError}</div>
           : cleaned === null ? <div className="page-load">Loading…</div>
           : cleaned.length === 0 ? <div className="empty"><b>No cleaned datasets yet</b>Send a dataset with “Keep the cleaned dataset” ticked and it shows here.</div>
           : (
@@ -138,7 +139,7 @@ export function DataStudio() {
                     <tr key={c.id} style={cssVars({ '--d': `${i * 40}ms` })}>
                       <td><span className="file">{c.file_name}</span><div className="muted" style={{ fontSize: 12 }}>{sizeText(c.size_bytes)} · made {ago(c.created_at)}</div></td>
                       <td className="hide-s"><Pill color={moduleMeta(c.category).color}>{moduleMeta(c.category).name}</Pill></td>
-                      <td className="n">{c.rows === null ? '—' : c.rows.toLocaleString('en-IN')}</td>
+                      <td className="n">{c.rows === null ? '—' : c.rows.toLocaleString(bankLocale())}</td>
                       <td className="n hide-s">{c.cols ?? '—'}</td>
                       <td className="hide-s"><div className="keep" style={cssVars({ '--w': `${Math.min(100, (left / days) * 100)}%`, '--c': left < 30 ? 'var(--amber)' : 'var(--ok-text)' })}>{plural(left, 'day')}<i /></div></td>
                       <td style={{ textAlign: 'right' }}>

@@ -287,3 +287,14 @@ describe('charts pinned to the Dashboard', () => {
     }
   });
 });
+
+describe('pipeline details (H4, re-test 2026-12-10)', () => {
+  it('tells admins where the pipeline runs and bank staff only what it does', async () => {
+    const admin = (await call('GET', '/analysis/config')).body;
+    assert.ok(admin.repository);
+    assert.ok(admin.workflow_url);
+    const rep = (await call('GET', '/analysis/config', undefined, 'rep')).body;
+    for (const key of ['repository', 'repository_url', 'workflow_url', 'ref', 'script', 'workflow']) assert.equal(rep[key], null, key);
+    assert.equal(typeof rep.max_rows, 'number');
+  });
+});

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { LayoutPickerPanel } from '../components/LayoutPickerPanel';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getAllSync, newId, upsert } from '../data/store';
 import { AutoFlowEdge, AutoFlowNode, AutoFlowProcess, Campaign, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, PageLayout, Product, User } from '../types';
+import { leadSources } from '../utils/rules';
 import { SearchableSelect, Select } from '../components/Select';
 import { CustomFieldsSection, validateCustomFields } from '../components/CustomFieldsSection';
 import { useToast } from '../components/Toast';
@@ -27,6 +29,42 @@ type WizardStep =
   | { kind: 'state'; node: AutoFlowNode }
   | { kind: 'end' }
   | { kind: 'blocked'; message: string };
+
+/** A step the run has been through, as the trail beside the form shows it (fix batch 3, U8). */
+export interface PassedStep { id: string; label: string; note: string; auto: boolean }
+
+const minutesText = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? '' : 's'}` : m >= 60 && m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minute${m === 1 ? '' : 's'}`);
+
+/**
+ * Like resolveStep, and also says what each step with no screen of its own did on the way: which
+ * way a decision went, and the follow-up a wait sets up. Every step of the design shows in the trail.
+ */
+export function walkAuto(process: AutoFlowProcess, nodeId: string, record: object): { step: WizardStep; passed: PassedStep[]; waits: { label: string; minutes: number }[] } {
+  const passed: PassedStep[] = [];
+  const waits: { label: string; minutes: number }[] = [];
+  const seen = new Set<string>();
+  let id: string | null = nodeId;
+  while (id) {
+    if (seen.has(id)) return { step: { kind: 'blocked', message: 'This process has a loop and cannot continue.' }, passed, waits };
+    seen.add(id);
+    const node = process.nodes.find((n) => n.id === id);
+    if (!node) return { step: { kind: 'blocked', message: 'This process references a missing step.' }, passed, waits };
+    if (node.type === 'end') return { step: { kind: 'end' }, passed, waits };
+    if (node.type === 'state') return { step: { kind: 'state', node }, passed, waits };
+    const edge = pickEdge(process, node.id, record);
+    if (node.type === 'wait') {
+      const minutes = node.data.waitMinutes ?? 0;
+      if (minutes > 0) waits.push({ label: node.data.label, minutes });
+      passed.push({ id: node.id, label: node.data.label, note: minutes > 0 ? `A follow-up task, due ${minutesText(minutes)} after the lead is made` : 'No wait set', auto: true });
+    } else if (node.type === 'decision' || node.type === 'gateway') {
+      const target = edge ? process.nodes.find((n) => n.id === edge.target) : undefined;
+      passed.push({ id: node.id, label: node.data.label, note: edge ? `Went ${edge.branchLabel ? `"${edge.branchLabel}"` : edge.condition ? 'the matching way' : 'the other way'}${target ? ` to ${target.data.label}` : ''}` : 'No way on for this data', auto: true });
+    }
+    if (!edge) return { step: { kind: 'blocked', message: `"${node.data.label}" has no next step for this data.` }, passed, waits };
+    id = edge.target;
+  }
+  return { step: { kind: 'blocked', message: 'This process has no steps.' }, passed, waits };
+}
 
 /** Walks forward from `nodeId`, auto-resolving start/wait/decision/gateway nodes (no interactive
  * step of their own in v1 — see AutoFlow plan's Phase 6 for real Wait-node async semantics) until
@@ -57,6 +95,8 @@ export function LeadForm() {
   const layout = forRole(layouts.find((l) => l.id === params.get('layout')) ?? layouts.find((l) => l.isDefault) ?? layouts[0], user);
   const allLayoutKeys = new Set(layout?.tabs.flatMap((t) => t.fieldKeys) ?? []);
   const [activeTabId, setActiveTabId] = useState(layout?.tabs[0]?.id ?? '');
+  // Opened straight at /leads/new (a bookmark, a typed address): offer the same choice as the Leads list (fix batch 4, Y4).
+  const [choosing, setChoosing] = useState(() => params.toString() === '');
   const activeTab = layout?.tabs.find((t) => t.id === activeTabId) ?? layout?.tabs[0];
   const customFieldIds = new Set(getCustomFieldsAsModuleFields('leads').map((f) => f.key));
   const activeTabCustomIds = activeTab?.fieldKeys.filter((k) => customFieldIds.has(k)) ?? [];
@@ -66,6 +106,14 @@ export function LeadForm() {
     ? getAllSync<AutoFlowProcess>('autoFlowProcesses').find((p) => p.id === autoflowId && p.status === 'published')
     : undefined;
   const [cursor, setCursor] = useState<string | null>(() => autoflowProcess?.nodes.find((n) => n.type === 'start')?.id ?? null);
+  // What the run has done so far, and the waits it set up (fix batch 3, U8).
+  const [trail, setTrail] = useState<PassedStep[]>(() => {
+    const start = autoflowProcess?.nodes.find((n) => n.type === 'start');
+    return autoflowProcess && start ? walkAuto(autoflowProcess, start.id, {}).passed : [];
+  });
+  const [waits, setWaits] = useState<{ label: string; minutes: number }[]>([]);
+  // An owner picked by hand wins over the assignment rules (fix batch 3, L4).
+  const [ownerTouched, setOwnerTouched] = useState(false);
 
   const [draft, setDraft] = useState<Lead>({
     id: newId('lead'),
@@ -77,9 +125,10 @@ export function LeadForm() {
     source: 'Web',
     ownerId: user?.id ?? 'user-2',
     value: 0,
-    productId: params.get('productId'),
+    productId: params.get('productId') ?? autoflowProcess?.productId ?? null,
     campaignId: params.get('campaignId'),
     layoutName: layout?.name ?? null,
+    autoFlowId: autoflowProcess?.id ?? null,
     createdAt: new Date().toISOString(),
   });
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
@@ -119,9 +168,9 @@ export function LeadForm() {
     if (missing) setActiveTabId(R.tabOf(missing) ?? activeTabId);
     if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0 || missing) return;
 
-    // Setup → Assignment Rules: first active, priority-ordered match sets the owner.
-    const assignedTo = applyAssignmentRule('leads', draft);
-    const toSave = assignedTo ? { ...draft, ownerId: assignedTo } : draft;
+    // Setup → Assignment Rules: first active, priority-ordered match sets the owner, unless one was picked by hand.
+    const assignedTo = ownerTouched ? null : applyAssignmentRule('leads', draft);
+    const toSave = { ...(assignedTo ? { ...draft, ownerId: assignedTo } : draft), ownerChosen: ownerTouched };
 
     setBusy(true);
     setSaveError('');
@@ -151,15 +200,23 @@ export function LeadForm() {
     if (Object.keys(errs).length > 0 || Object.keys(cErrs).length > 0) return;
 
     let working = draft;
+    let note = 'Done';
+    let flowOwner = ownerTouched;
     if (currentNode.data.action === 'dedupe') {
-      setDuplicate(findDuplicate('leads', working, getAllSync<Lead>('leads')));
+      const found = findDuplicate('leads', working, getAllSync<Lead>('leads'));
+      setDuplicate(found);
+      note = found ? `Looks like ${found.name}, already here. Check before finishing.` : 'No duplicate found';
     }
     if (currentNode.data.action === 'assign') {
-      const assignedTo = applyAssignmentRule('leads', working);
+      const fixed = currentNode.data.assignTo && users.some((u) => u.id === currentNode.data.assignTo) ? currentNode.data.assignTo : null;
+      const assignedTo = fixed ?? (ownerTouched ? null : applyAssignmentRule('leads', working));
+      if (fixed) flowOwner = true;
       if (assignedTo) {
         working = { ...working, ownerId: assignedTo };
         setDraft(working);
       }
+      const who = users.find((u) => u.id === working.ownerId)?.name ?? 'nobody';
+      note = fixed ? `Owner: ${who}, set by this process` : ownerTouched ? `Owner: ${who}, picked by hand` : assignedTo ? `Owner: ${who}, from the assignment rules` : `No rule matched; owner stays ${who}`;
     }
 
     const edge = pickEdge(autoflowProcess, currentNode.id, working);
@@ -167,17 +224,34 @@ export function LeadForm() {
       toast.push('error', `"${currentNode.data.label}" has no next step configured for this data.`);
       return;
     }
-    const result = resolveStep(autoflowProcess, edge.target, working);
+    const walked = walkAuto(autoflowProcess, edge.target, working);
+    const result = walked.step;
     if (result.kind === 'blocked') {
       toast.push('error', result.message);
       return;
     }
+    const nextTrail = [...trail.filter((p) => p.id !== currentNode.id), { id: currentNode.id, label: currentNode.data.label, note, auto: false }, ...walked.passed];
+    const nextWaits = [...waits, ...walked.waits];
+    setTrail(nextTrail);
+    setWaits(nextWaits);
     if (result.kind === 'end') {
       setBusy(true);
       setSaveError('');
       try {
-        await upsert('leads', working);
-        toast.push('success', `Lead "${working.name}" created.`);
+        await upsert('leads', { ...working, ownerChosen: flowOwner });
+        // Each wait on the way becomes a follow-up task on the lead, for its owner.
+        let tasksMade = 0;
+        for (const w of nextWaits) {
+          try {
+            await upsert('tasks', {
+              id: newId('task'), title: `${w.label}: ${working.name}`, priority: 'Medium', completed: false, order: 0,
+              dueDate: new Date(Date.now() + w.minutes * 60_000).toISOString().slice(0, 10),
+              ownerId: working.ownerId, recordModule: 'leads', recordId: working.id,
+            });
+            tasksMade++;
+          } catch { /* the lead is made; a missing follow-up is told below */ }
+        }
+        toast.push('success', `Lead "${working.name}" created through ${autoflowProcess.name}${tasksMade ? `, with ${tasksMade} follow-up task${tasksMade === 1 ? '' : 's'}` : ''}.${tasksMade < nextWaits.length ? ' Some follow-up tasks could not be made.' : ''}`);
         navigate(`/leads/${working.id}`);
       } catch {
         setSaveError('Lead was not created. Your entries are still here; press Finish to try again.');
@@ -205,6 +279,7 @@ export function LeadForm() {
 
   return (
     <div className="lead-form lead3" data-testid="lead-form-page">
+      {choosing && <LayoutPickerPanel module="leads" basePath="/leads" onClose={() => setChoosing(false)} />}
       <Link className="lead-back" to="/leads">
         ‹ All leads
       </Link>
@@ -261,7 +336,8 @@ export function LeadForm() {
         )}
 
         {showWho && (
-        <section className="lead-form-part">
+        // With a layout the fields are handed to it (R.put) and drawn in its own sections; this one stays hidden (fix batch 4, L1).
+        <section className="lead-form-part" hidden={R.page}>
           <h2>Who is it</h2>
           <div className="form-grid">
           {R.put('name', isVisible('name'), 
@@ -311,7 +387,7 @@ export function LeadForm() {
         )}
 
         {showAbout && (
-        <section className="lead-form-part">
+        <section className="lead-form-part" hidden={R.page}>
           <h2>About the lead</h2>
           <div className="form-grid">
           {R.put('status', isVisible('status'), 
@@ -333,7 +409,7 @@ export function LeadForm() {
               <Select
                 id="lead-source-input"
                 value={draft.source}
-                options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
+                options={leadSources().map((s) => ({ value: s, label: s }))}
                 onChange={(v) => setDraft({ ...draft, source: v })}
               />
             </div>
@@ -345,7 +421,7 @@ export function LeadForm() {
                 id="lead-owner-input"
                 value={draft.ownerId}
                 options={users.map((u) => ({ value: u.id, label: u.name }))}
-                onChange={(v) => setDraft({ ...draft, ownerId: v })}
+                onChange={(v) => { setOwnerTouched(true); setDraft({ ...draft, ownerId: v }); }}
               />
             </div>
           )}
@@ -363,6 +439,15 @@ export function LeadForm() {
             </div>
           )}
           </div>
+        </section>
+        )}
+
+        {R.page && (
+        <section className="lead-form-part lead-form-layout">
+          {R.render({
+            tabId: activeTab?.id ?? '',
+            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+          })}
         </section>
         )}
 
@@ -385,7 +470,7 @@ export function LeadForm() {
             <SearchableSelect
               id="lead-campaign-input"
               value={draft.campaignId ?? ''}
-              options={[{ value: '', label: 'No campaign' }, ...campaigns.map((c) => ({ value: c.id, label: c.name }))]}
+              options={[{ value: '', label: 'No campaign' }, ...campaigns.filter((c) => c.status !== 'Cancelled' || c.id === draft.campaignId).map((c) => ({ value: c.id, label: c.name }))]}
               onChange={(v) => setDraft({ ...draft, campaignId: v || null })}
               placeholder="Search campaigns…"
               testId="lead-campaign"
@@ -401,10 +486,6 @@ export function LeadForm() {
             errors={customErrors}
             includeIds={currentNode ? currentNodeCustomIds : layout ? activeTabCustomIds : undefined}
           />
-          {R.render({
-            tabId: activeTab?.id ?? '',
-            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
-          })}
           </div>
         </section>
 
@@ -434,6 +515,21 @@ export function LeadForm() {
           <span className="pill lead-plain-pill">{draft.source}</span>
         </div>
         <div className="lead-big">{formatCurrency(draft.value || 0)}</div>
+        {autoflowProcess && (
+          <div className="af-trail" data-testid="autoflow-trail">
+            <span className="lead-eyebrow">Steps so far</span>
+            {trail.length === 0 && <p className="muted">Nothing yet. Each step shows here as it is done, the automatic ones too.</p>}
+            <ol>
+              {trail.map((p) => (
+                <li key={p.id} className={p.auto ? 'auto' : ''}>
+                  <b>{p.label}</b>{p.auto && <span className="af-auto">automatic</span>}
+                  <small>{p.note}</small>
+                </li>
+              ))}
+              {currentNode && <li className="now"><b>{currentNode.data.label}</b><small>This step</small></li>}
+            </ol>
+          </div>
+        )}
       </aside>
       </div>
     </div>

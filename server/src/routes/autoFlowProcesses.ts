@@ -39,6 +39,8 @@ export const autoFlowProcessesRouter: Router = crudRouter<AutoFlowProcess>({
   collection: store.autoFlowProcesses,
   entityLabel: 'AutoFlow process',
   auditAction: 'autoFlowProcess',
+  // Process design is an admin's job (fix batch 3, Y9); reps run published processes.
+  mutateRoles: ['admin'],
   createSchema: autoFlowProcessSchema,
   buildCreate: (body) => buildProcess(body),
   buildUpdate: (body, id) => {
@@ -50,7 +52,7 @@ export const autoFlowProcessesRouter: Router = crudRouter<AutoFlowProcess>({
   },
 });
 
-autoFlowProcessesRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+autoFlowProcessesRouter.delete('/:id', requireAuth, requireRole('admin'), (req, res) => {
   const process = store.autoFlowProcesses.get(req.params.id);
   if (!process) throw notFound('AutoFlow process');
   if (process.status === 'published') {

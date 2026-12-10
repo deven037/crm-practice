@@ -2,7 +2,8 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CheckSquare, ChevronsLeft, Home, LogOut, Menu, Moon, Pin, PinOff, Search, Settings, Shield, Sun, Target, X } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { BankProfile, fetchBankProfile, getAllSync, getValue, setValue } from '../data/store';
+import { BankProfile, fetchBankProfile, getAllSync, getValue, setCached, setValue } from '../data/store';
+import { apiFetch } from '../data/apiFetch';
 import { AppNotification } from '../types';
 import { initials } from '../utils';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -148,6 +149,7 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
   const [notifications, setNotifications] = useState<AppNotification[]>(() => getAllSync<AppNotification>('notifications'));
   const isMobile = useMediaQuery('(max-width: 780px)');
   const location = useLocation();
+  const navigate = useNavigate();
   // The module part of the address: the page slides in when it changes, not on every sub-page.
   const section = location.pathname.split('/')[1] ?? '';
   const [profile, setProfile] = useState<BankProfile | null>(null);
@@ -197,6 +199,15 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
 
   useEffect(() => (notifOpen ? closeOnEscape(document, () => setNotifOpen(false)) : undefined), [notifOpen]);
 
+  // The bell is each person's own (fix batch 2): fetch it again every minute and when it is opened.
+  useEffect(() => {
+    if (!user) return undefined;
+    refreshBell();
+    const timer = window.setInterval(refreshBell, 60_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
   const toggleSidebar = () => {
     if (isMobile) {
       setMobileOpen((o) => !o);
@@ -213,6 +224,15 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
 
   const place = placeForPath(location.pathname);
   const unread = notifications.filter((n) => !n.read).length;
+
+  function refreshBell() {
+    apiFetch<{ data: AppNotification[] }>('/notifications?pageSize=50&sort=-when')
+      .then((page) => {
+        setNotifications(page.data);
+        setCached('notifications', page.data);
+      })
+      .catch(() => undefined);
+  }
 
   const changeNotifications = (next: AppNotification[]) => {
     setNotifications(next);
@@ -232,7 +252,7 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
     <div data-bank-profile={profileStatus === 'ready' && profile?.color ? 'bank' : 'default'} className={`app-shell${contentCollapsed ? ' sidebar-collapsed' : ''}${mobileOpen ? ' sidebar-mobile-open' : ''}`}>
       {isMobile && mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
       <CommandBar open={commandOpen} onClose={() => setCommandOpen(false)} />
-      {notifOpen && <NotificationsPanel items={notifications} onChange={changeNotifications} onClose={() => setNotifOpen(false)} />}
+      {notifOpen && <NotificationsPanel items={notifications} onChange={changeNotifications} onClose={() => setNotifOpen(false)} onOpen={(link) => { setNotifOpen(false); navigate(link); }} />}
       <aside className="sidebar" data-testid="sidebar">
         <div className="brand">
           <Link to="/" className="brand-home" title="Go to Dashboard" data-testid="brand-home" onClick={closeSheet}>
@@ -337,7 +357,7 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
             >
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
-            <button className="icon-btn bell-btn" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="notifications-bell" onClick={() => setNotifOpen(true)}>
+            <button className="icon-btn bell-btn" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="notifications-bell" onClick={() => { setNotifOpen(true); refreshBell(); }}>
               <Bell size={18} />
               {unread > 0 && <span className="bell-badge" key={unread}>{badgeText(unread)}</span>}
             </button>

@@ -4,7 +4,8 @@ import { Building2, Camera, ChevronLeft, ChevronRight, Copy, Mail, Paperclip, Pe
 import { getAllSync, getById, newId, removeMany, upsert } from '../data/store';
 import { Modal } from '../components/Modal';
 import { useAuth } from '../auth/AuthContext';
-import { Account, Contact } from '../types';
+import { Account, Activity, Contact, TaskItem, Ticket } from '../types';
+import { contactHappenings } from './contacts/contactHappenings';
 import { SearchableSelect } from '../components/Select';
 import { CustomFieldsSection, validateCustomFields } from '../components/CustomFieldsSection';
 import { Spinner } from '../components/Spinner';
@@ -13,6 +14,8 @@ import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { formatDate, formatDateTime } from '../utils';
 import { allContactTags, ContactFace, hueStyle, TagInput, TagPicker } from './contacts/contactBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { FromLeadLink } from './leads/ConvertLinks';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 export function ContactDetail() {
   const { id } = useParams();
@@ -102,6 +105,8 @@ export function ContactDetail() {
   const place = everyone.findIndex((c) => c.id === contact.id);
   const step = (by: number) => navigate(`/contacts/${everyone[(place + by + everyone.length) % everyone.length].id}`);
   const tagChoices = allContactTags(everyone);
+  // Calls, tasks and tickets on this person (re-test 2026-12-10, A3).
+  const happenings = contactHappenings(contact.id, getAllSync<Activity>('activities'), getAllSync<TaskItem>('tasks'), getAllSync<Ticket>('tickets'));
   const firstName = contact.name.trim().split(/\s+/)[0] || 'this contact';
 
   const persist = async (next: Contact, message: string) => {
@@ -263,6 +268,7 @@ export function ContactDetail() {
                 <p>
                   {contact.title || 'No title'}
                   {contact.accountId && accountName ? <> at <Link to={`/accounts/${contact.accountId}`}>{accountName}</Link></> : ''}
+                  <FromLeadLink module="contacts" id={contact.id} />
                 </p>
                 <div className="contact-tags">
                   {contact.tags.map((t) => (
@@ -355,6 +361,23 @@ export function ContactDetail() {
                       <small>{formatDateTime(contact.createdAt)}</small>
                     </div>
                   </div>
+                </section>
+
+                <section className="card contact-box" data-testid="contact-activity">
+                  <div className="contact-box-head">
+                    <h2>Calls, tasks and tickets</h2>
+                    {canWrite && <Link className="btn" to={`/activity/new?record=contacts:${contact.id}`}><Plus size={14} /> Log a call</Link>}
+                  </div>
+                  {happenings.length === 0 && <p className="muted contact-none">Nothing logged with {firstName} yet.</p>}
+                  <ul className="contact-happenings">
+                    {happenings.map((h) => (
+                      <li key={h.key}>
+                        <span className="contact-happening-kind">{h.kind}</span>
+                        {h.link ? <Link to={h.link}>{h.text}</Link> : <span>{h.text}</span>}
+                        <small>{h.kind === 'Task' ? `${formatDate(h.when.slice(0, 10))}${h.time ? ` ${h.time}` : ''}` : h.when ? formatDateTime(h.when) : ''}{h.state ? ` · ${h.state}` : ''}</small>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
 
                 <section className="card contact-box">
@@ -465,10 +488,7 @@ export function ContactDetail() {
           }
         >
           {saveError && <div className="banner banner-error" role="alert">Contact couldn’t be deleted. Try again.</div>}
-          <p>
-            Delete “{contact.name}”? Their <strong>{contact.notes.length} note(s)</strong> and{' '}
-            <strong>{contact.files.length} file(s)</strong> will be deleted with them. This cannot be undone.
-          </p>
+          <DeleteImpactNote module="contacts" id={contact.id} />
         </Modal>
       )}
     </div>

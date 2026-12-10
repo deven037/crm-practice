@@ -36,11 +36,16 @@ export function Dialog({ title, onClose, children, foot, wide, testId }: { title
  * A text box that changes the draft only when the value is good: on Enter or when it loses focus.
  * While typing an empty or bad value it shows the problem instead of saving it.
  */
-export function CommitInput({ value, onCommit, check, label, className, mono, testId, placeholder }: {
+export function CommitInput({ value, onCommit, check, label, className, mono, testId, placeholder, disabled, title, live }: {
   value: string; onCommit: (v: string) => void; check?: (v: string) => string | null; label: string; className?: string; mono?: boolean; testId?: string; placeholder?: string;
+  disabled?: boolean; title?: string;
+  /** Save a moment after typing stops, not only on leaving the box (fix batch 4, F17). */
+  live?: boolean;
 }) {
   const [text, setText] = useState(value);
   const focused = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => { if (!focused.current) setText(value); }, [value]);
   const problem = check ? check(text) : null;
   const commit = () => {
@@ -56,9 +61,18 @@ export function CommitInput({ value, onCommit, check, label, className, mono, te
         data-testid={testId}
         value={text}
         placeholder={placeholder}
+        disabled={disabled}
+        title={title}
         onFocus={() => { focused.current = true; }}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => { focused.current = false; commit(); }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setText(next);
+          if (live) {
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => { if (!(check && check(next)) && next.trim() && next.trim() !== value) onCommit(next.trim()); }, 600);
+          }
+        }}
+        onBlur={() => { clearTimeout(timer.current); focused.current = false; commit(); }}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setText(value); } }}
       />
       {problem && <span className="err" role="alert">{problem}</span>}

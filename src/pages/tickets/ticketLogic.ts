@@ -1,7 +1,9 @@
 import { getAllSync } from '../../data/store';
 import { SlaConfig, SlaRules, Ticket, TicketComment, TicketPriority, TicketStatus, TICKET_DONE, TICKET_TRANSITIONS, User } from '../../types';
+import { isDone } from './slaMath';
 import { getStatusOptions } from '../../utils/rules';
 import { addSlaMinutes, policyFor, rulesOf } from './slaMath';
+import { bankLocale } from '../../bankFormat';
 
 /* ---------- bank lists and settings ---------- */
 
@@ -19,6 +21,8 @@ export const slaRulesNow = (): SlaRules => rulesOf(getAllSync<SlaRules>('slaRule
 export const slaConfigsNow = (): SlaConfig[] => getAllSync<SlaConfig>('slaConfigs');
 
 export const PRIORITY_ORDER: TicketPriority[] = ['Urgent', 'High', 'Medium', 'Low'];
+/** The bank's ticket priorities, most urgent first (its list runs from low to high). */
+export const ticketPriorities = (): TicketPriority[] => [...getStatusOptions('tickets', 'priority', [...PRIORITY_ORDER].reverse())].reverse() as TicketPriority[];
 export const PRIORITY_HUE: Record<TicketPriority, string> = { Urgent: '#d33a3a', High: '#e07b1a', Medium: '#c9a20e', Low: '#5b8def' };
 export const PRIORITY_LEVEL: Record<TicketPriority, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 };
 export const STATUS_HUE: Record<TicketStatus, string> = {
@@ -69,7 +73,7 @@ export function whenText(iso: string | number, now = Date.now(), short = false):
   if (diff === 0) return short ? hm(d) : `Today ${hm(d)}`;
   if (diff === 1) return `Tomorrow ${hm(d)}`;
   if (diff === -1) return `Yesterday ${hm(d)}`;
-  return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm(d)}`;
+  return `${d.toLocaleDateString(bankLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} ${hm(d)}`;
 }
 
 /* ---------- the SLA state of a ticket ---------- */
@@ -77,7 +81,7 @@ export function whenText(iso: string | number, now = Date.now(), short = false):
 export type SlaState = 'ok' | 'warn' | 'hot' | 'breach' | 'paused' | 'done';
 export const SLA_HUE: Record<SlaState, string> = { ok: '#1f9d63', warn: '#d9a21a', hot: '#e0611a', breach: '#d33a3a', paused: '#8a93a6', done: '#1f9d63' };
 
-export const isOpenTicket = (t: Pick<Ticket, 'status'>) => !TICKET_DONE.includes(t.status);
+export const isOpenTicket = (t: Pick<Ticket, 'status'>) => !isDone(t.status);
 const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : NaN);
 
 /** Time left to resolve: frozen while paused and once resolved. Negative when over. */
@@ -179,8 +183,9 @@ export function matchesSearch(t: Ticket, q: string, extra = ''): boolean {
   return `${ticketRef(t)} ${t.subject} ${t.requester} ${t.category ?? ''} ${t.channel ?? ''} ${extra}`.toLowerCase().includes(s);
 }
 
-/** A short reference people can say on the phone: TK- and the last four digits of the id. */
-export function ticketRef(t: Pick<Ticket, 'id'>): string {
+/** A short reference people can say on the phone: TK- and the ticket's number (older tickets: the last four digits of the id). */
+export function ticketRef(t: Pick<Ticket, 'id' | 'ticketNo'>): string {
+  if (t.ticketNo) return `TK-${String(t.ticketNo).padStart(4, '0')}`;
   const digits = t.id.replace(/\D/g, '');
   return `TK-${(digits.slice(-4) || '0').padStart(4, '0')}`;
 }
@@ -258,4 +263,14 @@ export function threadOf(t: Ticket): ThreadItem[] {
 }
 
 /** Statuses a ticket can move to from where it is. */
-export const nextStatuses = (status: TicketStatus) => TICKET_TRANSITIONS[status] ?? [];
+/**
+ * Where a ticket can go next: the CRM's own statuses follow its workflow, and a status the bank
+ * added in Setup › Picklists (for example "Waiting on bank") can be reached from, and left for, any
+ * other (the server allows the same, see canMove in server/src/routes/tickets.ts).
+ */
+export function nextStatuses(status: TicketStatus): TicketStatus[] {
+  const builtIn = Object.keys(TICKET_TRANSITIONS) as TicketStatus[];
+  const added = getStatusOptions('tickets', 'status', []).filter((s) => !builtIn.includes(s as TicketStatus)) as TicketStatus[];
+  if (!(status in TICKET_TRANSITIONS)) return [...builtIn, ...added].filter((s) => s !== status);
+  return [...TICKET_TRANSITIONS[status], ...added];
+}

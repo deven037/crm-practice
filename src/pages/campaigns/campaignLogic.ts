@@ -1,6 +1,7 @@
 import { Campaign, CampaignStatus, CAMPAIGN_CHANNELS, CAMPAIGN_STATUSES, Deal, Lead, LEAD_STATUSES } from '../../types';
 import { getStatusOptions } from '../../utils/rules';
 import { stageKind } from '../deals/dealLogic';
+import { bankLocale } from '../../bankFormat';
 
 export const DAY = 86_400_000;
 
@@ -54,7 +55,7 @@ export function daysFromInput(value: string, now = Date.now()): number | null {
   const at = new Date(+m[1], +m[2] - 1, +m[3]).getTime();
   return Math.round((at - startOfDay(now)) / DAY);
 }
-export const dayShort = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+export const dayShort = (iso: string) => new Date(iso).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' });
 /** Run length in days, counting both ends. */
 export const runDays = (c: Pick<Campaign, 'startDate' | 'endDate'>) => Math.max(1, dayOffset(c.endDate) - dayOffset(c.startDate) + 1);
 
@@ -192,7 +193,7 @@ export function runWindow(dates: { startDate: string; endDate: string }[], now =
   const months: RunWindow['months'] = [];
   const thisYear = new Date(now).getFullYear();
   for (let m = new Date(from); m.getTime() < to; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
-    const label = m.toLocaleDateString('en-GB', { month: 'short' }) + (m.getFullYear() !== thisYear && m.getMonth() === 0 ? ` ’${String(m.getFullYear()).slice(2)}` : '');
+    const label = m.toLocaleDateString(bankLocale(), { month: 'short' }) + (m.getFullYear() !== thisYear && m.getMonth() === 0 ? ` ’${String(m.getFullYear()).slice(2)}` : '');
     months.push({ at: m.getTime(), label });
   }
   return { from, to, months };

@@ -34,7 +34,7 @@ describe('record pages drawn from a layout', () => {
     const f = (k: string) => shapes.find((s) => s.key === k)!;
     expect(valueText(deal, f('ownerId'))).toBe('Sam Sales');
     expect(valueText(deal, f('cf1'))).toMatch(/1,200/);
-    expect(valueText(deal, f('amount'))).toMatch(/250,000/);
+    expect(valueText(deal, f('amount'))).toMatch(/2,50,000/);
     expect(shapeFor('closeDate')).toMatchObject({ label: 'Close date', type: 'date' });
     expect(shapeFor('contactId')).toMatchObject({ label: 'Contact', type: 'lookup' });
   });

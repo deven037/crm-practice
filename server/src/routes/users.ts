@@ -11,21 +11,26 @@ import { userCreateSchema, userUpdateSchema } from '../schemas/user.js';
 import { User } from '../types.js';
 import { newInvite, publicUser } from '../userView.js';
 import { UNUSABLE_PASSWORD } from '../passwords.js';
+import { notify } from '../notify.js';
+import { isDone } from '../sla.js';
+import { BRANCHED_MODULES } from '../access.js';
 
 export const usersRouter = Router();
 
-usersRouter.get('/', requireAuth, requireRole('admin', 'rep'), asyncRoute(async (req, res) => {
+// Names and roles of the bank's people: everyone signed in gets them (bootstrap already does; finding R4).
+usersRouter.get('/', requireAuth, asyncRoute(async (req, res) => {
   const result = await listRecords<User>('users', req.query as any);
   res.json({ ...result, data: result.data.map(publicUser) });
 }));
 
-usersRouter.get('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+usersRouter.get('/:id', requireAuth, (req, res) => {
   const user = store.users.get(req.params.id);
   if (!user) throw notFound('User');
   res.json(publicUser(user));
 });
 
-usersRouter.post('/', requireAuth, requireRole('admin', 'rep'), validateBody(userCreateSchema), (req, res) => {
+// Adding people is an admin's job: a rep could otherwise make themselves an admin (fix batch 3).
+usersRouter.post('/', requireAuth, requireRole('admin'), validateBody(userCreateSchema), (req, res) => {
   const body = req.body as z.infer<typeof userCreateSchema>;
   const email = body.email.trim().toLowerCase();
   if (store.users.all().some((u) => u.email.toLowerCase() === email)) {
@@ -78,14 +83,15 @@ usersRouter.put(
   '/:id',
   requireAuth,
   (req, _res, next) => {
-    if (req.user!.id === req.params.id || ['admin', 'rep'].includes(req.user!.role)) return next();
+    if (req.user!.id === req.params.id || req.user!.role === 'admin') return next();
     throw forbidden();
   },
   validateBody(userUpdateSchema),
   (req, res) => {
     const existing = store.users.get(req.params.id);
     if (!existing) throw notFound('User');
-    const isPrivileged = ['admin', 'rep'].includes(req.user!.role);
+    // Only an admin changes someone's sign-in tier or switches them off; people edit their own name and phone.
+    const isPrivileged = req.user!.role === 'admin';
     const body = req.body as { name: string; email: string; phone?: string; role?: User['role']; active?: boolean };
     const updated = store.users.update(req.params.id, {
       name: body.name,
@@ -125,24 +131,90 @@ usersRouter.put('/:id/placement', requireAuth, requireRole('admin'), validateBod
   }
   const tier = role.baseRole ?? (role.id === 'role-admin' ? 'admin' : role.id === 'role-viewer' ? 'viewer' : 'rep');
   if (user.id === req.user!.id && tier !== 'admin') throw conflict('own_admin', 'You cannot take away your own admin access.');
+  const newBranch = body.branchId ?? team?.parentId ?? null;
+  // Moving a person to another branch does not move their past work (fix batch 4, W2): records still
+  // following them by owner are pinned to the branch they belong to now. Records given to them later go with them.
+  if ((user.branchId ?? null) !== newBranch) {
+    for (const module of BRANCHED_MODULES) {
+      const col = (store as unknown as Record<string, { all: () => { id: string; ownerId?: string | null; branchId?: string | null }[]; update: (id: string, patch: object) => unknown }>)[module];
+      for (const r of col.all()) if (r.ownerId === user.id && !r.branchId) col.update(r.id, { branchId: user.branchId ?? null });
+    }
+  }
   const updated = store.users.update(user.id, {
-    roleId: role.id, role: tier, branchId: body.branchId ?? team?.parentId ?? null, teamId: body.teamId,
+    roleId: role.id, role: tier, branchId: newBranch, teamId: body.teamId,
   })!;
   store.logAudit(req.user!.name, 'user.placement', `${user.name}: role ${role.name}${branch ? `, branch ${branch.name}` : ''}${team ? `, team ${team.name}` : ''}`);
   res.json(publicUser(updated));
 });
 
-usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+/**
+ * A person's open work (finding W4): what still needs an owner when they leave.
+ * Closed and finished records keep their owner as a record of who did the work.
+ */
+function openWork(userId: string) {
+  const mine = <T extends { ownerId?: string | null }>(rows: T[]) => rows.filter((r) => r.ownerId === userId);
+  return {
+    leads: mine(store.leads.all()).filter((l) => l.status !== 'Converted' && l.status !== 'Unqualified'),
+    deals: mine(store.deals.all()).filter((d) => !/^closed/i.test(d.stage)),
+    accounts: mine(store.accounts.all()),
+    tickets: mine(store.tickets.all()).filter((tk) => !isDone(tk.status)),
+    quotes: mine(store.quotes.all()).filter((q) => q.status === 'Draft' || q.status === 'Sent'),
+    tasks: mine(store.tasks.all()).filter((tk) => !tk.completed),
+  };
+}
+
+const counts = (work: ReturnType<typeof openWork>) => Object.fromEntries(Object.entries(work).map(([k, rows]) => [k, rows.length]));
+
+usersRouter.get('/:id/open-work', requireAuth, requireRole('admin'), (req, res) => {
   const user = store.users.get(req.params.id);
   if (!user) throw notFound('User');
+  res.json(counts(openWork(user.id)));
+});
+
+/** Hands a person's open work to someone else, and tells them. */
+function handOver(from: User, toId: string, by: string) {
+  const to = store.users.get(toId);
+  if (!to || to.active === false) throw notFound('Person to hand over to');
+  if (to.id === from.id) throw conflict('same_person', 'Pick someone else to take the work.');
+  const work = openWork(from.id);
+  const update = (col: { update: (id: string, patch: object) => unknown }, rows: { id: string }[]) => rows.forEach((r) => col.update(r.id, { ownerId: to.id }));
+  update(store.leads, work.leads);
+  update(store.deals, work.deals);
+  update(store.accounts, work.accounts);
+  update(store.tickets, work.tickets);
+  update(store.quotes, work.quotes);
+  update(store.tasks, work.tasks);
+  const moved = counts(work);
+  const total = Object.values(moved).reduce((s, n) => s + n, 0);
+  if (total) {
+    const what = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? k.replace(/s$/, '') : k}`).join(', ');
+    notify([to.id], `${by} handed you ${from.name}'s open work: ${what}`);
+    store.logAudit(by, 'user.handover', `Handed ${from.name}'s open work to ${to.name}: ${what}`);
+  }
+  return moved;
+}
+
+usersRouter.post('/:id/handover', requireAuth, requireRole('admin'), validateBody(z.object({ toUserId: z.string().min(1) })), (req, res) => {
+  const user = store.users.get(req.params.id);
+  if (!user) throw notFound('User');
+  res.json({ moved: handOver(user, req.body.toUserId, req.user!.name) });
+});
+
+/** Deactivating can hand the person's open work over in the same step ({ handoverTo }). */
+usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin'), (req, res) => {
+  const user = store.users.get(req.params.id);
+  if (!user) throw notFound('User');
+  const handoverTo = typeof req.body?.handoverTo === 'string' && req.body.handoverTo ? req.body.handoverTo : undefined;
+  if (handoverTo && (!user.active || req.user!.role !== 'admin')) throw forbidden('Only an admin hands over work, when deactivating someone.');
+  const moved = handoverTo ? handOver(user, handoverTo, req.user!.name) : undefined;
   const updated = store.users.update(user.id, { active: !user.active })!;
   store.logAudit(req.user!.name, 'user.toggle', `${updated.active ? 'Activated' : 'Deactivated'} ${user.name}`);
-  res.json(publicUser(updated));
+  res.json({ ...publicUser(updated), moved });
 });
 
 // DELETE /api/users/:id?reassignTo=<userId> — 409 with owned-record counts if the
 // user owns Leads/Accounts/Deals and no reassignTo is given; self-delete is blocked.
-usersRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
+usersRouter.delete('/:id', requireAuth, requireRole('admin'), (req, res) => {
   const target = store.users.get(req.params.id);
   if (!target) throw notFound('User');
   if (target.id === req.user!.id) throw forbidden('You cannot delete your own account.');

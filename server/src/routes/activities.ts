@@ -1,10 +1,11 @@
-import { viewerOf } from '../access.js';
+import { checkPicklistValue } from '../fieldChecks.js';
+import { levelOf, viewerOf } from '../access.js';
 import { asyncRoute, listRecords } from '../lists.js';
 import { Request, Router } from 'express';
 import { newId, store } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { notFound } from '../errors.js';
+import { forbidden, notFound } from '../errors.js';
 import { activitySchema } from '../schemas/activity.js';
 import { Activity, LinkedModule } from '../types.js';
 
@@ -33,7 +34,9 @@ export function addActivity(activity: Activity): Activity {
 }
 
 /** Records something the CRM saw happen (a stage change, a finished task), in the name of whoever did it. */
-export function recordSystemActivity(req: Request, type: 'Deal update' | 'Task done', text: string, module?: LinkedModule | null, id?: string | null): void {
+export type SystemActivityType = 'Deal update' | 'Task done' | 'Lead update' | 'Quote update' | 'Ticket update';
+
+export function recordSystemActivity(req: Request, type: SystemActivityType, text: string, module?: LinkedModule | null, id?: string | null): void {
   addActivity({
     id: newId('activity'),
     type,
@@ -59,6 +62,9 @@ activitiesRouter.get('/', requireAuth, asyncRoute(async (req, res) => {
 // POST /api/activities: log a call, meeting, visit, email or note. Who logged it comes from the sign-in.
 activitiesRouter.post('/', requireAuth, requireRole('admin', 'rep'), validateBody(activitySchema), (req, res) => {
   const body = req.body as { type: string; recordModule: LinkedModule; recordId: string; when?: string; outcome?: string; durationMin?: number | null; notes: string };
+  if (levelOf(viewerOf(req.user!), 'activities', 'create') === 'none') throw forbidden('Your role cannot log activity.');
+  checkPicklistValue('activities', 'type', body.type);
+  if (body.outcome) checkPicklistValue('activities', 'outcome', body.outcome);
   const name = recordName(body.recordModule, body.recordId);
   if (!name) throw notFound('Record');
   const who = req.user?.name ?? 'Someone';

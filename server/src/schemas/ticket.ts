@@ -1,15 +1,16 @@
 import { z } from 'zod';
-import { TICKET_PRIORITIES, TICKET_STATUSES } from '../types.js';
 
-const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional();
-const statusEnum = z.enum(TICKET_STATUSES as [string, ...string[]]);
+const customFieldsSchema = z.record(z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string().max(200)).max(100)])).optional();
+/** Any value of the bank's ticket status list (checked by recordGuard and the ticket routes). */
+const statusEnum = z.string().trim().min(1).max(60);
 
 export const ticketSchema = z.object({
   id: z.string().optional(),
   subject: z.string().trim().min(1, 'Subject is required.').max(200, 'Keep the subject under 200 characters.'),
   description: z.string().max(10000).default(''),
   requester: z.string().trim().min(1, 'Requester is required.'),
-  priority: z.enum(TICKET_PRIORITIES as [string, ...string[]]).default('Medium'),
+  // Any value of the bank's ticket priority list (checked by recordGuard); new ones get Medium's SLA unless set.
+  priority: z.string().trim().min(1).max(60).default('Medium'),
   status: statusEnum.default('Open'),
   // Due times are worked out by the server; a value sent here is ignored.
   slaDue: z.string().optional(),

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { PipelineConfig, RunStatus } from './dsApi';
 import { moduleMeta } from './dsLogic';
+import { bankLocale } from '../../bankFormat';
 
 const ICONS: Record<string, typeof Target> = { target: Target, user: User, building: Building2, deal: TrendingUp, ticket: Ticket, mega: Megaphone, box: Box, file: FileText };
 
@@ -61,25 +62,29 @@ export function Dialog({ title, onClose, children, foot, width = 500, testId }: 
 /** The card at the top of Data Studio: which repository analyses the data, how, and its limits. */
 export function PipelineCard({ config }: { config: PipelineConfig | null }) {
   const on = Boolean(config?.ready);
+  // Bank staff see what happens, not where it runs (H4): only admins get the repository.
+  const tech = Boolean(config?.repository);
   return (
     <section className="ds-card pipe" aria-label="Analysis pipeline" data-testid="ds-pipeline">
-      <span className="gh"><GitHubIcon size={24} /></span>
+      <span className="gh">{tech ? <GitHubIcon size={24} /> : <Cloud size={24} aria-hidden="true" />}</span>
       <div style={{ minWidth: 0 }}>
         <h3>Analysis pipeline {config === null ? <Pill tone="wait">Checking</Pill> : <Pill tone={on ? 'ok' : 'wait'}>Cloud</Pill>}</h3>
-        <div className="repo">
-          <span>Repo <b>{config?.repository ?? '—'}</b></span>
-          <span>Branch <b>{config?.ref ?? '—'}</b></span>
-          <span>Script <b>{config?.script ?? 'analysis.py'}</b></span>
-        </div>
+        {tech ? (
+          <div className="repo">
+            <span>Repo <b>{config?.repository}</b></span>
+            <span>Branch <b>{config?.ref ?? '—'}</b></span>
+            <span>Script <b>{config?.script ?? 'analysis.py'}</b></span>
+          </div>
+        ) : <p className="muted" style={{ margin: '4px 0 8px', fontSize: 14 }}>Your data is cleaned and analysed in the bank's secure cloud service, and the report comes back here.</p>}
         <div className="flow">
           <span><FileSpreadsheet size={13} aria-hidden="true" />Dataset from the CRM</span><i><ArrowRight size={12} aria-hidden="true" /></i>
-          <span><Cloud size={13} aria-hidden="true" />GitHub Actions runner</span><i><ArrowRight size={12} aria-hidden="true" /></i>
+          <span><Cloud size={13} aria-hidden="true" />{tech ? 'GitHub Actions runner' : 'Secure cloud service'}</span><i><ArrowRight size={12} aria-hidden="true" /></i>
           <span><Cpu size={13} aria-hidden="true" />Clean + analyse</span><i><ArrowRight size={12} aria-hidden="true" /></i>
           <span><Inbox size={13} aria-hidden="true" />Report back here</span>
         </div>
       </div>
       <div className="limits">
-        <span>Up to <b>{(config?.max_rows ?? 50_000).toLocaleString('en-IN')}</b> rows</span>
+        <span>Up to <b>{(config?.max_rows ?? 50_000).toLocaleString(bankLocale())}</b> rows</span>
         <span>Up to <b>{Math.round((config?.max_dataset_bytes ?? 20 * 1048576) / 1048576)} MB</b></span>
         <span><b>{config?.runs_per_hour ?? 10}</b> runs an hour</span>
         <span>Cleaned data kept <b>{config?.artifact_days ?? 90} days</b></span>

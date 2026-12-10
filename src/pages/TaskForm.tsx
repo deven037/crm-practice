@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { getAllSync, getById, newId, upsert } from '../data/store';
-import { TaskItem, TaskPriority, TASK_PRIORITIES, User } from '../types';
+import { TaskItem, TaskPriority, User } from '../types';
+import { taskPriorities } from '../utils/rules';
 import { Select } from '../components/Select';
 import { DatePicker } from '../components/DatePicker';
 import { Spinner } from '../components/Spinner';
@@ -98,7 +99,7 @@ export function TaskForm({ existing }: { existing?: TaskItem } = {}) {
             </div>
             <div className="field">
               <label className="field-label" htmlFor="task-priority">Priority</label>
-              <Select id="task-priority" value={draft.priority} options={TASK_PRIORITIES.map((p) => ({ value: p, label: p }))} onChange={(v) => setDraft({ ...draft, priority: v as TaskPriority })} testId="task-form-priority" />
+              <Select id="task-priority" value={draft.priority} options={taskPriorities().map((p) => ({ value: p, label: p }))} onChange={(v) => setDraft({ ...draft, priority: v as TaskPriority })} testId="task-form-priority" />
             </div>
             <div className="field">
               <label className="field-label" htmlFor="task-owner">Owner</label>

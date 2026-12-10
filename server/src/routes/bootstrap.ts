@@ -1,3 +1,4 @@
+import { withSystemLists } from '../systemLists.js';
 import { Request, Router } from 'express';
 import { store } from '../db.js';
 import { activityVisible, shapeRecord, viewerOf, visible } from '../access.js';
@@ -45,7 +46,8 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
     meetings: mine('meetings', store.meetings.all()),
     tickets: mine('tickets', store.tickets.all()),
     activities: store.activities.all().filter((a) => activityVisible(viewer, a)),
-    notifications: store.notifications.all(),
+    // Only this person's bell items (finding R2).
+    notifications: store.notifications.all().filter((n) => n.userId === req.user!.id),
     campaigns: mine('campaigns', store.campaigns.all()),
     quotes: mine('quotes', store.quotes.all()),
     customFieldDefs: store.customFieldDefs.all(),
@@ -56,7 +58,7 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
     recordTypes: store.recordTypes.all(),
     orgUnits: store.orgUnits.all(),
     policies: [policies()],
-    statusCodeSets: store.statusCodeSets.all(),
+    statusCodeSets: withSystemLists(store.statusCodeSets.all()),
     slaConfigs: store.slaConfigs.all(),
     slaRules: store.slaRules.all(),
     quoteSettings: store.quoteSettings.all(),

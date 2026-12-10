@@ -218,7 +218,7 @@ fieldset.lf-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .lp-def { font-size: 9.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: var(--tone-success-text, var(--accent)); background: color-mix(in srgb, var(--tone-success-text, var(--accent)) 14%, transparent); }
 
 /* ---------- Record pages drawn from a layout (src/components/LayoutRecordPages.tsx) ---------- */
-.lrp { display: grid; gap: 14px; min-width: 0; }
+.lrp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .lrp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .lrp-pages, .lrp-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
 .lrp-pg, .lrp-tab { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 9px; cursor: pointer; }
@@ -276,3 +276,25 @@ fieldset.lf-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .su3 .lye .lyr-r b { display: block; font-size: 13px; font-weight: 600; color: var(--text); } .su3 .lye .lyr-r small { font-size: 11.5px; }
 .su3 .lye .lyr-r.off { opacity: .65; }
 .su3 .lye .lyr-all { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; justify-self: start; }
+
+/* record type on New (fix batch 3, P9) */
+.lp-rt { display: grid; gap: 6px; margin: 0 0 16px; }
+
+/* export panel (fix batch 3, K3/U7) */
+.ex-all { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
+.ex-all .muted { margin-left: auto; }
+.ex-group { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; background: var(--surface-2); }
+.ex-group legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--text-2, var(--muted)); }
+.ex-col { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; min-width: 0; }
+.ex-col span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* AutoFlow run trail (fix batch 3, U8) */
+.af-trail { margin-top: 18px; text-align: left; display: grid; gap: 8px; }
+.af-trail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-left: 2px solid var(--border); }
+.af-trail li { position: relative; padding: 2px 0 2px 14px; display: grid; gap: 2px; font-size: 13px; }
+.af-trail li::before { content: ''; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok-text, #1f9d63); }
+.af-trail li.auto::before { background: var(--text-muted, #8a93a6); }
+.af-trail li.now::before { background: var(--bank-ink, var(--primary)); box-shadow: 0 0 0 3px var(--surface-2); }
+.af-trail small { color: var(--text-muted); }
+.af-auto { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); }

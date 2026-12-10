@@ -2,6 +2,7 @@
 // kept in sync manually. This is the server's deterministic seed generator, used both
 // on boot and by POST /api/reset.
 import { DEFAULT_SLA_RULES, duesFor } from './sla.js';
+import { withSystemLists } from './systemLists.js';
 import {
   Account,
   Activity,
@@ -317,11 +318,12 @@ function seedActivities(): Activity[] {
 
 function seedNotifications(): AppNotification[] {
   return [
-    { id: 'notif-1', text: 'Deal "Zenith Renewal" moved to Negotiation', read: false, when: daysAgo(0) },
-    { id: 'notif-2', text: 'New lead assigned to you: Aarav Sharma', read: false, when: daysAgo(1) },
-    { id: 'notif-3', text: 'Ticket #ticket-3 breached its SLA', read: false, when: daysAgo(1) },
-    { id: 'notif-4', text: 'Weekly pipeline report is ready', read: true, when: daysAgo(3) },
-    { id: 'notif-5', text: 'Priya Patel was deactivated by Alex Admin', read: true, when: daysAgo(6) },
+    // Each item is one person's (fix batch 2): the admin's bell and the rep's bell differ.
+    { id: 'notif-1', userId: 'user-1', text: 'Deal "Zenith Renewal" moved to Negotiation', read: false, when: daysAgo(0) },
+    { id: 'notif-2', userId: 'user-2', text: 'New lead assigned to you: Aarav Sharma', read: false, when: daysAgo(1) },
+    { id: 'notif-3', userId: 'user-1', text: 'Ticket #ticket-3 breached its SLA', read: false, when: daysAgo(1) },
+    { id: 'notif-4', userId: 'user-1', text: 'Weekly pipeline report is ready', read: true, when: daysAgo(3) },
+    { id: 'notif-5', userId: 'user-1', text: 'Priya Patel was deactivated by Alex Admin', read: true, when: daysAgo(6) },
   ];
 }
 
@@ -552,7 +554,7 @@ function seedCustomFieldDefs(): CustomFieldDef[] {
 // Mirrors today's 3 real permission tiers (Role union in types.ts) as a directory entry
 // only — isSystem rows are non-deletable and never consulted by requireRole/Protected.
 function scopesFor(levels: ModuleScopes): Record<string, ModuleScopes> {
-  return Object.fromEntries(CUSTOM_FIELD_MODULES.map((m) => [m, { ...levels }]));
+  return Object.fromEntries([...CUSTOM_FIELD_MODULES, 'tasks', 'activities', 'dataStudio'].map((m) => [m, { ...levels }]));
 }
 
 function seedRoleDefs(): RoleDef[] {
@@ -562,8 +564,8 @@ function seedRoleDefs(): RoleDef[] {
       scopes: scopesFor({ view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'all' }),
     },
     {
-      id: 'role-rep', name: 'Sales Rep', description: 'Can manage records but has read-only Setup access.', isSystem: true, baseRole: 'rep',
-      scopes: scopesFor({ view: 'all', create: 'all', edit: 'all', delete: 'all', export: 'none' }),
+      id: 'role-rep', name: 'Sales Rep', description: 'Works records: creates and edits them, deletes their own. No Setup.', isSystem: true, baseRole: 'rep',
+      scopes: scopesFor({ view: 'all', create: 'all', edit: 'all', delete: 'own', export: 'none' }),
     },
     {
       id: 'role-viewer', name: 'Viewer', description: 'Read-only access across all modules.', isSystem: true, baseRole: 'viewer',
@@ -733,7 +735,7 @@ const DEFAULT_LAYOUT_FIELDS: Record<CustomFieldModule, string[]> = {
   accounts: ['name', 'industry', 'employees', 'revenue', 'website', 'phone', 'ownerId'],
   deals: ['name', 'accountId', 'amount', 'stage', 'probability', 'closeDate', 'ownerId', 'campaignId', 'nextStep'],
   products: ['name', 'sku', 'category', 'price', 'description', 'active'],
-  tickets: ['subject', 'requester', 'priority', 'description'],
+  tickets: ['contactId', 'requester', 'accountId', 'subject', 'channel', 'category', 'priority', 'ownerId', 'description'],
   campaigns: ['name', 'channel', 'budget', 'status', 'startDate', 'endDate'],
   quotes: ['quoteNumber', 'accountId', 'validUntil'],
 };
@@ -989,7 +991,7 @@ export function buildSeedData() {
   const roleDefs = seedRoleDefs();
   const assignmentRules = seedAssignmentRules();
   const dedupeRules = seedDedupeRules();
-  const statusCodeSets = seedStatusCodeSets();
+  const statusCodeSets = withSystemLists(seedStatusCodeSets());
   const slaConfigs = seedSlaConfigs();
   enrichTickets(tickets, slaConfigs);
   const autoFlowProcesses = seedAutoFlowProcesses(products);

@@ -6,8 +6,9 @@ import type { FieldAccess, Role, RoleDef, ScopeAction, User } from '../../types'
 import { useToast } from '../../components/Toast';
 import { useSetup } from './SetupContext';
 import { Avatar, CommitInput, Dialog, LevelCell, ScreenHead } from './setupBits';
-import { ACTIONS, cellLocked, MODULES, moduleName, newSetupId, nextLevel, plural, roleOfUser, scopesOf, maskPreview } from './setupLogic';
+import { ACTIONS, cappedBy, defaultAccess, readOnlyRole, cellLocked, MATRIX_ROWS, MODULES, moduleName, newSetupId, nextLevel, plural, rawScopesOf, roleOfUser, scopesOf, maskPreview } from './setupLogic';
 import { createUser, inviteLink, inviteUser, placeUser, toggleUser } from './setupApi';
+import { SwitchOffDialog } from './SwitchOffDialog';
 
 const ACT_NAME: Record<ScopeAction, string> = { view: 'View', create: 'Create', edit: 'Edit', delete: 'Delete', export: 'Export' };
 const ACCESS: { v: FieldAccess; name: string }[] = [{ v: 'edit', name: 'Edit' }, { v: 'read', name: 'Read' }, { v: 'masked', name: 'Masked' }, { v: 'hidden', name: 'Hidden' }];
@@ -46,8 +47,8 @@ function Roles() {
   const people = (id: string) => users.filter((u) => roleOfUser(u, settings.roleDefs)?.id === id).length;
   const step = (module: string, a: ScopeAction) => {
     put((r) => {
-      const cur = scopesOf(r, module);
-      const all = Object.fromEntries(MODULES.map((m) => [m.key, { ...scopesOf(r, m.key), ...(r.scopes?.[m.key] ?? {}) }]));
+      const cur = rawScopesOf(r, module);
+      const all = Object.fromEntries(MATRIX_ROWS.map((m) => [m.key, { ...rawScopesOf(r, m.key), ...(r.scopes?.[m.key] ?? {}) }]));
       all[module] = { ...cur, [a]: nextLevel(cur[a]) };
       return { ...r, scopes: all };
     });
@@ -87,18 +88,21 @@ function Roles() {
         <table className="perm" data-testid="setup-perm">
           <thead><tr><th>{role.name} can</th>{ACTIONS.map((a) => <th key={a}>{ACT_NAME[a]}</th>)}</tr></thead>
           <tbody>
-            {MODULES.map((m) => {
+            {MATRIX_ROWS.map((m) => {
               const sc = scopesOf(role, m.key);
               return (
                 <tr key={m.key}>
-                  <td style={{ fontWeight: 550 }}>{m.name}</td>
-                  {ACTIONS.map((a) => (
-                    <td key={a}>
-                      <span className={flash === `${m.key}-${a}` ? 'su-flash' : ''}>
-                        <LevelCell level={sc[a]} label={`${m.name} ${ACT_NAME[a]}`} disabled={cellLocked(role, a)} onClick={() => step(m.key, a)} testId={`setup-perm-${m.key}-${a}`} />
-                      </span>
-                    </td>
-                  ))}
+                  <td style={{ fontWeight: 550 }}>{m.name}{m.note && <small className="muted su-perm-note">{m.note}</small>}</td>
+                  {ACTIONS.map((a) => {
+                    const capped = cappedBy(role, m.key, a);
+                    return (
+                      <td key={a} title={capped ?? undefined} className={capped ? 'su-capped' : undefined}>
+                        <span className={flash === `${m.key}-${a}` ? 'su-flash' : ''}>
+                          <LevelCell level={sc[a]} label={`${m.name} ${ACT_NAME[a]}`} disabled={cellLocked(role, a)} onClick={() => step(m.key, a)} testId={`setup-perm-${m.key}-${a}`} />
+                        </span>
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
@@ -113,13 +117,14 @@ function Roles() {
         <div className="sec"><b>Sensitive fields</b> for {role.name}</div>
         <div className="vis">
           {sensitive.map((f) => {
-            const cur: FieldAccess = f.access?.[role.id] ?? 'edit';
+            const set = f.access?.[role.id];
+            const cur: FieldAccess = set === 'edit' && readOnlyRole(role) ? 'read' : set ?? defaultAccess(role, false);
             return (
               <div className="vis-row" key={f.id}>
                 <span>{f.label} <span className="muted" style={{ fontSize: 12 }}>· {moduleName(f.module)}{cur === 'masked' ? <> · shows <span className="mono">{maskPreview('AAKPK4471M')}</span></> : null}</span></span>
                 <div className="vseg" role="radiogroup" aria-label={`${f.label} for ${role.name}`}>
                   {ACCESS.map((a) => (
-                    <button key={a.v} type="button" role="radio" aria-checked={cur === a.v} aria-pressed={cur === a.v} data-v={a.name}
+                    <button key={a.v} type="button" role="radio" aria-checked={cur === a.v} aria-pressed={cur === a.v} data-v={a.name} disabled={a.v === 'edit' && readOnlyRole(role)}
                       onClick={() => edit((s) => ({ ...s, customFieldDefs: s.customFieldDefs.map((x) => (x.id === f.id ? { ...x, access: { ...(x.access ?? {}), [role.id]: a.v } } : x)) }))}>{a.name}</button>
                   ))}
                 </div>
@@ -165,7 +170,7 @@ function NewRole({ onClose, onMade }: { onClose: () => void; onMade: (id: string
     if (!name.trim() || taken) return;
     const base = settings.roleDefs.find((r) => r.id === from);
     const id = newSetupId('role');
-    const scopes = Object.fromEntries(MODULES.map((m) => [m.key, base ? scopesOf(base, m.key) : scopesOf({ id, name, description: '', isSystem: false, baseRole: 'rep' }, m.key)]));
+    const scopes = Object.fromEntries(MATRIX_ROWS.map((m) => [m.key, base ? rawScopesOf(base, m.key) : rawScopesOf({ id, name, description: '', isSystem: false, baseRole: 'rep' }, m.key)]));
     edit((s) => ({ ...s, roleDefs: [...s.roleDefs, { id, name: name.trim(), description: '', isSystem: false, baseRole: base?.baseRole ?? (base?.id === 'role-viewer' ? 'viewer' : base?.id === 'role-admin' ? 'admin' : 'rep'), scopes }] }));
     onClose();
     onMade(id);
@@ -191,6 +196,7 @@ function People() {
   const [form, setForm] = useState({ name: '', email: '', roleId: 'role-rep', branchId: '' });
   const [link, setLink] = useState<{ name: string; link: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [switching, setSwitching] = useState<User | null>(null);
   const live = state?.live ?? settings;
   // Placement uses what is published: a role or branch still in the draft cannot be given yet.
   const roles = live.roleDefs;
@@ -258,12 +264,20 @@ function People() {
               <span className={`st ${!u.active ? 'off' : u.invitePending ? 'inv' : 'on'}`}>{!u.active ? 'Switched off' : u.invitePending ? 'Invited' : 'Active'}</span>
               <span className="su-uacts">
                 {u.active && <button type="button" className="link" onClick={() => void newLink(u)}>New link</button>}
-                <button type="button" className="link" onClick={() => toggleUser(u.id).then(refreshUsers).catch((e) => push('error', e instanceof Error ? e.message : 'Could not change that.'))}>{u.active ? 'Switch off' : 'Switch on'}</button>
+                <button type="button" className="link" data-testid={`switch-${u.active ? 'off' : 'on'}-${u.id}`} onClick={() => (u.active ? setSwitching(u) : toggleUser(u.id).then(refreshUsers).catch((e) => push('error', e instanceof Error ? e.message : 'Could not change that.')))}>{u.active ? 'Switch off' : 'Switch on'}</button>
               </span>
             </div>
           );
         })}
       </div>
+      {switching && (
+        <SwitchOffDialog
+          user={switching}
+          people={users}
+          onClose={() => setSwitching(null)}
+          onDone={(message) => { setSwitching(null); push('success', message); void refreshUsers(); }}
+        />
+      )}
       {link && (
         <Dialog title={`Sign-in link for ${link.name}`} onClose={() => setLink(null)} foot={<><span className="sp" /><button className="btn btn-primary" onClick={() => setLink(null)}>Done</button></>}>
           Send this link to {link.name}. It lets them choose their own password and works once, for 7 days.

@@ -17,6 +17,7 @@ import {
   ticketRef, TICKET_VIEWS, viewById, ViewContext,
 } from './tickets/ticketLogic';
 import { ChannelMark, FirstReplyChip, Fuse, PriorityMark, SlaDial, StatusPill, TeamBoard, UserFace } from './tickets/ticketBits';
+import { ExportButton } from '../components/ExportButton';
 
 export const TICKET_TOOLBOX_LINKS = toolboxLinks('tickets', [{ label: 'SLA policies', to: '/setup/sla' }]);
 
@@ -124,6 +125,7 @@ export function Tickets() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={TICKET_TOOLBOX_LINKS} />
+          <ExportButton module="tickets" ids={visible.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-ticket" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} aria-hidden="true" /> New ticket

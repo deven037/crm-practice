@@ -4,7 +4,7 @@ import { store, newId } from '../db.js';
 import { crudRouter } from './crud.js';
 import { productSchema } from '../schemas/product.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { notFound } from '../errors.js';
+import { ApiError, notFound } from '../errors.js';
 import { ChargeType, PricePoint, Product } from '../types.js';
 
 /** Price points kept per product; the oldest go first. */
@@ -76,7 +76,13 @@ export const productsRouter: Router = crudRouter<Product>({
 // Quote line-item snapshots untouched (they fall back to their stored productName).
 productsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) => {
   const product = store.products.get(req.params.id);
-  if (!product) throw notFound('Product');
+  if (!product) {
+    // Deleted already (fix batch 4, W6): say where it went rather than that it never existed.
+    if (store.recycleBin.all().some((e) => e.module === 'products' && e.record.id === req.params.id)) {
+      throw new ApiError(410, 'already_deleted', 'This product was already deleted. An admin can restore it from Setup › Recycle bin.');
+    }
+    throw notFound('Product');
+  }
 
   const leads = store.leads.all().filter((l) => l.productId === product.id);
   leads.forEach((l) => store.leads.update(l.id, { productId: null }));

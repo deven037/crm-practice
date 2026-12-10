@@ -16,7 +16,7 @@ export function ActivityInsightsSidebar({ deal }: ActivityInsightsSidebarProps) 
       <h3>Insights</h3>
       <dl className="detail-list">
         <dt>Days in pipeline</dt>
-        <dd>{daysOpen} day(s)</dd>
+        <dd>{daysOpen} {daysOpen === 1 ? 'day' : 'days'}</dd>
         {isClosed ? (
           <>
             <dt>Closed on</dt>
@@ -25,7 +25,7 @@ export function ActivityInsightsSidebar({ deal }: ActivityInsightsSidebarProps) 
         ) : (
           <>
             <dt>{daysToClose >= 0 ? 'Days to close' : 'Days overdue'}</dt>
-            <dd style={daysToClose < 0 ? { color: 'var(--danger)', fontWeight: 700 } : undefined}>{Math.abs(daysToClose)} day(s)</dd>
+            <dd style={daysToClose < 0 ? { color: 'var(--danger)', fontWeight: 700 } : undefined}>{Math.abs(daysToClose)} {Math.abs(daysToClose) === 1 ? 'day' : 'days'}</dd>
           </>
         )}
         <dt>Win probability</dt>

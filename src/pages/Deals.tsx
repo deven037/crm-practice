@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, Columns3, List, Plus, Search, Sparkles } from 'lucide-react';
 import { getAll, upsert } from '../data/store';
+import { ApiError } from '../data/apiFetch';
 import { Account, Deal, User } from '../types';
 import { SkeletonRows } from '../components/Spinner';
 import { LayoutPickerPanel } from '../components/LayoutPickerPanel';
@@ -18,6 +19,7 @@ import { CloseFilter, CLOSE_FILTERS, daysUntil, dueInfo, filterPipeline, isOpenS
 import {
   bankStages, celebrate, ChanceRing, DealRow, ForecastCards, hueStyle, LostReasonDialog, MiniCrest, movedDeal, PhoneBoard, Runway, RunwayList, StageBoard,
 } from './deals/dealBits';
+import { ExportButton } from '../components/ExportButton';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const DEAL_TOOLBOX_LINKS = toolboxLinks('deals');
@@ -115,12 +117,21 @@ export function Deals() {
   const ownerChoices = [...new Set(deals.map((d) => d.ownerId))].map((id) => ({ id, name: ownerName(id) })).sort((a, b) => a.name.localeCompare(b.name));
 
   const save = async (original: Deal, updated: Deal) => {
+    let why: unknown;
     const saved = await moveDealOptimistic(original, updated, async (d) => {
       const stored = await upsert('deals', d);
       // The server adds the stage history; keep its copy.
       setDeals((prev) => prev.map((x) => (x.id === stored.id ? stored : x)));
-    }, setDeals);
-    if (!saved) toast.push('error', `Couldn't move "${original.name}". It is back in ${original.stage}.`);
+    }, setDeals, (e) => { why = e; });
+    if (!saved) {
+      if (why instanceof ApiError && why.code === 'approval_needed') {
+        toast.push('success', `Sent for approval: "${original.name}" stays in ${original.stage} until it is approved, then you can move it.`);
+      } else if (why instanceof ApiError && why.status === 422) {
+        toast.push('error', `"${original.name}" stays in ${original.stage}: ${why.message}`);
+      } else {
+        toast.push('error', `Couldn't move "${original.name}". It is back in ${original.stage}.`);
+      }
+    }
     return saved;
   };
 
@@ -166,6 +177,7 @@ export function Deals() {
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={DEAL_TOOLBOX_LINKS} />
+          <ExportButton module="deals" ids={shown.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-deal" onClick={() => setLayoutPickerOpen(true)}>
               <Plus size={16} /> New deal

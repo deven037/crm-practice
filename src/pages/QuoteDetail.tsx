@@ -15,6 +15,7 @@ import { needsApproval, overLimit } from './quotes/quoteMath';
 import { canWriteQuotes, dayText, firstYearOf, isDecided, mayApprove, moneyShort, quoteHue, quoteSettingsNow, shortDay } from './quotes/quoteLogic';
 import { QuotePaper, QuoteStatusPill, RejectDialog } from './quotes/quoteBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
@@ -92,15 +93,15 @@ export function QuoteDetail() {
   const transition = async (status: Quote['status'], reason?: string, note?: string) => {
     setBusy(true);
     try {
-      const { quote: saved, deal: closed } = await apiFetch<{ quote: Quote; deal?: Deal }>(`/quotes/${quote.id}/transition`, {
+      const { quote: saved, deal: closed, dealHeld } = await apiFetch<{ quote: Quote; deal?: Deal; dealHeld?: string }>(`/quotes/${quote.id}/transition`, {
         method: 'POST', body: JSON.stringify({ status, reason, note }),
       });
       if (closed) getById<Deal>('deals', closed.id).catch(() => undefined); // refresh the cached deal
       setQuote(saved);
       setStampFresh(isDecided(saved));
       setRejecting(false);
-      if (status === 'Sent') toast.push('success', `${saved.quoteNumber} sent to ${customer}.`);
-      else if (status === 'Accepted') toast.push('success', closed ? `${saved.quoteNumber} accepted. “${closed.name}” moved to Closed Won.` : `${saved.quoteNumber} accepted.`);
+      if (status === 'Sent') toast.push('success', `${saved.quoteNumber} marked as sent. Use Print or PDF to give it to ${customer}.`);
+      else if (status === 'Accepted') toast.push('success', closed ? `${saved.quoteNumber} accepted. “${closed.name}” moved to Closed Won.` : dealHeld ? `${saved.quoteNumber} accepted. The deal is not won yet: ${dealHeld}` : `${saved.quoteNumber} accepted.`);
       else if (status === 'Draft') { toast.push('success', 'Back to draft. Change what you need and send it again.'); navigate(`/quotes/${saved.id}/edit`); }
       else toast.push('success', `${saved.quoteNumber} marked ${status.toLowerCase()}.`);
     } catch (e) {
@@ -140,7 +141,7 @@ export function QuoteDetail() {
   const answer = isDecided(quote) ? quote.status : 'Answer';
   const steps = [
     { label: 'Draft', hue: quoteHue('Draft'), at: quote.createdAt, sub: 'Created' },
-    { label: 'Sent', hue: quoteHue('Sent'), at: quote.sentAt, sub: `Sent to ${customer}` },
+    { label: 'Sent', hue: quoteHue('Sent'), at: quote.sentAt, sub: `Marked as sent to ${customer}` },
     { label: answer, hue: isDecided(quote) ? quoteHue(quote.status) : '#8a93a6', at: quote.decidedAt, sub: quote.status === 'Rejected' ? quote.rejectReason ?? 'Rejected' : quote.status === 'Accepted' ? 'Customer said yes' : quote.status === 'Expired' ? 'No answer in time' : 'Accepted, rejected or expired' },
   ];
 
@@ -148,10 +149,10 @@ export function QuoteDetail() {
   if (canWrite && quote.status === 'Draft') {
     if (needs && quote.approval !== 'approved') {
       actions = quote.approval === 'waiting'
-        ? <><button type="button" className="btn btn-primary contacts-primary" disabled><Send size={15} aria-hidden="true" /> Send to customer</button><p className="pq-small pq-muted">Sending opens once {approverName} approves.</p></>
+        ? <><button type="button" className="btn btn-primary contacts-primary" disabled><Send size={15} aria-hidden="true" /> Mark as sent</button><p className="pq-small pq-muted">It can be marked as sent once {approverName} approves.</p></>
         : <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="ask-approval" onClick={() => approval('ask')}><ShieldCheck size={15} aria-hidden="true" /> Ask {approver ? approver.name.split(' ')[0] : 'an admin'} to approve</button>;
     } else {
-      actions = <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="send-quote" onClick={() => transition('Sent')}><Send size={15} aria-hidden="true" /> Send to customer</button>;
+      actions = <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="send-quote" onClick={() => transition('Sent')} title="The CRM sends no email. Print or save the PDF and give it to the customer, then mark it as sent."><Send size={15} aria-hidden="true" /> Mark as sent</button>;
     }
   } else if (canWrite && quote.status === 'Sent') {
     actions = (
@@ -261,7 +262,7 @@ export function QuoteDetail() {
       {deleting && (
         <Modal title={`Delete ${quote.quoteNumber}?`} onClose={() => setDeleting(false)}
           footer={<><button className="btn" onClick={() => setDeleting(false)}>Cancel</button><button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy} onClick={doDelete}>Delete quote</button></>}>
-          <p>This cannot be undone.{deal ? ` The deal “${deal.name}” keeps its history.` : ''}</p>
+          <DeleteImpactNote module="quotes" id={quote.id} />
         </Modal>
       )}
     </div>

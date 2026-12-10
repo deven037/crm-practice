@@ -1,5 +1,5 @@
 import {
-  Activity as ActivityIcon, Building2, CalendarDays, CheckSquare, Database, LayoutDashboard, Megaphone, Package, Receipt, Target, Ticket, TrendingUp, User,
+  Activity as ActivityIcon, Building2, CalendarDays, CheckSquare, Database, LayoutDashboard, Megaphone, Package, Receipt, Stamp, Target, Ticket, TrendingUp, User,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -16,7 +16,15 @@ export interface NavGroup {
 
 /** The side menu. Setup, Profile settings and Log out live in the profile menu at the top right. */
 export const NAV_GROUPS: NavGroup[] = [
-  { label: 'Home', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard }, { to: '/activity', label: 'Activity', icon: ActivityIcon }] },
+  {
+    label: 'Home',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/activity', label: 'Activity', icon: ActivityIcon },
+      // Requests waiting for a decision, and the ones you asked for (finding D4).
+      { to: '/approvals', label: 'Approvals', icon: Stamp },
+    ],
+  },
   {
     label: 'Customers',
     items: [
@@ -50,7 +58,6 @@ const OTHER_PAGES: Record<string, string> = {
   setup: 'Setup',
   admin: 'Setup',
   search: 'Search',
-  approvals: 'Approvals',
   settings: 'Profile settings',
   testcases: 'Test cases',
   forbidden: 'No access',

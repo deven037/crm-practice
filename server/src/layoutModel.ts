@@ -12,7 +12,7 @@ const layoutField = z.object({
   required: z.boolean().optional(),
   readOnly: z.boolean().optional(),
   help: z.string().max(300).optional(),
-  showWhen: z.object({ field: fieldKey, values: z.array(z.string().max(120)).min(1).max(50) }).nullable().optional(),
+  showWhen: z.object({ field: fieldKey, values: z.array(z.string().max(120)).max(50) }).nullable().optional(),
 });
 
 const section = z.object({

@@ -36,7 +36,7 @@ vi.mock('../components/Toast', () => ({ useToast: () => ({ push: harness.toast }
 vi.mock('../data/apiFetch', () => ({ apiFetch: (...args: unknown[]) => harness.request(...args) }));
 vi.mock('../data/store', () => ({
   getById: (...args: unknown[]) => harness.getLead(...args), getAllSync: () => [],
-  removeMany: vi.fn(), upsert: vi.fn(),
+  removeMany: vi.fn(), upsert: vi.fn(), setCached: vi.fn(),
 }));
 
 interface NodeProps {
@@ -139,10 +139,11 @@ describe('lead record conversion entry (AC21, approved Brain #148)', () => {
     await conversion()?.onFinish?.();
     expect(harness.request).toHaveBeenLastCalledWith('/leads/lead-58/convert', {
       method: 'POST',
+      // Deal fields are sent only when a deal is made (fix batch 2).
       body: JSON.stringify({
-        accountMode: 'new', existingAccountId: '', accountName: 'Harbor',
-        contactName: 'Tara edited', contactEmail: lead.email, contactPhone: '123',
-        createDeal: false, dealName: 'Harbor New Business', dealAmount: 100, dealStage: 'Qualification',
+        accountMode: 'new', accountName: 'Harbor',
+        contactName: 'Tara edited', contactEmail: lead.email, contactPhone: '123', contactTitle: '',
+        createDeal: false,
       }),
     });
     expect(action('Convert lead…')).toBeUndefined();

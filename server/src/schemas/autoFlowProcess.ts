@@ -13,6 +13,8 @@ const nodeDataSchema = z.object({
   action: z.enum(['dedupe', 'assign']).nullable().default(null),
   waitMinutes: z.number().int().min(0).optional(),
   condition: conditionSchema.optional(),
+  /** 'assign' steps: a person the flow always gives the record to; left out, the assignment rules decide. */
+  assignTo: z.string().max(120).nullable().optional(),
 });
 
 const nodeSchema = z.object({

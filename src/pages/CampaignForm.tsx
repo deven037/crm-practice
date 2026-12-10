@@ -2,6 +2,7 @@ import { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as Rea
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarRange, ChevronLeft, Flag, Play } from 'lucide-react';
 import { apiFetch } from '../data/apiFetch';
+import { newRecordType } from '../data/newRecordType';
 import { getAll, getAllSync, upsert } from '../data/store';
 import { Campaign, CustomFieldDef, Deal, Lead, PageLayout, User } from '../types';
 import { CustomFieldsSection, CustomFieldValues, validateCustomFields } from '../components/CustomFieldsSection';
@@ -16,6 +17,8 @@ import {
   runWindow, startOfDay, statsFor,
 } from './campaigns/campaignLogic';
 import { ChannelBadge, hue } from './campaigns/campaignBits';
+import { bankLocale } from '../bankFormat';
+import { getStatusOptions } from '../utils/rules';
 
 const DEFAULT_START = 14;
 const DEFAULT_LENGTH = 42;
@@ -25,6 +28,9 @@ const DEFAULT_LENGTH = 42;
  * strip of months that also shows the other campaigns on the channel; the preview beside the form works out the
  * planned cost per lead and compares it with the channel and the bank.
  */
+/** Statuses the CRM sets from the dates or by its own buttons. */
+const DATED_STATUSES = ['Planned', 'Active', 'Completed', 'Cancelled'];
+
 export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -56,6 +62,8 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<Map<string, CampaignStats>>(new Map());
+  // A status the bank added (for example Paused); '' follows the dates (fix batch 3, P5).
+  const [heldStatus, setHeldStatus] = useState<string>(existing && !DATED_STATUSES.includes(existing.status) ? existing.status : '');
   const R = useFormRules('campaigns', layout, { name, channel, ownerId, audience, budget: budgetText, targetLeads: targetText, startDate: startDay, endDate: endDay, customFields }, user, ['name', 'channel', 'budget']);
 
   useEffect(() => {
@@ -80,6 +88,8 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
   const channels = [...new Set([...campaignChannels(), ...(channel ? [channel] : [])])];
   const col = channel ? channelHue(channel) : '#8a93a6';
   const finished = existing && (existing.status === 'Completed' || existing.status === 'Cancelled');
+  // Statuses the bank added in Setup › Picklists: chosen by hand, kept until changed.
+  const heldStatuses = getStatusOptions('campaigns', 'status', []).filter((s) => !DATED_STATUSES.includes(s));
 
   const setRun = (s: number, e: number) => {
     setStartDay(s);
@@ -110,6 +120,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
       targetLeads: target > 0 ? target : null,
       layoutName: existing ? existing.layoutName ?? null : layout?.name ?? null,
       customFields,
+      ...(heldStatus ? { status: heldStatus as Campaign['status'] } : existing && !DATED_STATUSES.includes(existing.status) ? { status: (startDay > 0 ? 'Planned' : 'Active') as Campaign['status'] } : {}),
     };
     setBusy(true);
     try {
@@ -119,7 +130,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
         toast.push('success', saved.status !== existing.status ? `Changes saved. It is now ${saved.status}.` : 'Changes saved.');
         navigate(`/campaigns/${saved.id}`);
       } else {
-        const saved = await apiFetch<Campaign>('/campaigns', { method: 'POST', body: JSON.stringify(body) });
+        const saved = await apiFetch<Campaign>('/campaigns', { method: 'POST', body: JSON.stringify({ ...body, recordTypeId: newRecordType() }) });
         toast.push('success', saved.status === 'Planned' ? `${saved.name} planned. It starts on ${dayText(saved.startDate)}.` : `${saved.name} created and running.`);
         navigate(`/campaigns/${saved.id}`);
       }
@@ -157,6 +168,15 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
         onPick={setOwnerId} />
     </div>
   );
+  const fStatus = heldStatuses.length > 0 && !finished ? (
+    <div className="field">
+      <label className="field-label" htmlFor="campaign-status">Status</label>
+      <select id="campaign-status" className="input" data-testid="campaign-status" value={heldStatus} onChange={(e) => setHeldStatus(e.target.value)}>
+        <option value="">Follow the dates (planned, then running)</option>
+        {heldStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+      </select>
+    </div>
+  ) : null;
   const fAudience = (
     <div className="field field-span">
       <label className="field-label" htmlFor="campaign-audience-input">Who it is for</label>
@@ -218,7 +238,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
             <>
               <div className="pq-sect"><h2>Run</h2>{fStrip}</div>
               <div className="pq-sect lf-host">{R.render({
-                nodes: { name: fName, channel: fChannel, ownerId: fOwner, audience: fAudience, startDate: fStart, endDate: fEnd, budget: fBudget, targetLeads: fTarget },
+                nodes: { name: fName, channel: fChannel, ownerId: fOwner, status: fStatus, audience: fAudience, startDate: fStart, endDate: fEnd, budget: fBudget, targetLeads: fTarget },
                 custom: { values: customFields, onChange: (k, v) => setCustomFields({ ...customFields, [k]: v }), errors: customErrors },
               })}</div>
             </>
@@ -298,7 +318,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
 }
 
 const shortRun = (s: number, e: number) => {
-  const f = (d: number) => new Date(dayIso(d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const f = (d: number) => new Date(dayIso(d)).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' });
   return `${f(s)} to ${f(e)}`;
 };
 

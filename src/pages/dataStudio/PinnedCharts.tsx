@@ -4,6 +4,7 @@ import type { Pin } from './dsApi';
 import { ChartBody } from './ChartView';
 import { readChart } from './dsCharts';
 import '../../styles/data-studio.css';
+import { bankLocale } from '../../bankFormat';
 
 /** Charts a person pinned from Data Studio reports, drawn on their Dashboard (module 13). */
 export function PinnedCharts({ pins, onUnpin }: { pins: Pin[]; onUnpin: (pin: Pin) => void }) {
@@ -20,7 +21,7 @@ export function PinnedCharts({ pins, onUnpin }: { pins: Pin[]; onUnpin: (pin: Pi
                 <PinOff size={14} aria-hidden="true" />
               </button>
             </div>
-            <span className="pin-src mono">{p.datasetName} · pinned {new Date(p.pinnedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+            <span className="pin-src mono">{p.datasetName} · pinned {new Date(p.pinnedAt).toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short' })}</span>
             {'chart' in read
               ? <ChartBody chart={read.chart.type === 'bar' && !read.chart.series ? { ...read.chart, labels: read.chart.labels.slice(0, 8), values: read.chart.values.slice(0, 8) } : read.chart} />
               : <span className="muted" style={{ fontSize: 12.5 }}>This chart can no longer be drawn. Open the report to see it.</span>}

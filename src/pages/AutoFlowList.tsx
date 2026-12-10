@@ -66,7 +66,7 @@ export function AutoFlowList() {
           }))}
           createLabel="New Process"
           createHint="Design a visual process flow for a product."
-          onCreate={() => !readOnly && navigate('/setup/autoflow/new')}
+          onCreate={readOnly ? undefined : () => navigate('/setup/autoflow/new')}
         />
       )}
     </div>

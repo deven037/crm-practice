@@ -122,8 +122,9 @@ export function parseQuery(term: string): { filters: SearchFilters; text: string
   return { filters, text };
 }
 
-/** ticket-12 → TK-0012. The same rule as the Tickets pages (src/pages/tickets/ticketLogic.ts). */
-export function ticketRef(id: string): string {
+/** TK-0015 from the ticket's number; ticket-12 → TK-0012 for older ones. The same rule as src/pages/tickets/ticketLogic.ts. */
+export function ticketRef(id: string, ticketNo?: number | null): string {
+  if (ticketNo) return `TK-${String(ticketNo).padStart(4, '0')}`;
   const digits = id.replace(/\D/g, '');
   return `TK-${(digits.slice(-4) || '0').padStart(4, '0')}`;
 }
@@ -197,7 +198,7 @@ function candidates(): Candidate[] {
   for (const t of store.tickets.all()) {
     const who = t.requester || contactName(t.contactId);
     out.push({
-      type: 'ticket', id: t.id, ref: ticketRef(t.id), title: t.subject, sub: [who, `Priority ${t.priority}`].filter(Boolean).join(' · '),
+      type: 'ticket', id: t.id, ref: ticketRef(t.id, t.ticketNo), title: t.subject, sub: [who, `Priority ${t.priority}`].filter(Boolean).join(' · '),
       ownerId: t.ownerId ?? null, status: t.status, at: latest(t.createdAt, ...t.comments.map((c) => c.createdAt)), amount: null,
       extra: [['Requester', who], ['Account', accountName(t.accountId)], ['Category', t.category ?? ''], ['Description', t.description]],
       private: [], module: 'tickets', customFields: t.customFields,
@@ -248,11 +249,12 @@ function candidates(): Candidate[] {
 function customValues(c: Candidate, v: Viewer): [string, string][] {
   if (!c.module || !c.customFields) return [];
   // Hidden and masked fields are never searched for people who cannot read them.
-  const defs = searchableDefs(v, c.module).filter((d) => ['text', 'number', 'dropdown'].includes(d.type));
+  // Auto-numbers (CUST-2026-0007) and multi-select values are found too (finding F15).
+  const defs = searchableDefs(v, c.module).filter((d) => ['text', 'number', 'dropdown', 'auto', 'multi', 'currency'].includes(d.type));
   return defs
     .map((d) => [d.label, c.customFields?.[d.key]] as const)
-    .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([label, v]) => [label, String(v)]);
+    .filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length))
+    .map(([label, v]) => [label, Array.isArray(v) ? v.join(', ') : String(v)]);
 }
 
 const typeMatches = (type: SearchType, wanted: string[]) =>

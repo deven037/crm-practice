@@ -7,12 +7,14 @@ import { z } from 'zod';
 import { store } from './db.js';
 import { checkFormula, formulaName, formulaRefs, parseFormula } from './formula.js';
 import { legacyRules } from './ruleEngine.js';
+import { withSystemLists } from './systemLists.js';
 import {
   CUSTOM_FIELD_MODULES,
   CUSTOM_FIELD_TYPES,
   CustomFieldDef,
   CustomFieldModule,
   SetupSnapshot,
+  StatusCodeSet,
 } from './types.js';
 
 /* ---------- the module's own fields (not made in Setup, but usable in formulas, rules and layouts) ---------- */
@@ -50,6 +52,7 @@ export const CORE_FIELDS: Record<CustomFieldModule, { key: string; label: string
   ],
   tickets: [
     { key: 'subject', label: 'Subject', type: 'text' }, { key: 'requester', label: 'Requester', type: 'text' },
+    { key: 'contactId', label: 'Contact', type: 'lookup' }, { key: 'accountId', label: 'Account', type: 'lookup' },
     { key: 'priority', label: 'Priority', type: 'dropdown' }, { key: 'status', label: 'Status', type: 'dropdown' },
     { key: 'description', label: 'Description', type: 'text' }, { key: 'channel', label: 'Channel', type: 'dropdown' },
     { key: 'category', label: 'Category', type: 'dropdown' }, { key: 'ownerId', label: 'Owner', type: 'lookup' },
@@ -90,13 +93,15 @@ const moduleEnum = z.enum(CUSTOM_FIELD_MODULES);
 
 export const statusSetSchema = z.object({
   id,
-  module: z.enum(['leads', 'deals', 'campaigns', 'activities', 'tickets', 'products', 'quotes']),
+  module: z.enum(['leads', 'deals', 'campaigns', 'activities', 'tickets', 'products', 'quotes', 'accounts', 'tasks']),
   field: z.string().trim().min(1).max(80),
   name,
   options: z.array(z.string().trim().min(1).max(120)).min(1, 'Add at least one value.').max(300),
   isSystem: z.boolean().default(false),
   colors: z.record(colour).optional(),
-  meanings: z.record(z.enum(['won', 'lost'])).optional(),
+  meanings: z.record(z.enum(['won', 'lost', 'closed'])).optional(),
+  locked: z.array(z.string().max(120)).max(50).optional(),
+  renames: z.record(z.object({ to: z.string().trim().min(1).max(120), move: z.boolean() })).optional(),
   recordTypes: z.record(z.array(id).max(50)).optional(),
   dependsOn: z.object({ setId: id, map: z.record(z.array(z.string()).max(300)) }).nullable().optional(),
 });
@@ -113,9 +118,21 @@ export const fieldDefSchema = z.object({
   required: z.boolean().default(false),
   createdAt: z.string().default(() => new Date().toISOString()),
   listId: id.optional(),
-  target: moduleEnum.optional(),
+  target: z.union([moduleEnum, z.literal('users')]).optional(),
+  rules: z.object({
+    pattern: z.string().max(200).optional(),
+    patternLabel: z.string().max(80).optional(),
+    minLength: z.number().int().min(0).max(5000).optional(),
+    maxLength: z.number().int().min(1).max(5000).optional(),
+    decimals: z.number().int().min(0).max(6).optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+  }).optional(),
   formula: z.string().max(2000).optional(),
-  rollup: z.object({ module: moduleEnum, op: z.enum(['count', 'sum', 'min', 'max', 'avg']), field: z.string().max(80).optional() }).optional(),
+  rollup: z.object({
+    module: moduleEnum, op: z.enum(['count', 'sum', 'min', 'max', 'avg']), field: z.string().max(80).optional(),
+    where: z.object({ field: z.string().max(80), values: z.array(z.string().max(120)).min(1).max(50) }).nullable().optional(),
+  }).optional(),
   autoFormat: z.string().max(60).optional(),
   help: z.string().max(300).optional(),
   recordTypes: z.array(id).max(50).optional(),
@@ -208,7 +225,7 @@ export const snapshotSchema = z
 
 export function liveSettings(): SetupSnapshot {
   return {
-    statusCodeSets: store.statusCodeSets.all(),
+    statusCodeSets: withSystemLists(store.statusCodeSets.all()),
     customFieldDefs: store.customFieldDefs.all(),
     recordTypes: store.recordTypes.all(),
     roleDefs: store.roleDefs.all(),
@@ -295,6 +312,8 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
   // Picklists
   for (const set of s.statusCodeSets) {
     if (new Set(set.options.map((o) => o.toLowerCase())).size !== set.options.length) err('Picklists', set.id, `${set.name} has the same value twice.`);
+    const twin = s.statusCodeSets.find((o) => o.id !== set.id && o.module === set.module && o.field === set.field);
+    if (twin && twin.id > set.id) err('Picklists', set.id, `${set.name} and ${twin.name} are both lists for the same field. Keep one.`);
     for (const [value, ids] of Object.entries(set.recordTypes ?? {})) {
       if (!set.options.includes(value)) err('Picklists', set.id, `${set.name}: record types are set for "${value}", which is not in the list.`);
       for (const rt of ids) if (!rts.has(rt)) err('Picklists', set.id, `${set.name}: "${value}" is limited to a record type that no longer exists.`);
@@ -320,8 +339,11 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
       }
     }
   }
-  for (const old of live.statusCodeSets) {
+  for (const old of withSystemLists(live.statusCodeSets)) {
     if (old.isSystem && !sets.has(old.id)) err('Picklists', old.id, `${old.name} is used by the app and cannot be deleted. Its values can be changed.`);
+    const now = sets.get(old.id);
+    const gone = (old.locked ?? []).filter((v) => now && !now.options.includes(v));
+    if (gone.length) err('Picklists', old.id, `${old.name}: ${gone.join(', ')} ${gone.length === 1 ? 'is' : 'are'} used by the CRM's own steps and must stay, under the same name.`);
   }
 
   // Record types
@@ -339,6 +361,15 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
     if ((f.type === 'dropdown' || f.type === 'multi') && !f.listId && !f.options?.length) err('Fields', f.id, `${f.label} needs a list of values.`);
     if (f.listId && !sets.has(f.listId)) err('Fields', f.id, `${f.label} uses a picklist that no longer exists.`);
     if (f.type === 'lookup' && !f.target) err('Fields', f.id, `${f.label}: choose what it points to.`);
+    if (f.rules) {
+      const r = f.rules;
+      if (r.pattern) { try { new RegExp(r.pattern); } catch { err('Fields', f.id, `${f.label}: the pattern is not a valid pattern.`); } }
+      if (r.minLength !== undefined && r.maxLength !== undefined && r.minLength > r.maxLength) err('Fields', f.id, `${f.label}: the shortest length is more than the longest.`);
+      if (r.min !== undefined && r.max !== undefined && r.min > r.max) err('Fields', f.id, `${f.label}: the lowest value is more than the highest.`);
+    }
+    if (f.type === 'rollup' && f.rollup?.where && !moduleFields(f.rollup.module, s.customFieldDefs).some((x) => x.key === f.rollup!.where!.field)) {
+      err('Fields', f.id, `${f.label} filters on a field that does not exist.`);
+    }
     if (f.type === 'rollup') {
       if (!f.rollup) err('Fields', f.id, `${f.label}: choose what it adds up.`);
       else if (f.rollup.op !== 'count' && !moduleFields(f.rollup.module, s.customFieldDefs).some((x) => x.key === f.rollup!.field)) {
@@ -449,6 +480,10 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
     for (const rid of [...(ap?.approverRoleIds ?? []), ...(ap?.escalateRoleId ? [ap.escalateRoleId] : []), ...(r.then.block?.exceptRoleIds ?? [])]) {
       if (!roles.has(rid)) err('Rules', r.id, `${r.name} names a role that no longer exists.`);
     }
+    for (const rid of [...(ap?.approverRoleIds ?? []), ...(ap?.escalateRoleId ? [ap.escalateRoleId] : [])]) {
+      const role = roles.get(rid);
+      if (role && (role.baseRole ?? (rid === 'role-viewer' ? 'viewer' : 'rep')) === 'viewer') err('Rules', r.id, `${r.name}: ${role.name} signs in read-only, so it cannot approve. Choose another role.`);
+    }
   }
   return out;
 }
@@ -472,12 +507,51 @@ export function applySnapshot(s: SetupSnapshot) {
     });
   }
   const copy = structuredClone(s);
+  moveRenamedValues(copy.statusCodeSets);
+  for (const set of copy.statusCodeSets) delete set.renames;
   store.statusCodeSets.seed(copy.statusCodeSets);
   store.customFieldDefs.seed(copy.customFieldDefs);
   store.recordTypes.seed(copy.recordTypes);
   store.roleDefs.seed(copy.roleDefs);
   store.orgUnits.seed(copy.orgUnits);
   store.setupRules.seed(copy.setupRules);
+}
+
+/**
+ * Renamed values move the records that hold them, when the admin chose to (fix batch 3, P7):
+ * the built-in field, and custom picklists that use the list.
+ */
+export function moveRenamedValues(sets: StatusCodeSet[]): number {
+  let moved = 0;
+  const col = (m: string) => (store as unknown as Record<string, { all?: () => Record<string, unknown>[]; update?: (id: string, patch: Record<string, unknown>) => unknown }>)[m];
+  for (const set of sets) {
+    const renames = Object.entries(set.renames ?? {}).filter(([from, r]) => r.move && r.to !== from);
+    if (!renames.length) continue;
+    const map = new Map(renames.map(([from, r]) => [from, r.to]));
+    const listFields = (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.listId === set.id);
+    const modules = new Set([set.module, ...listFields.map((d) => d.module)]);
+    for (const m of modules) {
+      const c = col(m);
+      if (!c?.all || !c.update) continue;
+      for (const r of c.all()) {
+        const patch: Record<string, unknown> = {};
+        if (m === set.module && typeof r[set.field] === 'string' && map.has(r[set.field] as string)) patch[set.field] = map.get(r[set.field] as string);
+        const cf = r.customFields as Record<string, unknown> | undefined;
+        if (cf) {
+          let changed = false;
+          const next = { ...cf };
+          for (const d of listFields.filter((x) => x.module === m)) {
+            const v = next[d.key];
+            if (typeof v === 'string' && map.has(v)) { next[d.key] = map.get(v); changed = true; }
+            if (Array.isArray(v) && v.some((x) => map.has(x))) { next[d.key] = v.map((x) => map.get(x) ?? x); changed = true; }
+          }
+          if (changed) patch.customFields = next;
+        }
+        if (Object.keys(patch).length) { c.update(r.id as string, patch); moved++; }
+      }
+    }
+  }
+  return moved;
 }
 
 /** Rules saved before rules had layouts or a description count the same as ones with none. */

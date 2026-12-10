@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, Info } from 'lucide-react';
 import { apiFetch } from '../data/apiFetch';
+import { newRecordType } from '../data/newRecordType';
 import { getAllSync, upsert } from '../data/store';
 import { ChargeType, CustomFieldDef, PageLayout, Product, Quote } from '../types';
 import { CustomFieldsSection, CustomFieldValues, validateCustomFields } from '../components/CustomFieldsSection';
@@ -101,7 +102,7 @@ export function ProductForm({ existing }: { existing?: Product } = {}) {
         toast.push('success', priceChanged ? `Saved. New quotes start at ${money(saved.price)}.` : 'Changes saved.');
         navigate(`/products/${saved.id}`);
       } else {
-        const saved = await apiFetch<Product>('/products', { method: 'POST', body: JSON.stringify(body) });
+        const saved = await apiFetch<Product>('/products', { method: 'POST', body: JSON.stringify({ ...body, recordTypeId: newRecordType() }) });
         toast.push('success', `Product "${saved.name}" created.`);
         navigate(`/products/${saved.id}`);
       }

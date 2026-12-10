@@ -6,7 +6,9 @@ import { store } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { notFound } from '../errors.js';
-import { Role } from '../types.js';
+import { deleteImpact } from '../deleteImpact.js';
+import { CustomFieldDef, Role } from '../types.js';
+import { fieldAccess, mask, viewerOf } from '../access.js';
 
 /**
  * Shared GET-list/GET-one/POST/PUT pattern for a resource. DELETE is intentionally
@@ -36,6 +38,40 @@ export function crudRouter<T extends { id: string }>(opts: {
     const item = opts.collection.get(req.params.id);
     if (!item) throw notFound(opts.entityLabel);
     res.json(item);
+  });
+
+  /** What deleting this record would touch, for the delete dialog (deleteImpact.ts). */
+  router.get('/:id/delete-check', requireAuth, (req, res) => {
+    const item = opts.collection.get(req.params.id);
+    if (!item) throw notFound(opts.entityLabel);
+    res.json(deleteImpact(opts.collection.collectionName, item.id));
+  });
+
+  /**
+   * Field-level history of this record, newest first (fieldHistory.ts). Custom fields the
+   * person cannot see are left out, masked ones are masked.
+   */
+  router.get('/:id/field-history', requireAuth, (req, res) => {
+    const item = opts.collection.get(req.params.id);
+    if (!item) throw notFound(opts.entityLabel);
+    const module = opts.collection.collectionName;
+    const v = viewerOf(req.user!);
+    const defs = new Map((store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module).map((d) => [d.key, d]));
+    const rows = store.fieldHistory.all()
+      .filter((h) => h.module === module && h.recordId === item.id)
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .map((h) => ({
+        ...h,
+        changes: h.changes.flatMap((c) => {
+          if (!c.field.startsWith('customFields.')) return [c];
+          const def = defs.get(c.field.slice('customFields.'.length));
+          const access = def ? fieldAccess(v, def) : 'edit';
+          if (access === 'hidden') return [];
+          return access === 'masked' ? [{ ...c, from: c.from === null ? null : mask(c.from), to: c.to === null ? null : mask(c.to) }] : [c];
+        }),
+      }))
+      .filter((h) => h.changes.length);
+    res.json(rows);
   });
 
   router.post('/', requireAuth, requireRole(...roles), validateBody(opts.createSchema), (req, res) => {

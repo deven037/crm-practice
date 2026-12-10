@@ -5,6 +5,7 @@
  */
 import type { CustomFieldModule, FieldAccess } from '../../types';
 import { newSetupId, STAGE_FIELD } from './setupLogic';
+import { bankLocale, bankMoney } from '../../bankFormat';
 
 export interface LField { key: string; required?: boolean; readOnly?: boolean; help?: string; showWhen?: { field: string; values: string[] } | null }
 export interface LSection { id: string; title: string; columns: 1 | 2 | 3; fields: LField[] }
@@ -118,6 +119,8 @@ export function conditionMet(field: LField, record: Record<string, unknown> | un
   if (!field.showWhen) return true;
   const v = rawValue(record, field.showWhen.field);
   const have = Array.isArray(v) ? v.map(String) : v === undefined || v === null || v === '' ? [] : [String(v)];
+  // No value picked (fix batch 4, Y5): the field shows once the other one has any value.
+  if (!field.showWhen.values.length) return have.length > 0;
   return have.some((x) => field.showWhen!.values.includes(x));
 }
 
@@ -381,7 +384,6 @@ export function compare(draft: LPage[], published: LPage[] | null | undefined, l
 
 /* ---------- sample values ---------- */
 
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 /** A field's value on the sample record, as text. Lookups are named by the resolver. */
 export function sampleText(record: Record<string, unknown> | undefined, field: Pick<FieldInfo, 'key' | 'type'>, name: (key: string, id: string) => string | null): string {
@@ -389,10 +391,10 @@ export function sampleText(record: Record<string, unknown> | undefined, field: P
   if (v === undefined || v === null || v === '') return '';
   if (Array.isArray(v)) return v.map(String).join(', ');
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (field.type === 'currency' && typeof v === 'number') return money.format(v);
+  if (field.type === 'currency' && typeof v === 'number') return bankMoney(v);
   if (field.type === 'date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) {
     const d = new Date(v);
-    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(bankLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
   if (field.type === 'lookup' && typeof v === 'string') return name(field.key, v) ?? v;
   return String(v);

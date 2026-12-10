@@ -410,7 +410,7 @@ export function LayoutEditor() {
           <button type="button" className="btn btn-ghost sq" aria-label="Redo" title="Redo (Ctrl Y)" disabled={!redo.length} onClick={() => step(false)} data-testid="layout-redo"><Redo2 size={16} /></button>
           <button type="button" className="btn" onClick={() => { setVersions(null); setDlg('versions'); apiFetch<VersionMeta[]>(`/pageLayouts/${layout.id}/versions`).then((v) => setVersions([...v].sort((a, b) => b.number - a.number))).catch(() => setVersions([])); }} data-testid="layout-versions"><HistoryIcon size={15} aria-hidden="true" />Versions</button>
           <button type="button" className={`btn${cmpOn ? ' on' : ''}`} aria-pressed={cmpOn} disabled={!layout.pages} title={layout.pages ? undefined : 'Nothing is published yet'} onClick={() => setCmpOn(!cmpOn)} data-testid="layout-compare"><Eye size={15} aria-hidden="true" />Compare with published</button>
-          <button type="button" className="btn btn-primary" disabled={!changed} onClick={() => void onPublish()} data-testid="layout-publish">Publish v{(layout.version ?? 0) + 1}</button>
+          <button type="button" className="btn btn-primary" disabled={!changed} title={changed ? undefined : 'Nothing has changed since the last publish'} onClick={() => void onPublish()} data-testid="layout-publish">Publish v{(layout.version ?? 0) + 1}</button>
         </div>
 
         <div className="ptabs" role="tablist" aria-label="Pages">
@@ -693,18 +693,18 @@ export function LayoutEditor() {
               <div className="f"><label>Help text</label><CommitInput value={f.help ?? ''} label="Help text" placeholder="A hint under the field" onCommit={(v) => set({ help: v.slice(0, 300) })} testId="layout-fset-help" /></div>
               <div>
                 <div className="sw-row"><span>Show only when<small>Hides the field until another one has a value</small></span>
-                  <Switch label="Show only when" on={!!cond} disabled={!choices.length} onChange={(v) => set({ showWhen: v && choices[0] ? { field: choices[0].key, values: [M.valueOptions(choices[0].key, getAllSync<Record<string, unknown>>(module), sets.find((s) => s.module === (module as string) && s.field === choices[0].key)?.options ?? [])[0] ?? 'true'] } : null })} testId="layout-fset-cond" /></div>
+                  <Switch label="Show only when" on={!!cond} disabled={!choices.length} onChange={(v) => set({ showWhen: v && choices[0] ? { field: choices[0].key, values: [] } : null })} testId="layout-fset-cond" /></div>
                 {!choices.length && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Put a dropdown or tick-box field on the form first.</div>}
                 {cond && (
                   <div className="condb" style={{ marginTop: 8 }}>
-                    <select aria-label="Show when this field" value={cond.field} onChange={(e) => { const key = e.target.value; const opts = M.valueOptions(key, getAllSync<Record<string, unknown>>(module), sets.find((s) => s.module === (module as string) && s.field === key)?.options ?? []); set({ showWhen: { field: key, values: [opts[0] ?? 'true'] } }); }}>
+                    <select aria-label="Show when this field" value={cond.field} onChange={(e) => set({ showWhen: { field: e.target.value, values: [] } })}>
                       {choices.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                     </select>
-                    <span className="muted" style={{ fontSize: 12 }}>is any of</span>
+                    <span className="muted" style={{ fontSize: 12 }}>{cond.values.length ? 'is any of' : 'has any value, or pick values'}</span>
                     <div className="chipset">
                       {values.map((v) => {
                         const on = cond.values.includes(v);
-                        return <button key={v} type="button" aria-pressed={on} onClick={() => { const next = on ? cond.values.filter((x) => x !== v) : [...cond.values, v]; if (next.length) set({ showWhen: { field: cond.field, values: next } }); }}>{v}</button>;
+                        return <button key={v} type="button" aria-pressed={on} onClick={() => { const next = on ? cond.values.filter((x) => x !== v) : [...cond.values, v]; set({ showWhen: { field: cond.field, values: next } }); }}>{v}</button>;
                       })}
                     </div>
                     <div className="muted" style={{ fontSize: 12 }}>With the sample record it is {M.conditionMet(f, sample) ? <b style={{ color: 'var(--ok-text)' }}>shown</b> : <b style={{ color: 'var(--warn-text)' }}>hidden</b>}.</div>
@@ -810,12 +810,12 @@ export function LayoutEditor() {
     };
     return (
       <Dialog title={`Publish ${layout!.name} v${(layout!.version ?? 0) + 1}`} onClose={() => setDlg(null)} testId="layout-publish-dialog"
-        foot={<><button type="button" className="btn btn-ghost" onClick={() => setDlg(null)}>Keep editing</button><span className="sp" /><button type="button" className="btn btn-primary" disabled={busy || !note.trim()} onClick={() => void go2()} data-testid="layout-publish-confirm">{busy ? 'Publishing…' : 'Publish'}</button></>}>
+        foot={<><button type="button" className="btn btn-ghost" onClick={() => setDlg(null)}>Keep editing</button><span className="sp" /><button type="button" className="btn btn-primary" disabled={busy || !note.trim()} title={note.trim() ? undefined : 'Say what changed first'} onClick={() => void go2()} data-testid="layout-publish-confirm">{busy ? 'Publishing…' : 'Publish'}</button></>}>
         {layout!.pages ? `${plural(comparison.changes.length, 'change')} since v${layout!.version}.` : 'First version of this layout.'} People see it on their next page load.{layout!.pages ? ` You can roll back to v${layout!.version} from Versions.` : ''}
         {layout!.pages && comparison.changes.length > 0 && <ul className="lye-changes">{comparison.changes.slice(0, 30).map((c, i) => <li key={i}>{c}</li>)}</ul>}
         {warnings.length > 0 && <p className="muted" style={{ fontSize: 12.5 }}>{plural(warnings.length, 'check')} to look at, none blocking.</p>}
         {problems.length > 0 && <ul className="lye-changes" role="alert" style={{ color: 'var(--danger-text)' }}>{problems.map((p, i) => <li key={i}>{p.page}: {p.message}</li>)}</ul>}
-        <div className="f" style={{ marginTop: 12 }}><label htmlFor="lye-note">What changed</label><textarea id="lye-note" value={note} maxLength={300} onChange={(e) => setPub({ ...pub, note: e.target.value })} placeholder="For example: gold purity on the Security tab" data-testid="layout-publish-note" /></div>
+        <div className="f" style={{ marginTop: 12 }}><label htmlFor="lye-note">What changed</label><textarea id="lye-note" value={note} maxLength={300} onChange={(e) => setPub({ ...pub, note: e.target.value })} placeholder="For example: gold purity on the Security tab" data-testid="layout-publish-note" />{!note.trim() && <small className="muted" data-testid="layout-publish-hint">A short note is needed to publish. It shows in this layout's version history.</small>}</div>
       </Dialog>
     );
   }

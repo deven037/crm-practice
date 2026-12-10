@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { newId, store } from '../db.js';
+import { store } from '../db.js';
+import { notify, recordLink } from '../notify.js';
 import { conflict, forbidden, notFound } from '../errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { viewerOf } from '../access.js';
-import { canDecide, policies } from '../ruleEngine.js';
+import { canDecide, otherDeciders, policies } from '../ruleEngine.js';
 import { ApprovalRequest, BankPolicies } from '../types.js';
 
 /**
@@ -54,17 +55,17 @@ function decide(status: 'approved' | 'rejected') {
       if (!a) throw notFound('Approval');
       if (a.status !== 'pending') throw conflict('already_decided', `This was already ${a.status}.`);
       const v = viewerOf(req.user!);
-      if (a.requestedById === v.id) throw forbidden('Someone else must approve a change you asked for.');
+      const own = a.requestedById === v.id;
+      if (own && otherDeciders(a).length) throw forbidden(`Someone else must decide a change you asked for: ${otherDeciders(a).map((u) => u.name).slice(0, 3).join(', ')} can.`);
       if (!canDecide(v, a)) throw forbidden('Your role cannot decide this.');
       if (status === 'rejected' && !req.body.note) throw conflict('reason_needed', 'Say why it is rejected.');
       const updated = store.approvals.update(a.id, { status, decidedBy: req.user!.name, decidedAt: new Date().toISOString(), note: req.body.note || undefined })!;
-      store.notifications.create({
-        id: newId('notif'),
-        text: `${a.requestedBy}: ${req.user!.name} ${status} "${a.ruleName}" for ${a.label}${req.body.note ? ` (${req.body.note})` : ''}.${status === 'approved' ? ' It can go ahead now.' : ''}`,
-        read: false,
-        when: new Date().toISOString(),
-      });
-      store.logAudit(req.user!.name, `approval.${status}`, `${status === 'approved' ? 'Approved' : 'Rejected'} ${a.ruleName} (${a.label})`);
+      notify(
+        [a.requestedById],
+        `${req.user!.name} ${status} "${a.ruleName}" for ${a.label}${req.body.note ? ` (${req.body.note})` : ''}.${status === 'approved' ? ' It can go ahead now.' : ''}`,
+        { link: recordLink(a.module, a.recordId), skip: req.user!.id },
+      );
+      store.logAudit(req.user!.name, `approval.${status}`, `${status === 'approved' ? 'Approved' : 'Rejected'} ${a.ruleName} (${a.label})${own ? ': their own request, as nobody else can decide it' : ''}`);
       res.json(updated);
     },
   ];

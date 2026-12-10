@@ -4,6 +4,7 @@
  * apply to every layout of the module or only to the layouts chosen. Everything is saved to the
  * Setup draft and goes live when Setup is published.
  */
+import { currencySymbol, usesLakh } from '../../bankFormat';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -236,6 +237,8 @@ export function RuleEditor() {
   const put = (fn: (x: RuleDraft) => RuleDraft) => setD((x) => (x ? fn(x) : x));
   const setThen = (then: SetupRule['then']) => put((x) => ({ ...x, then }));
   const roles = settings.roleDefs;
+  // Read-only roles cannot decide, so they are not offered as approvers (fix batch 3, S2).
+  const approverRoles = roles.filter((r) => (r.baseRole ?? (r.id === 'role-viewer' ? 'viewer' : 'rep')) !== 'viewer');
   const teams = settings.orgUnits.filter((u) => u.kind === 'team');
   const people = users.filter((u) => u.active);
   const dupFields = [...core.filter((f) => ['text', 'dropdown'].includes(f.type)), ...settings.customFieldDefs.filter((f) => f.module === module && ['text', 'dropdown', 'email', 'phone'].includes(f.type))];
@@ -413,7 +416,7 @@ export function RuleEditor() {
             )}
             {d.kind === 'approval' && t.approval && (
               <div className="rx-then">
-                <div className="f"><span className="flab">Who approves</span>{chips(roles, t.approval.approverRoleIds, (ids) => setThen({ approval: { ...t.approval!, approverRoleIds: ids } }), 'approvers', 'rule-approver')}<Err ps={ps} k="approvers" show={showErr} />
+                <div className="f"><span className="flab">Who approves</span>{chips(approverRoles, t.approval.approverRoleIds, (ids) => setThen({ approval: { ...t.approval!, approverRoleIds: ids } }), 'approvers', 'rule-approver')}<Err ps={ps} k="approvers" show={showErr} />
                   {t.approval.approverRoleIds.length > 1 && (
                     <div className="rx-order">
                       {t.approval.approverRoleIds.map((rid, i) => (
@@ -434,7 +437,7 @@ export function RuleEditor() {
                     <input id="rf-hrs" type="range" min={4} max={168} step={4} disabled={!t.approval.escalateRoleId} value={t.approval.escalateAfterHours ?? 48} onChange={(e) => setThen({ approval: { ...t.approval!, escalateAfterHours: Number(e.target.value) } })} />
                   </div>
                 </div>
-                <div className="rx-preview warn"><Stamp size={16} aria-hidden="true" /><div>The {one(module)} waits in <b>Approvals</b> until it is approved. The person who asked never approves their own change; admins can always decide.</div></div>
+                <div className="rx-preview warn"><Stamp size={16} aria-hidden="true" /><div>The {one(module)} waits in <b>Approvals</b> until it is approved. Someone other than the person who asked decides; only when nobody else can (a bank with one admin) may they decide it themselves, and the audit log says so.</div></div>
               </div>
             )}
           </Sec>
@@ -488,7 +491,7 @@ function CondRow({ i, c, fields, bad, set, remove }: { i: number; c: RuleConditi
     const hint = type === 'currency' ? moneyHint(c.value) : '';
     return (
       <span className="rx-val">
-        <input aria-label={`Condition ${i + 1} value`} inputMode={type === 'number' || type === 'currency' ? 'decimal' : undefined} placeholder={type === 'currency' ? 'Amount in ₹, or 50 lakh' : type === 'number' ? 'Number' : 'Value'} value={c.value ?? ''} onChange={(e) => set({ ...c, value: e.target.value })} />
+        <input aria-label={`Condition ${i + 1} value`} inputMode={type === 'number' || type === 'currency' ? 'decimal' : undefined} placeholder={type === 'currency' ? `Amount in ${currencySymbol()}${usesLakh() ? ', or 50 lakh' : ''}` : type === 'number' ? 'Number' : 'Value'} value={c.value ?? ''} onChange={(e) => set({ ...c, value: e.target.value })} />
         {hint && <span className="rx-hint" aria-hidden="true">{hint}</span>}
       </span>
     );

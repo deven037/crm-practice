@@ -18,6 +18,7 @@ import {
 } from './campaigns/campaignLogic';
 import { CampaignStatusPill, ChannelBadge, ChannelChip, GoalRing, hue } from './campaigns/campaignBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 type Stage = 'Leads' | 'Reached' | 'Deals' | 'Won';
 const STEPS = ['Planned', 'Active', 'Completed'];
@@ -148,7 +149,7 @@ export function CampaignDetail() {
     setBusy(true);
     try {
       // The server unlinks the campaign's leads and deals; the records stay.
-      await removeMany('campaigns', [c.id]);
+      await removeMany('campaigns', [c.id], 'DELETE');
       removeViews([c.id]);
       toast.push('success', `Campaign "${c.name}" deleted.${hasDependents ? ` ${plural(s.leads.length, 'lead')} and ${plural(s.deals.length, 'deal')} unlinked.` : ''}`);
       navigate('/campaigns');
@@ -223,7 +224,8 @@ export function CampaignDetail() {
             {c.status === 'Planned' && <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="start-campaign-btn" onClick={() => setStatus('Active')}><Play size={15} aria-hidden="true" /> Start now</button>}
             {c.status === 'Active' && <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="complete-campaign-btn" onClick={() => setStatus('Completed')}><Flag size={15} aria-hidden="true" /> Mark complete</button>}
             <Link to={`/campaigns/${c.id}/edit`} className="btn" data-testid="edit-campaign-btn"><Pencil size={14} aria-hidden="true" /> Edit</Link>
-            <Link to={`/leads/new?campaignId=${c.id}`} className="btn" data-testid="new-lead-for-campaign-btn"><Plus size={14} aria-hidden="true" /> New lead</Link>
+            {/* A cancelled campaign takes no new leads (re-test 2026-12-10, G2). */}
+            {c.status !== 'Cancelled' && <Link to={`/leads/new?campaignId=${c.id}`} className="btn" data-testid="new-lead-for-campaign-btn"><Plus size={14} aria-hidden="true" /> New lead</Link>}
             <div className="pq-menu" ref={menuRef}>
               <button type="button" className="btn pq-sq" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu} data-testid="campaign-more" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={17} aria-hidden="true" /></button>
               {menu && (
@@ -357,11 +359,9 @@ export function CampaignDetail() {
             </>
           }
         >
-          {!hasDependents ? (
-            <p>This cannot be undone.</p>
-          ) : (
+          <DeleteImpactNote module="campaigns" id={c.id} />
+          {hasDependents && (
             <>
-              <p>{plural(s.leads.length, 'lead')} and {plural(s.deals.length, 'deal')} keep their records but lose the link to this campaign. This cannot be undone.</p>
               <div className="field">
                 <label className="field-label" htmlFor="campaign-delete-confirm">Type the campaign name to confirm</label>
                 <input id="campaign-delete-confirm" className="input" data-testid="delete-confirm-input" placeholder={c.name} value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
