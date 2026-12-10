@@ -132,6 +132,17 @@ function applyRules(ch: Change, v: Viewer, req: Request, res: Response) {
   return verdict;
 }
 
+/**
+ * A change another route makes to a record (accepting a quote wins its deal): the bank's stage,
+ * validation and approval rules apply as they would to a normal save. Throws 422 rule_blocked or
+ * 409 approval_needed (after asking for the approval), like a save would.
+ */
+export function checkRulesFor(ch: Change, req: Request) {
+  const verdict = judge(ch, viewerOf(req.user!));
+  if (verdict.blocked) throw new ApiError(422, 'rule_blocked', verdict.blocked.message, { ruleId: verdict.blocked.rule.id, rule: verdict.blocked.rule.name });
+  if (verdict.approval) needApproval(ch, verdict.approval, req);
+}
+
 /** Fills auto-number fields on a new record. */
 export function autoNumbers(module: CustomFieldModule, body: Rec) {
   const defs = store.customFieldDefs.all().filter((d) => d.module === module && d.type === 'auto');

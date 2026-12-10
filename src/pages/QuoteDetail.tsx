@@ -93,7 +93,7 @@ export function QuoteDetail() {
   const transition = async (status: Quote['status'], reason?: string, note?: string) => {
     setBusy(true);
     try {
-      const { quote: saved, deal: closed } = await apiFetch<{ quote: Quote; deal?: Deal }>(`/quotes/${quote.id}/transition`, {
+      const { quote: saved, deal: closed, dealHeld } = await apiFetch<{ quote: Quote; deal?: Deal; dealHeld?: string }>(`/quotes/${quote.id}/transition`, {
         method: 'POST', body: JSON.stringify({ status, reason, note }),
       });
       if (closed) getById<Deal>('deals', closed.id).catch(() => undefined); // refresh the cached deal
@@ -101,7 +101,7 @@ export function QuoteDetail() {
       setStampFresh(isDecided(saved));
       setRejecting(false);
       if (status === 'Sent') toast.push('success', `${saved.quoteNumber} marked as sent. Use Print or PDF to give it to ${customer}.`);
-      else if (status === 'Accepted') toast.push('success', closed ? `${saved.quoteNumber} accepted. “${closed.name}” moved to Closed Won.` : `${saved.quoteNumber} accepted.`);
+      else if (status === 'Accepted') toast.push('success', closed ? `${saved.quoteNumber} accepted. “${closed.name}” moved to Closed Won.` : dealHeld ? `${saved.quoteNumber} accepted. The deal is not won yet: ${dealHeld}` : `${saved.quoteNumber} accepted.`);
       else if (status === 'Draft') { toast.push('success', 'Back to draft. Change what you need and send it again.'); navigate(`/quotes/${saved.id}/edit`); }
       else toast.push('success', `${saved.quoteNumber} marked ${status.toLowerCase()}.`);
     } catch (e) {

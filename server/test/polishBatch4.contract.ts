@@ -88,4 +88,27 @@ describe('records keep their branch (W2)', () => {
     assert.equal((await call('GET', `/deals/${made.body.id}`)).body.branchId, 'branch-b4');
     await call('PUT', '/users/user-2/placement', { roleId: 'role-rep', branchId: null });
   });
+
+  it('accepting a quote wins its deal only as the bank rules allow (re-test 2026-12-10)', async () => {
+    await publish((s) => {
+      s.setupRules = s.setupRules.filter((r: any) => r.id !== 'rt-win');
+      s.setupRules.push({
+        id: 'rt-win', kind: 'approval', module: 'deals', name: 'Big wins need approval', active: true,
+        when: { event: 'stage-enter', stage: 'Closed Won' }, conditions: [{ field: 'Amount', op: 'is over', value: '10 lakh' }],
+        then: { approval: { approverRoleIds: ['role-admin'] } }, order: 9,
+      });
+    }, 'Approval on big wins');
+    const deal = (await call('POST', '/deals', { name: 'Big win via quote', amount: 2000000, stage: 'Proposal', ownerId: 'user-2', accountId: 'account-1' })).body;
+    const quote = (await call('POST', '/quotes', { accountId: 'account-1', dealId: deal.id, lineItems: [{ productId: 'product-1', productName: 'P', quantity: 1, unitPrice: 100 }] })).body;
+    assert.equal((await call('POST', `/quotes/${quote.id}/transition`, { status: 'Sent' })).status, 200);
+    const accepted = await call('POST', `/quotes/${quote.id}/transition`, { status: 'Accepted' });
+    assert.equal(accepted.status, 200, 'the customer yes is recorded');
+    assert.equal(accepted.body.quote.status, 'Accepted');
+    assert.equal(accepted.body.deal, undefined);
+    assert.match(accepted.body.dealHeld, /Big wins need approval/);
+    assert.equal((await call('GET', `/deals/${deal.id}`)).body.stage, 'Proposal', 'the deal waits for the approval');
+    const waiting = (await call('GET', '/approvals')).body.filter((a: any) => a.recordId === deal.id && a.status === 'pending');
+    assert.equal(waiting.length, 1);
+    await publish((s) => { s.setupRules = s.setupRules.filter((r: any) => r.id !== 'rt-win'); }, 'Remove the re-test rule');
+  });
 });

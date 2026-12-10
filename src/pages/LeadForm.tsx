@@ -470,7 +470,7 @@ export function LeadForm() {
             <SearchableSelect
               id="lead-campaign-input"
               value={draft.campaignId ?? ''}
-              options={[{ value: '', label: 'No campaign' }, ...campaigns.map((c) => ({ value: c.id, label: c.name }))]}
+              options={[{ value: '', label: 'No campaign' }, ...campaigns.filter((c) => c.status !== 'Cancelled' || c.id === draft.campaignId).map((c) => ({ value: c.id, label: c.name }))]}
               onChange={(v) => setDraft({ ...draft, campaignId: v || null })}
               placeholder="Search campaigns…"
               testId="lead-campaign"

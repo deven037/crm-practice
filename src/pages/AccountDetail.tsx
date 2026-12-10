@@ -20,6 +20,7 @@ import { FromLeadLink } from './leads/ConvertLinks';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 import { plural } from './quotes/quoteLogic';
 import { bankLocale } from '../bankFormat';
+import { bankStages } from './deals/dealBits';
 
 const STAGE_TONE: Record<string, string> = {
   Qualification: '#2f6fe0',
@@ -146,12 +147,13 @@ export function AccountDetail() {
       <div className="acct-box-h"><h2>Deals</h2><span className="muted">{deals.length}</span></div>
       {deals.length === 0 ? <p className="muted acct-none">No deals for this account.</p> : (
         <div className="acct-track">
-          {DEAL_STAGES.map((stage) => {
+          {/* The bank's own stages, plus any a deal still sits in (re-test 2026-12-10, F20). */}
+          {[...bankStages().map((st) => ({ name: st.name, hue: st.hue })), ...[...new Set(deals.map((d) => d.stage))].filter((name) => !bankStages().some((st) => st.name === name)).map((name) => ({ name, hue: STAGE_TONE[name] ?? '#8a93a6' }))].map(({ name: stage, hue }) => {
             const inStage = deals.filter((d) => d.stage === stage);
             return (
               <div className="acct-lane" key={stage}>
                 <div className="acct-lane-h">
-                  <i style={{ background: STAGE_TONE[stage] }} />{stage}
+                  <i style={{ background: hue }} />{stage}
                   {inStage.length > 0 && <span>{shortMoney(inStage.reduce((sum, d) => sum + d.amount, 0))}</span>}
                 </div>
                 {inStage.length === 0 ? <div className="acct-lane-none">None</div> : inStage.map((deal, index) => (

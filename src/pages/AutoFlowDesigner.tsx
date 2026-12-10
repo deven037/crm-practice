@@ -718,7 +718,7 @@ export function AutoFlowDesigner() {
           <button className="btn" onClick={() => navigate('/setup/autoflow')}>
             Cancel
           </button>
-          {!isNew && (
+          {!isNew && !readOnly && (
             <button className="btn" onClick={clone}>
               Clone
             </button>

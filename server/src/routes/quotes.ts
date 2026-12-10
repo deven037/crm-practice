@@ -5,7 +5,8 @@ import { crudRouter } from './crud.js';
 import { quoteApprovalSchema, quoteSchema, quoteSettingsSchema, quoteTransitionSchema } from '../schemas/quote.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { notFound, conflict, forbidden } from '../errors.js';
+import { ApiError, notFound, conflict, forbidden } from '../errors.js';
+import { checkRulesFor } from '../middleware/recordGuard.js';
 import { autoCloseDate } from '../utils.js';
 import { admins, notify, recordLink } from '../notify.js';
 import { LinkedModule, Quote, QuoteEvent, QuoteLineItem, QuoteSettings, QUOTE_TRANSITIONS } from '../types.js';
@@ -169,16 +170,31 @@ quotesRouter.post(
     }
 
     let closedDeal;
+    // Why the deal did not move to Won, when the bank's rules hold it (an approval, a stage rule).
+    let dealHeld: string | undefined;
     if (status === 'Accepted' && quote.dealId) {
       const deal = store.deals.get(quote.dealId);
       if (deal && !deal.stage.startsWith('Closed')) {
-        closedDeal = store.deals.replace(deal.id, autoCloseDate(deal.stage, {
+        const won = autoCloseDate(deal.stage, {
           ...deal,
           stage: 'Closed Won',
           stageHistory: [...(deal.stageHistory ?? []), { stage: 'Closed Won', at, by: who, note: `Quote ${quote.quoteNumber} accepted` }].slice(-50),
-        }));
-        text += `; deal "${deal.name}" moved to Closed Won`;
-        store.logAudit(who, 'quote.accept', `Accepted quote ${quote.quoteNumber} — deal "${deal.name}" auto-closed as Won`);
+        });
+        // The customer's yes is recorded either way; the deal only wins when the bank's rules allow it.
+        try {
+          checkRulesFor({ module: 'deals', kind: 'update', before: deal as never, next: won as never }, req);
+        } catch (e) {
+          if (!(e instanceof ApiError) || (e.code !== 'approval_needed' && e.code !== 'rule_blocked')) throw e;
+          dealHeld = e.message;
+        }
+        if (dealHeld) {
+          text += `; deal "${deal.name}" stays in ${deal.stage}: ${dealHeld}`;
+          store.logAudit(who, 'quote.accept', `Accepted quote ${quote.quoteNumber} — deal "${deal.name}" not won yet: ${dealHeld}`);
+        } else {
+          closedDeal = store.deals.replace(deal.id, won);
+          text += `; deal "${deal.name}" moved to Closed Won`;
+          store.logAudit(who, 'quote.accept', `Accepted quote ${quote.quoteNumber} — deal "${deal.name}" auto-closed as Won`);
+        }
       } else if (deal) {
         store.logAudit(who, 'quote.accept', `Accepted quote ${quote.quoteNumber} (linked deal already ${deal.stage})`);
       } else {
@@ -196,7 +212,7 @@ quotesRouter.post(
       const verb = status === 'Sent' ? 'sent' : status === 'Accepted' ? 'recorded the customer accepted' : 'recorded the customer rejected';
       if (on) recordSystemActivity(req, 'Quote update', `${who} ${verb} quote ${quote.quoteNumber}`, on[0], on[1]);
     }
-    res.json({ quote: updatedQuote, deal: closedDeal });
+    res.json({ quote: updatedQuote, deal: closedDeal, dealHeld });
   }
 );
 

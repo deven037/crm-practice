@@ -224,7 +224,8 @@ export function CampaignDetail() {
             {c.status === 'Planned' && <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="start-campaign-btn" onClick={() => setStatus('Active')}><Play size={15} aria-hidden="true" /> Start now</button>}
             {c.status === 'Active' && <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="complete-campaign-btn" onClick={() => setStatus('Completed')}><Flag size={15} aria-hidden="true" /> Mark complete</button>}
             <Link to={`/campaigns/${c.id}/edit`} className="btn" data-testid="edit-campaign-btn"><Pencil size={14} aria-hidden="true" /> Edit</Link>
-            <Link to={`/leads/new?campaignId=${c.id}`} className="btn" data-testid="new-lead-for-campaign-btn"><Plus size={14} aria-hidden="true" /> New lead</Link>
+            {/* A cancelled campaign takes no new leads (re-test 2026-12-10, G2). */}
+            {c.status !== 'Cancelled' && <Link to={`/leads/new?campaignId=${c.id}`} className="btn" data-testid="new-lead-for-campaign-btn"><Plus size={14} aria-hidden="true" /> New lead</Link>}
             <div className="pq-menu" ref={menuRef}>
               <button type="button" className="btn pq-sq" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu} data-testid="campaign-more" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={17} aria-hidden="true" /></button>
               {menu && (
