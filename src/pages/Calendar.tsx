@@ -12,7 +12,7 @@ import { TagPicker } from './contacts/contactBits';
 import { useNarrow } from './accounts/accountBits';
 import { canManageTasks, ACTIVITY_TOOLBOX_LINKS } from './Tasks';
 import {
-  addDays, DAY_END, DAY_START, dayLabel, dayOffset, hm, isoAt, lanes, minutesOf, ownedBy, PRIORITY_HUE, relativeDay, snapStart, spanLabel, weekStart,
+  addDays, DAY_END, DAY_START, dayLabel, dayOffset, hm, isoAt, lanes, minutesOf, ownedBy, parseHm, PRIORITY_HUE, relativeDay, snapStart, spanLabel, weekStart,
 } from './activity/activityLogic';
 import { activityTypes, Face, findTarget, hue, linkTargets, RecordChip, typeStyle } from './activity/activityBits';
 import { bankLocale } from '../bankFormat';
@@ -82,7 +82,10 @@ export function Calendar() {
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onDown); };
   }, [card]);
 
-  const shown = meetings.filter((m) => !people.length || m.attendeeIds.some((id) => people.includes(id)));
+  const shown = meetings.filter((m) => !people.length || people.includes(m.ownerId) || m.attendeeIds.some((id) => people.includes(id)));
+  // Tasks due on a day, for the people shown (fix batch 4, A6 + W7). Timed ones sit at their time.
+  const tasksOn = (d: Date) => tasks.filter((t) => dayOffset(t.dueDate, d) === 0 && ownedBy(t, people));
+  const timeOf = (t: TaskItem) => parseHm(t.dueTime);
   const days = Array.from({ length: 7 }, (_, i) => addDays(anchor, i));
   const personChoices = [...users].sort((a, b) => a.name.localeCompare(b.name));
   const step = (by: number) => {
@@ -177,7 +180,7 @@ export function Calendar() {
       <div className="act-wk-all">
         <div>Tasks</div>
         {days.map((d) => {
-          const due = tasks.filter((t) => dayOffset(t.dueDate, d) === 0 && ownedBy(t, people));
+          const due = tasksOn(d).filter((t) => timeOf(t) === null);
           return (
             <div key={d.toISOString()}>
               {due.slice(0, 2).map((t) => (
@@ -196,7 +199,8 @@ export function Calendar() {
           const here = shown
             .map((m) => (drag && drag.id === m.id ? { ...m, start: isoAt(addDays(anchor, drag.day), drag.start) } : m))
             .filter((m) => dayOffset(m.start, d) === 0);
-          const placed = lanes(here.map((m) => ({ id: m.id, start: minutesOf(m.start), dur: m.durationMin })));
+          const timed = tasksOn(d).filter((t) => timeOf(t) !== null);
+          const placed = lanes([...here.map((m) => ({ id: m.id, start: minutesOf(m.start), dur: m.durationMin })), ...timed.map((t) => ({ id: `task:${t.id}`, start: timeOf(t)!, dur: 30 }))]);
           const today = dayOffset(d, now) === 0;
           return (
             <div
@@ -225,6 +229,24 @@ export function Calendar() {
                   </button>
                 );
               })}
+              {timed.map((t) => {
+                const lane = placed.get(`task:${t.id}`) ?? { lane: 0, of: 1 };
+                const start = timeOf(t)!;
+                const top = ((Math.min(DAY_END - 30, Math.max(DAY_START, start)) - DAY_START) / 60) * HOUR;
+                return (
+                  <Link
+                    key={t.id}
+                    to="/tasks"
+                    className={classNames('act-ev act-ev-task short', t.completed && 'done')}
+                    data-testid="calendar-task"
+                    style={{ ...hue(PRIORITY_HUE[t.priority]), '--l': lane.lane / lane.of, '--w': 1 / lane.of, top, height: HOUR / 2 - 3 } as CSSProperties}
+                    aria-label={`Task ${t.title}, due ${dayLabel(d)} at ${hm(start)}`}
+                    onPointerUp={(e) => e.stopPropagation()}
+                  >
+                    <b>{t.title}</b><small>Task · {hm(start)}</small>
+                  </Link>
+                );
+              })}
               {today && now.getHours() * 60 + now.getMinutes() >= DAY_START && now.getHours() * 60 + now.getMinutes() <= DAY_END && (
                 <i className="act-wk-now" style={{ top: ((now.getHours() * 60 + now.getMinutes() - DAY_START) / 60) * HOUR }} />
               )}
@@ -244,6 +266,7 @@ export function Calendar() {
         <div className="act-mo-grid">
           {cells.map((d) => {
             const ms = shown.filter((m) => dayOffset(m.start, d) === 0).sort((a, b) => a.start.localeCompare(b.start));
+            const ts = tasksOn(d).filter((t) => !t.completed);
             return (
               <div key={d.toISOString()} className={classNames('act-mo-cell', d.getMonth() !== monthOf.getMonth() && 'out', dayOffset(d, now) === 0 && 'today')}>
                 <span className="act-n">{d.getDate()}</span>
@@ -252,7 +275,12 @@ export function Calendar() {
                     <i /><span>{hm(minutesOf(m.start))} {m.title}</span>
                   </button>
                 ))}
-                {ms.length > 3 && <button type="button" className="act-more" onClick={() => { setView('week'); setAnchor(weekStart(d)); }}>+{ms.length - 3} more</button>}
+                {ts.slice(0, Math.max(0, 3 - ms.length)).map((t) => (
+                  <Link key={t.id} to="/tasks" className="act-mo-ev act-mo-task" style={hue(PRIORITY_HUE[t.priority])} data-testid="calendar-month-task">
+                    <i /><span>{t.dueTime ? `${t.dueTime} ` : ''}{t.title}</span>
+                  </Link>
+                ))}
+                {ms.length + ts.length > 3 && <button type="button" className="act-more" onClick={() => { setView('week'); setAnchor(weekStart(d)); }}>+{ms.length + ts.length - 3} more</button>}
               </div>
             );
           })}
@@ -265,19 +293,25 @@ export function Calendar() {
     <section className="card act-agenda" data-testid="calendar-agenda">
       {days.map((d) => {
         const ms = shown.filter((m) => dayOffset(m.start, d) === 0).sort((a, b) => a.start.localeCompare(b.start));
-        if (!ms.length) return null;
+        const ts = tasksOn(d).filter((t) => !t.completed).sort((a, b) => (timeOf(a) ?? -1) - (timeOf(b) ?? -1));
+        if (!ms.length && !ts.length) return null;
         return (
           <div key={d.toISOString()}>
-            <div className={classNames('act-ag-day', dayOffset(d, now) === 0 && 'today')}>{relativeDay(d, now)}<small>{ms.length} {ms.length === 1 ? 'item' : 'items'}</small></div>
+            <div className={classNames('act-ag-day', dayOffset(d, now) === 0 && 'today')}>{relativeDay(d, now)}<small>{ms.length + ts.length} {ms.length + ts.length === 1 ? 'item' : 'items'}</small></div>
             {ms.map((m) => (
               <button key={m.id} type="button" className="act-ag-ev" style={hue(typeStyle(m.type).hue)} onClick={(e) => openCard(m, e.currentTarget)}>
                 <time>{hm(minutesOf(m.start))}</time><i /><span><b>{m.title}</b><small>{spanLabel(m.durationMin)}{m.location ? ` · ${m.location}` : ''}</small></span>
               </button>
             ))}
+            {ts.map((t) => (
+              <Link key={t.id} to="/tasks" className="act-ag-ev act-ag-task" style={hue(PRIORITY_HUE[t.priority])} data-testid="calendar-agenda-task">
+                <time>{t.dueTime ?? 'Any time'}</time><i /><span><b>{t.title}</b><small>Task · {t.priority}</small></span>
+              </Link>
+            ))}
           </div>
         );
       })}
-      {days.every((d) => !shown.some((m) => dayOffset(m.start, d) === 0)) && <div className="act-cele"><b>A clear week</b>Nothing on the calendar.</div>}
+      {days.every((d) => !shown.some((m) => dayOffset(m.start, d) === 0) && !tasksOn(d).some((t) => !t.completed)) && <div className="act-cele"><b>A clear week</b>Nothing on the calendar.</div>}
     </section>
   );
 

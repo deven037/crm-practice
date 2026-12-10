@@ -141,9 +141,15 @@ function Inspector({ module, fieldKey, used, onDeleted, onRekey }: { module: Cus
     <aside className="su-card insp" aria-label="Field settings" data-testid="setup-inspector">
       <div className="insp-h"><KindTag type={d.type} showName={false} /><h3>{d.label}</h3><span className="mono muted" style={{ fontSize: 11 }}>{d.key}</span></div>
       <div className="insp-b">
+        {!used.some((u) => u.kind === 'Layout') && (
+          // A new field shows on forms only once a layout places it (fix batch 4, S3).
+          <div className="su-hint" data-testid="setup-field-place">
+            <b>Not on any layout yet.</b> People can fill it in once a layout places it. Publish, then <Link to={`/setup/layouts/${module}`}>place it in the {moduleName(module)} layouts</Link>.
+          </div>
+        )}
         <div className="f">
           <label htmlFor="flabel">Label</label>
-          <CommitInput label="Label" value={d.label} testId="setup-field-label"
+          <CommitInput key={d.id} live label="Label" value={d.label} testId="setup-field-label"
             check={(v) => (!v.trim() ? 'A field needs a label.' : labels.includes(v.trim().toLowerCase()) ? `${moduleName(module)} already has a field called that.` : null)}
             onCommit={(v) => {
               // A field nobody has seen yet takes its key from its name; a published key never changes (records store values by it).

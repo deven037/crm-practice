@@ -119,6 +119,8 @@ export function conditionMet(field: LField, record: Record<string, unknown> | un
   if (!field.showWhen) return true;
   const v = rawValue(record, field.showWhen.field);
   const have = Array.isArray(v) ? v.map(String) : v === undefined || v === null || v === '' ? [] : [String(v)];
+  // No value picked (fix batch 4, Y5): the field shows once the other one has any value.
+  if (!field.showWhen.values.length) return have.length > 0;
   return have.some((x) => field.showWhen!.values.includes(x));
 }
 

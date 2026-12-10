@@ -186,6 +186,7 @@ const shownFor = (f: LField, record: Rec) => {
   if (!f.showWhen) return true;
   const v = valueOf(record, f.showWhen.field);
   const have = Array.isArray(v) ? v.map(String) : isBlank(v) ? [] : [String(v)];
+  if (!f.showWhen.values.length) return have.length > 0; // no value picked: any value (fix batch 4, Y5)
   return have.some((x) => f.showWhen!.values.includes(x));
 };
 

@@ -108,8 +108,8 @@ describe('AIO-401 fresh affected-record writes', () => {
   });
 
   it.each([false, true])('product unlink preserves fresh lead fields (empty stale relation list: %s)', async (empty) => {
-    // 3.0 product page states: product, load state, leads, quotes, menu, deleting, confirm name, busy.
-    harness.states = [product, 'ready', empty ? [] : [lead], [], false, true, product.name, false];
+    // 3.0 product page states: product, load state, leads, quotes, deals (batch 4), menu, deleting, confirm name, busy.
+    harness.states = [product, 'ready', empty ? [] : [lead], [], [], false, true, product.name, false];
     const fresh = { ...lead, status: 'Qualified', phone: 'new phone', customFields: { region: 'West' } };
     harness.cached.mockReturnValue([lead]);
     harness.read.mockResolvedValue([fresh, { ...lead, id: 'l2', productId: 'p2' }]);

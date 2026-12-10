@@ -13,6 +13,7 @@ import { newInvite, publicUser } from '../userView.js';
 import { UNUSABLE_PASSWORD } from '../passwords.js';
 import { notify } from '../notify.js';
 import { isDone } from '../sla.js';
+import { BRANCHED_MODULES } from '../access.js';
 
 export const usersRouter = Router();
 
@@ -130,8 +131,17 @@ usersRouter.put('/:id/placement', requireAuth, requireRole('admin'), validateBod
   }
   const tier = role.baseRole ?? (role.id === 'role-admin' ? 'admin' : role.id === 'role-viewer' ? 'viewer' : 'rep');
   if (user.id === req.user!.id && tier !== 'admin') throw conflict('own_admin', 'You cannot take away your own admin access.');
+  const newBranch = body.branchId ?? team?.parentId ?? null;
+  // Moving a person to another branch does not move their past work (fix batch 4, W2): records still
+  // following them by owner are pinned to the branch they belong to now. Records given to them later go with them.
+  if ((user.branchId ?? null) !== newBranch) {
+    for (const module of BRANCHED_MODULES) {
+      const col = (store as unknown as Record<string, { all: () => { id: string; ownerId?: string | null; branchId?: string | null }[]; update: (id: string, patch: object) => unknown }>)[module];
+      for (const r of col.all()) if (r.ownerId === user.id && !r.branchId) col.update(r.id, { branchId: user.branchId ?? null });
+    }
+  }
   const updated = store.users.update(user.id, {
-    roleId: role.id, role: tier, branchId: body.branchId ?? team?.parentId ?? null, teamId: body.teamId,
+    roleId: role.id, role: tier, branchId: newBranch, teamId: body.teamId,
   })!;
   store.logAudit(req.user!.name, 'user.placement', `${user.name}: role ${role.name}${branch ? `, branch ${branch.name}` : ''}${team ? `, team ${team.name}` : ''}`);
   res.json(publicUser(updated));

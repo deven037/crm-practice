@@ -58,7 +58,7 @@ export function LayoutPickerPanel({
   const open = (layoutId: string | null) => {
     onClose();
     const q = new URLSearchParams();
-    if (layoutId) q.set('layout', layoutId);
+    q.set('layout', layoutId ?? 'default');
     if (recordTypeId) q.set('rt', recordTypeId);
     const qs = q.toString();
     navigate(`${basePath}/new${qs ? `?${qs}` : ''}`);

@@ -183,8 +183,9 @@ export function matchesSearch(t: Ticket, q: string, extra = ''): boolean {
   return `${ticketRef(t)} ${t.subject} ${t.requester} ${t.category ?? ''} ${t.channel ?? ''} ${extra}`.toLowerCase().includes(s);
 }
 
-/** A short reference people can say on the phone: TK- and the last four digits of the id. */
-export function ticketRef(t: Pick<Ticket, 'id'>): string {
+/** A short reference people can say on the phone: TK- and the ticket's number (older tickets: the last four digits of the id). */
+export function ticketRef(t: Pick<Ticket, 'id' | 'ticketNo'>): string {
+  if (t.ticketNo) return `TK-${String(t.ticketNo).padStart(4, '0')}`;
   const digits = t.id.replace(/\D/g, '');
   return `TK-${(digits.slice(-4) || '0').padStart(4, '0')}`;
 }

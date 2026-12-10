@@ -120,7 +120,7 @@ export function Contacts() {
   }, [urlQuery, location.state]);
 
   const bulkDelete = async () => {
-    if (!window.confirm(`Delete ${selected.length} selected contact(s)? They go to the Recycle bin for 30 days, where an admin can restore them.`)) return;
+    if (!window.confirm(`Delete ${selected.length} selected contact${selected.length === 1 ? '' : 's'}? They go to the Recycle bin for 30 days, where an admin can restore them.`)) return;
     const result = await removeEach('contacts', selected);
     removeRecentViews(result.done);
     const msg = bulkMessage(result, 'deleted', 'contact', (id) => getAllSync<Contact>('contacts').find((c) => c.id === id)?.name ?? 'A contact');

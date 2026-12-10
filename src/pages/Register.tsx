@@ -215,6 +215,9 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div><dt>{label}</dt><dd>{children || <span className="muted">Not given</span>}</dd></div>
 );
 
+/** "Six short steps": the number in words, read from the step list so the two can never differ (fix batch 4, W10). */
+const STEP_WORDS: Record<number, string> = { 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight' };
+
 export function Register() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -341,7 +344,7 @@ export function Register() {
         <div className="rg-body">
           <nav className="rg-rail" aria-label="Registration steps">
             <h1>Register your bank</h1>
-            <p>Five short steps. Your bank can use the CRM as soon as the registration is approved.</p>
+            <p>{STEP_WORDS[STEPS.length] ?? STEPS.length} short steps. Your bank can use the CRM as soon as the registration is approved.</p>
             <ol>
               {STEPS.map((s, i) => {
                 const state = i < index ? 'done' : i === index ? 'current' : 'todo';

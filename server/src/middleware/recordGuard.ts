@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { newId, store } from '../db.js';
 import { ApiError, conflict, forbidden, notFound } from '../errors.js';
-import { GuardedModule, Viewer, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
+import { BRANCHED_MODULES, GuardedModule, Viewer, branchOfUser, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
 import { nextAutoNumber } from '../fieldValues.js';
 import { applyLayoutRules, checkCustomFields, checkListRules, checkPicklists, checkPicklistValue, checkRecordType } from '../fieldChecks.js';
 import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
@@ -165,6 +165,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       checkPicklists(module, body);
       checkRecordType(module, body);
       const recordTypeId = body.recordTypeId as string | undefined;
+      delete body.branchId; // set from the owner once saved (W2)
       if (level !== 'all' && 'ownerId' in body === false && module !== 'contacts' && module !== 'products') body.ownerId = v.id;
       const next = { ...body, id: String(body.id ?? '(new)') } as Rec;
       applyLayoutRules(module, v, body, next, undefined);
@@ -185,6 +186,8 @@ function guard(module: GuardedModule, req: Request, res: Response) {
         if (!r || typeof r !== 'object' || !('id' in r)) return;
         // The record type is set once, when the record is made (the module routes do not know it).
         if (recordTypeId) { col.update(String(r.id), { recordTypeId }); r.recordTypeId = recordTypeId; }
+        // The record belongs to its owner's branch from now on, even if the owner moves later (fix batch 4, W2).
+        if (BRANCHED_MODULES.includes(module)) { const branchId = branchOfUser(r.ownerId as string | null); col.update(String(r.id), { branchId }); r.branchId = branchId; }
         tellNewOwner(module, r, req, byRule);
         createdActivity(module, r, req);
       });
@@ -215,11 +218,24 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   }
   // Field history and the new owner's bell, once the change is saved.
   const before = structuredClone(record);
-  afterSave(res, () => {
-    const after = col.get(record.id);
+  afterSave(res, (saved) => {
+    let after = col.get(record.id);
     if (!after) return;
+    // What the CRM set and the form never sends survives an edit: the record type, and the branch unless
+    // the owner changed (fix batch 4, W2). The module routes replace the whole record on PUT.
+    const kept: Record<string, unknown> = {};
+    if (before.recordTypeId && !after.recordTypeId) kept.recordTypeId = before.recordTypeId;
+    if (BRANCHED_MODULES.includes(module) && after.ownerId === before.ownerId && before.branchId !== undefined && after.branchId !== before.branchId) kept.branchId = before.branchId;
+    if (Object.keys(kept).length) {
+      after = col.update(String(record.id), kept) ?? after;
+      if (saved && typeof saved === "object") Object.assign(saved, kept);
+    }
     recordChanges(module, before, after, { id: req.user!.id, name: req.user!.name });
-    if (after.ownerId !== before.ownerId) tellNewOwner(module, after, req, false);
+    if (after.ownerId !== before.ownerId) {
+      tellNewOwner(module, after, req, false);
+      // Given to someone else: it goes to their branch (W2).
+      if (BRANCHED_MODULES.includes(module)) col.update(String(after.id), { branchId: branchOfUser(after.ownerId as string | null) });
+    }
   });
   if (segs.length === 1 && (req.method === 'PUT' || req.method === 'PATCH')) {
     body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, record.customFields as Record<string, unknown>);
@@ -228,6 +244,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
     checkPicklists(module, body, record);
     // The record type stays what it was made with.
     delete body.recordTypeId;
+    delete body.branchId; // set by the CRM from the owner, never by the form
     applyLayoutRules(module, v, body, { ...record, ...body, id: record.id } as Rec, record);
     const next = { ...record, ...body, id: record.id } as Rec;
     checkListRules(module, next, record);

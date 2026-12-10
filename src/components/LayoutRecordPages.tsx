@@ -54,7 +54,7 @@ const LINK_BASE: Record<string, string> = { accounts: '/accounts', contacts: '/c
 export interface FieldShape { key: string; label: string; type: string; customKey?: string; def?: CustomFieldDef }
 
 const guessType = (key: string, kind?: string) =>
-  MONEY_KEYS.includes(key) ? 'currency' : /date$|At$|Due$/i.test(key) ? 'date' : LOOKUPS[key] ? 'lookup' : kind === 'number' ? 'number' : kind === 'boolean' ? 'checkbox' : 'text';
+  MONEY_KEYS.includes(key) ? 'currency' : /date$|At$|Due$|Until$|^(start|end)$/i.test(key) ? 'date' : LOOKUPS[key] ? 'lookup' : kind === 'number' ? 'number' : kind === 'boolean' ? 'checkbox' : 'text';
 
 /** A field the module list does not name (a core field the server knows): label made from its key. */
 export function shapeFor(key: string): FieldShape {
@@ -83,6 +83,8 @@ export function valueText(record: Rec, f: FieldShape): string {
     const [coll] = LOOKUPS[f.key];
     return getAllSync<Rec>(coll).find((r) => r.id === v)?.name as string | undefined ?? v;
   }
+  // A stored timestamp is never shown raw (fix batch 4, Q3: Valid until read 2027-01-08T14:16:59.531Z).
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return formatDate(v);
   return String(v);
 }
 

@@ -209,7 +209,8 @@ export function Dashboard() {
       note: approvals ? <span className="db-d down">{plural(approvals, 'discount')} waiting for you</span> : <span className="db-d flat">No approvals waiting</span>,
       to: '/quotes', hue: '#0f97a8', series: buckets(mine(quotes), days, (q) => Date.parse(q.createdAt), () => 1, now) },
   ];
-  const day = dayAgenda(meetings, tasks, scope === 'mine' ? me : undefined, now);
+  // "Your day" is yours whatever the dashboard scope, so it matches My calendar (fix batch 4, W7).
+  const day = dayAgenda(meetings, tasks, me, now);
   const stages = bankStages();
   const river = stageRiver(scopedDeals, stages);
   const outcome = monthOutcome(scopedDeals, now);

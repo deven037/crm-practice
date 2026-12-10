@@ -79,7 +79,21 @@ export function ownerOf(module: string, r: Rec): string | null | undefined {
   return (r.ownerId as string | null | undefined) ?? null;
 }
 
-const branchOfUser = (id: string | null | undefined) => (id ? (store.users.get(id) as User | undefined)?.branchId ?? null : null);
+export const branchOfUser = (id: string | null | undefined) => (id ? (store.users.get(id) as User | undefined)?.branchId ?? null : null);
+
+/** Modules whose records keep a branch of their own (fix batch 4, W2). Contacts follow their account; tasks and meetings their owner. */
+export const BRANCHED_MODULES: readonly string[] = ['leads', 'accounts', 'deals', 'quotes', 'campaigns', 'tickets'];
+
+/** The branch a record belongs to: its own when stamped, else its owner's (records made before branches were kept). */
+export function branchOfRecord(module: string, r: Rec): string | null {
+  if (module === 'contacts') {
+    const acc = r.accountId ? (store.accounts.get(String(r.accountId)) as Rec | undefined) : undefined;
+    return acc ? branchOfRecord('accounts', acc) : null;
+  }
+  if (BRANCHED_MODULES.includes(module) && typeof r.branchId === 'string' && r.branchId) return r.branchId;
+  const owner = ownerOf(module, r);
+  return owner ? branchOfUser(owner) : null;
+}
 
 /** Whether the level lets this person reach this record. */
 export function inScope(v: Viewer, module: string, level: ScopeLevel, r: Rec): boolean {
@@ -89,7 +103,7 @@ export function inScope(v: Viewer, module: string, level: ScopeLevel, r: Rec): b
   if (owner === undefined) return true;
   if (owner === v.id) return true;
   if (level === 'own' || !v.branchId) return false;
-  return branchOfUser(owner) === v.branchId;
+  return branchOfRecord(module, r) === v.branchId;
 }
 
 export const can = (v: Viewer, module: string, action: ScopeAction, r: Rec) => inScope(v, module, levelOf(v, module, action), r);

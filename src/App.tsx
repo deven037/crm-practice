@@ -216,7 +216,7 @@ export function App() {
             <Route path="/settings" element={<Protected><Settings /></Protected>} />
             <Route path="/testcases" element={<Protected><TestCases /></Protected>} />
             <Route path="/forbidden" element={<Protected><Forbidden /></Protected>} />
-            <Route path="*" element={<Protected><Forbidden /></Protected>} />
+            <Route path="*" element={<Protected><Forbidden notFound /></Protected>} />
           </Routes>
         </AuthProvider>
       </ToastProvider>

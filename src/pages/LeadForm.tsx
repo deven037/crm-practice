@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LayoutPickerPanel } from '../components/LayoutPickerPanel';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getAllSync, newId, upsert } from '../data/store';
 import { AutoFlowEdge, AutoFlowNode, AutoFlowProcess, Campaign, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, PageLayout, Product, User } from '../types';
@@ -94,6 +95,8 @@ export function LeadForm() {
   const layout = forRole(layouts.find((l) => l.id === params.get('layout')) ?? layouts.find((l) => l.isDefault) ?? layouts[0], user);
   const allLayoutKeys = new Set(layout?.tabs.flatMap((t) => t.fieldKeys) ?? []);
   const [activeTabId, setActiveTabId] = useState(layout?.tabs[0]?.id ?? '');
+  // Opened straight at /leads/new (a bookmark, a typed address): offer the same choice as the Leads list (fix batch 4, Y4).
+  const [choosing, setChoosing] = useState(() => params.toString() === '');
   const activeTab = layout?.tabs.find((t) => t.id === activeTabId) ?? layout?.tabs[0];
   const customFieldIds = new Set(getCustomFieldsAsModuleFields('leads').map((f) => f.key));
   const activeTabCustomIds = activeTab?.fieldKeys.filter((k) => customFieldIds.has(k)) ?? [];
@@ -276,6 +279,7 @@ export function LeadForm() {
 
   return (
     <div className="lead-form lead3" data-testid="lead-form-page">
+      {choosing && <LayoutPickerPanel module="leads" basePath="/leads" onClose={() => setChoosing(false)} />}
       <Link className="lead-back" to="/leads">
         ‹ All leads
       </Link>
@@ -332,7 +336,8 @@ export function LeadForm() {
         )}
 
         {showWho && (
-        <section className="lead-form-part">
+        // With a layout the fields are handed to it (R.put) and drawn in its own sections; this one stays hidden (fix batch 4, L1).
+        <section className="lead-form-part" hidden={R.page}>
           <h2>Who is it</h2>
           <div className="form-grid">
           {R.put('name', isVisible('name'), 
@@ -382,7 +387,7 @@ export function LeadForm() {
         )}
 
         {showAbout && (
-        <section className="lead-form-part">
+        <section className="lead-form-part" hidden={R.page}>
           <h2>About the lead</h2>
           <div className="form-grid">
           {R.put('status', isVisible('status'), 
@@ -437,6 +442,15 @@ export function LeadForm() {
         </section>
         )}
 
+        {R.page && (
+        <section className="lead-form-part lead-form-layout">
+          {R.render({
+            tabId: activeTab?.id ?? '',
+            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
+          })}
+        </section>
+        )}
+
         <section className="lead-form-part">
           <h2>What they want</h2>
           <div className="form-grid">
@@ -472,10 +486,6 @@ export function LeadForm() {
             errors={customErrors}
             includeIds={currentNode ? currentNodeCustomIds : layout ? activeTabCustomIds : undefined}
           />
-          {R.render({
-            tabId: activeTab?.id ?? '',
-            custom: { values: draft.customFields ?? {}, onChange: (k, v) => setDraft({ ...draft, customFields: { ...draft.customFields, [k]: v } }), errors: customErrors },
-          })}
           </div>
         </section>
 

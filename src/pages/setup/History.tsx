@@ -7,6 +7,7 @@ import { useSetup } from './SetupContext';
 import { Avatar, Dialog, ScreenHead } from './setupBits';
 import { plural, when } from './setupLogic';
 import { listAudit } from './setupApi';
+import { auditWords } from './auditWords';
 
 const SIGN = { add: '+', change: '~', remove: '−' } as const;
 const CLS = { add: 'add', change: 'chg', remove: 'del' } as const;
@@ -79,7 +80,7 @@ function Audit() {
   if (err) return <div className="su-card empty" role="alert"><b>Audit log unavailable</b>{err}</div>;
   if (!rows) return <div className="su-card empty" aria-busy="true"><b>Reading the audit log…</b></div>;
   const words = q.trim().toLowerCase();
-  const shown = words ? rows.filter((r) => `${r.user} ${r.action} ${r.detail}`.toLowerCase().includes(words)) : rows;
+  const shown = words ? rows.filter((r) => `${r.user} ${r.action} ${auditWords(r.action)} ${r.detail}`.toLowerCase().includes(words)) : rows;
   return (
     <section className="su-card">
       <div className="su-addval" style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
@@ -90,7 +91,7 @@ function Audit() {
         {shown.map((r) => (
           <div className="ar" key={r.id}>
             <Avatar name={r.user} small />
-            <div><b style={{ fontWeight: 600 }}>{r.user}</b> <span className="mono muted" style={{ fontSize: 11 }}>{r.action}</span><small>{r.detail}</small></div>
+            <div><b style={{ fontWeight: 600 }}>{r.user}</b> <span className="muted" style={{ fontSize: 12 }} title={r.action}>{auditWords(r.action)}</span><small>{r.detail}</small></div>
             <span className="mono">{when(r.when)}</span>
           </div>
         ))}

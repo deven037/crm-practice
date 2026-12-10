@@ -100,7 +100,7 @@ export function QuoteDetail() {
       setQuote(saved);
       setStampFresh(isDecided(saved));
       setRejecting(false);
-      if (status === 'Sent') toast.push('success', `${saved.quoteNumber} sent to ${customer}.`);
+      if (status === 'Sent') toast.push('success', `${saved.quoteNumber} marked as sent. Use Print or PDF to give it to ${customer}.`);
       else if (status === 'Accepted') toast.push('success', closed ? `${saved.quoteNumber} accepted. “${closed.name}” moved to Closed Won.` : `${saved.quoteNumber} accepted.`);
       else if (status === 'Draft') { toast.push('success', 'Back to draft. Change what you need and send it again.'); navigate(`/quotes/${saved.id}/edit`); }
       else toast.push('success', `${saved.quoteNumber} marked ${status.toLowerCase()}.`);
@@ -141,7 +141,7 @@ export function QuoteDetail() {
   const answer = isDecided(quote) ? quote.status : 'Answer';
   const steps = [
     { label: 'Draft', hue: quoteHue('Draft'), at: quote.createdAt, sub: 'Created' },
-    { label: 'Sent', hue: quoteHue('Sent'), at: quote.sentAt, sub: `Sent to ${customer}` },
+    { label: 'Sent', hue: quoteHue('Sent'), at: quote.sentAt, sub: `Marked as sent to ${customer}` },
     { label: answer, hue: isDecided(quote) ? quoteHue(quote.status) : '#8a93a6', at: quote.decidedAt, sub: quote.status === 'Rejected' ? quote.rejectReason ?? 'Rejected' : quote.status === 'Accepted' ? 'Customer said yes' : quote.status === 'Expired' ? 'No answer in time' : 'Accepted, rejected or expired' },
   ];
 
@@ -149,10 +149,10 @@ export function QuoteDetail() {
   if (canWrite && quote.status === 'Draft') {
     if (needs && quote.approval !== 'approved') {
       actions = quote.approval === 'waiting'
-        ? <><button type="button" className="btn btn-primary contacts-primary" disabled><Send size={15} aria-hidden="true" /> Send to customer</button><p className="pq-small pq-muted">Sending opens once {approverName} approves.</p></>
+        ? <><button type="button" className="btn btn-primary contacts-primary" disabled><Send size={15} aria-hidden="true" /> Mark as sent</button><p className="pq-small pq-muted">It can be marked as sent once {approverName} approves.</p></>
         : <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="ask-approval" onClick={() => approval('ask')}><ShieldCheck size={15} aria-hidden="true" /> Ask {approver ? approver.name.split(' ')[0] : 'an admin'} to approve</button>;
     } else {
-      actions = <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="send-quote" onClick={() => transition('Sent')}><Send size={15} aria-hidden="true" /> Send to customer</button>;
+      actions = <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="send-quote" onClick={() => transition('Sent')} title="The CRM sends no email. Print or save the PDF and give it to the customer, then mark it as sent."><Send size={15} aria-hidden="true" /> Mark as sent</button>;
     }
   } else if (canWrite && quote.status === 'Sent') {
     actions = (

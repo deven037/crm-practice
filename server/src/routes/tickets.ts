@@ -31,11 +31,22 @@ function userName(id: string | null | undefined): string {
   return (id && store.users.get(id)?.name) || 'nobody';
 }
 
+/** The number a ticket made now gets: one more than the highest so far (fix batch 4, T4). */
+export function nextTicketNo(): number {
+  let top = 0;
+  for (const t of store.tickets.all()) {
+    const n = t.ticketNo ?? (/^ticket-(\d{1,6})$/.exec(t.id)?.[1] !== undefined ? Number(/^ticket-(\d{1,6})$/.exec(t.id)![1]) : 0);
+    if (n > top) top = n;
+  }
+  return top + 1;
+}
+
 function buildTicket(body: any, req: Request): Ticket {
   const createdAt = new Date().toISOString();
   const r = rules();
   const base: Ticket = {
     id: body.id ?? newId('ticket'),
+    ticketNo: nextTicketNo(),
     subject: body.subject,
     description: body.description ?? '',
     requester: body.requester,

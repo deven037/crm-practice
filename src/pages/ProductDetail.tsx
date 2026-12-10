@@ -2,7 +2,7 @@ import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, Clock, FileText, MoreHorizontal, Pencil, Plus, Trash2, Undo2, XCircle } from 'lucide-react';
 import { getAll, getAllSync, getById, removeMany, saveAll, upsert } from '../data/store';
-import { Account, Lead, Product, Quote } from '../types';
+import { Account, Deal, Lead, Product, Quote } from '../types';
 import { Modal } from '../components/Modal';
 import { CustomFieldsSection } from '../components/CustomFieldsSection';
 import { Spinner } from '../components/Spinner';
@@ -31,6 +31,7 @@ export function ProductDetail() {
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [deals, setDeals] = useState<Deal[]>([]);
   const [menu, setMenu] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmName, setConfirmName] = useState('');
@@ -42,7 +43,7 @@ export function ProductDetail() {
     setState('loading');
     (async () => {
       try {
-        const [p, l, q] = await Promise.all([getById<Product>('products', id ?? '', true), getAll<Lead>('leads'), getAll<Quote>('quotes')]);
+        const [p, l, q, d] = await Promise.all([getById<Product>('products', id ?? '', true), getAll<Lead>('leads'), getAll<Quote>('quotes'), getAll<Deal>('deals').catch((): Deal[] => [])]);
         if (!alive) return;
         if (!p) {
           setState('missing');
@@ -52,6 +53,7 @@ export function ProductDetail() {
         setProduct(p);
         setLeads(l.filter((lead) => lead.productId === p.id));
         setQuotes([...q]);
+        setDeals(Array.isArray(d) ? d.filter((deal) => deal.productId === p.id) : []);
         setState('ready');
       } catch (error) {
         if (!alive) return;
@@ -183,6 +185,21 @@ export function ProductDetail() {
     </section>
   );
 
+  // Deals for the product (fix batch 4, W6): deals carry the product since batch 2.
+  const dealsCard = (
+    <section className="pq-card-box pq-box" data-testid="product-deals">
+      <div className="pq-box-h"><h2>Deals for this product</h2><span className="pq-muted">{deals.length}</span></div>
+      {deals.length === 0 && <p className="pq-muted">No deals yet.</p>}
+      {deals.slice(0, 5).map((d) => (
+        <Link key={d.id} to={`/deals/${d.id}`} className="pq-lead">
+          <i className="tk-cav sm">{d.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</i>
+          <span><b>{d.name}</b><small>{d.stage} · {moneyShort(d.amount || 0)}</small></span>
+        </Link>
+      ))}
+      {deals.length > 5 && <p className="pq-note-s">and {deals.length - 5} more</p>}
+    </section>
+  );
+
   return (
     <div className="pq3" data-testid="product-detail-page">
       <Link to="/products" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All products</Link>
@@ -225,7 +242,7 @@ export function ProductDetail() {
         </div>
       </div>
 
-      <LayoutRecordPages slots={{ 'figures': () => figuresCard, 'related:quotes': () => quotesCard, 'related:leads': () => leadsCard }} module="products" record={product as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('products', product.layoutName)} user={user}>
+      <LayoutRecordPages slots={{ 'figures': () => figuresCard, 'related:quotes': () => quotesCard, 'related:leads': () => leadsCard, 'related:deals': () => dealsCard }} module="products" record={product as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('products', product.layoutName)} user={user}>
         {figuresCard}
 
         <div className="pq-cols">
@@ -250,6 +267,7 @@ export function ProductDetail() {
               <CustomFieldsSection module="products" target="detail" mode="view" values={product.customFields ?? {}} />
             </section>
             {leadsCard}
+            {dealsCard}
           </div>
         </div>
       </LayoutRecordPages>

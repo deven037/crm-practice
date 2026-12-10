@@ -288,7 +288,7 @@ export function AccountDetail() {
           }
         >
           <div className="banner banner-error" role="alert" data-testid="delete-blocked-banner">
-            Close or reassign these {openDeals.length} open deal(s) first. The account stays as it is.
+            Close these {plural(openDeals.length, 'open deal')} or move them to another account first. The account stays as it is. Once they are closed you can choose what happens to its contacts and closed deals; quotes keep their own copy.
           </div>
           <ul className="related-list">
             {openDeals.map((d) => (

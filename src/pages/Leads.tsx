@@ -156,7 +156,7 @@ export function Leads() {
 
   const bulkDelete = async () => {
     // Native confirm dialog — practices dialog handling.
-    if (!window.confirm(`Delete ${selected.length} selected lead(s)? They go to the Recycle bin for 30 days, where an admin can restore them.`)) return;
+    if (!window.confirm(`Delete ${selected.length} selected lead${selected.length === 1 ? '' : 's'}? They go to the Recycle bin for 30 days, where an admin can restore them.`)) return;
     const result = await removeEach('leads', selected);
     const msg = bulkMessage(result, 'deleted', 'lead', leadName);
     toast.push(msg.tone, msg.text);
@@ -483,7 +483,7 @@ export function Leads() {
                 Cancel
               </button>
               <button className="btn btn-primary" disabled={!assignTo} onClick={bulkAssign}>
-                Assign {selected.length} lead(s)
+                Assign {selected.length} {selected.length === 1 ? 'lead' : 'leads'}
               </button>
             </>
           }

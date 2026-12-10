@@ -35,7 +35,7 @@ export function MassUpdateModal({ fields, count, onClose, onApply }: MassUpdateM
 
   return (
     <Modal
-      title={`Mass update ${count} record(s)`}
+      title={`Mass update ${count} record${count === 1 ? '' : 's'}`}
       onClose={onClose}
       footer={
         <>

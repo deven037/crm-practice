@@ -293,6 +293,8 @@ export interface TicketComment {
 
 export interface Ticket {
   id: string;
+  /** TK-0015: given in order when the ticket is made (fix batch 4, T4). Older tickets read it from their id. */
+  ticketNo?: number | null;
   subject: string;
   description: string;
   requester: string;
