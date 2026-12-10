@@ -712,3 +712,10 @@
   .su3 .rx-sec { padding: 14px; }
   .su3 .rx-foot { flex-wrap: nowrap; } .su3 .rx-foot .rx-left, .su3 .rx-foot .rx-lbl, .su3 .rx-foot .sp { display: none; } .su3 .rx-foot .btn-primary { flex: 1; }
 }
+
+/* Switching someone off: their open work and who takes it (fix batch 2). */
+.su-handover { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.su-handover li { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: 13px; }
+.su-handover b { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 600; }
+.su-field { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.su-field select { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }

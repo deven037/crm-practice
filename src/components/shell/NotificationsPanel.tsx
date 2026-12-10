@@ -44,10 +44,12 @@ interface Props {
   items: AppNotification[];
   onChange: (next: AppNotification[]) => void;
   onClose: () => void;
+  /** Opens the record an item is about. */
+  onOpen?: (link: string) => void;
 }
 
 /** Notifications as a panel that slides in from the right, grouped by day. */
-export function NotificationsPanel({ items, onChange, onClose }: Props) {
+export function NotificationsPanel({ items, onChange, onClose, onOpen }: Props) {
   const [tab, setTab] = useState<NotificationTab>('all');
   const overlay = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -111,12 +113,16 @@ export function NotificationsPanel({ items, onChange, onClose }: Props) {
                     key={n.id}
                     className={`notif-item${n.read ? '' : ' unread'}`}
                     style={{ animationDelay: `${Math.min(row++, 8) * 35}ms` }}
-                    onClick={() => !n.read && markRead(n.id)}
+                    data-testid="notif-item"
+                    onClick={() => {
+                      if (!n.read) markRead(n.id);
+                      if (n.link && onOpen) onOpen(n.link);
+                    }}
                   >
                     <span className={`notif-chip${look.tone ? ` ${look.tone}` : ''}`}><look.icon size={17} /></span>
                     <span className="notif-text">
                       <span>{n.text}</span>
-                      <small>{timeAgo(n.when)}</small>
+                      <small>{timeAgo(n.when)}{n.link ? ' · Open' : ''}</small>
                     </span>
                     <span className="notif-unread-dot" aria-label={n.read ? undefined : 'Unread'} />
                   </button>

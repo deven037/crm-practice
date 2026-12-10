@@ -8,6 +8,7 @@ import { notFound, conflict } from '../errors.js';
 import { autoCloseDate } from '../utils.js';
 import { Deal, DealStageEvent } from '../types.js';
 import { recordSystemActivity } from './activities.js';
+import { deleteImpact } from '../deleteImpact.js';
 
 /** Enough history for any real deal while keeping each row small (storage rule: no growing logs on records). */
 export const STAGE_HISTORY_LIMIT = 50;
@@ -26,6 +27,7 @@ function buildDeal(body: any): Deal {
     probability: body.probability ?? 20,
     ownerId: body.ownerId,
     campaignId: body.campaignId ?? null,
+    productId: body.productId ?? null,
     layoutName: body.layoutName ?? null,
     nextStep: body.nextStep ?? '',
     // A lost reason only belongs to a lost deal: reopening clears it.
@@ -80,7 +82,18 @@ dealsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, res) 
   if (deal.stage === 'Closed Won' && confirm !== 'DELETE') {
     throw conflict('confirmation_required', 'Deal is Closed Won; resend with confirm=DELETE.');
   }
-  toBin('deals', deal, deal.name, req.user!.name);
+  // Quotes and waiting approvals hang off the deal: say so before deleting (finding K4).
+  const impact = deleteImpact('deals', deal.id);
+  if (impact.needsConfirm && confirm !== 'DELETE') {
+    throw conflict('linked_records', `Deleting this deal changes other records: ${impact.groups.filter((g) => g.changes).map((g) => `${g.label} ${g.effect}`).join('; ')}. Resend with confirm=DELETE.`);
+  }
+  const quotes = store.quotes.all().filter((q) => q.dealId === deal.id);
+  quotes.forEach((q) => store.quotes.update(q.id, { dealId: null }));
+  const when = new Date().toISOString();
+  store.approvals.all()
+    .filter((a) => a.module === 'deals' && a.recordId === deal.id && a.status === 'pending')
+    .forEach((a) => store.approvals.update(a.id, { status: 'cancelled', decidedAt: when, decidedBy: req.user!.name, note: 'The deal was deleted.' }));
+  toBin('deals', deal, deal.name, req.user!.name, [], quotes.map((q) => ({ module: 'quotes', id: q.id, field: 'dealId' })));
   store.deals.remove(deal.id);
   store.logAudit(req.user!.name, 'deal.delete', `Deleted deal ${deal.name} (${deal.stage})`);
   res.status(204).end();

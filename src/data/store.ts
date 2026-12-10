@@ -90,6 +90,46 @@ export async function removeMany(key: string, ids: string[], confirm?: string): 
   cache[key] = (cache[key] ?? []).filter((i) => !ids.includes(i.id));
 }
 
+/** What a bulk action did: the ones that went through, and each one that did not, with the server's reason. */
+export interface BulkResult<T> {
+  done: T[];
+  failed: { id: string; reason: string }[];
+}
+
+const reasonOf = (error: unknown) => (error instanceof Error && error.message ? error.message : 'The server did not answer.');
+
+/** Saves each item on its own, so one refusal does not hide the others (finding K1). */
+export async function saveEach<T extends { id: string }>(key: string, items: T[]): Promise<BulkResult<T>> {
+  const settled = await Promise.allSettled(items.map((item) => upsert(key, item)));
+  return {
+    done: settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : [])),
+    failed: settled.flatMap((s, i) => (s.status === 'rejected' ? [{ id: items[i].id, reason: reasonOf(s.reason) }] : [])),
+  };
+}
+
+/** Deletes each record on its own and reports the ones the server refused. */
+export async function removeEach(key: string, ids: string[], confirm?: string): Promise<BulkResult<string>> {
+  const settled = await Promise.allSettled(ids.map((id) => removeMany(key, [id], confirm).then(() => id)));
+  return {
+    done: settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : [])),
+    failed: settled.flatMap((s, i) => (s.status === 'rejected' ? [{ id: ids[i], reason: reasonOf(s.reason) }] : [])),
+  };
+}
+
+/**
+ * The toast after a bulk action: how many went through, and which failed and why
+ * ("2 failed: Aarav Sharma: …"). Identical reasons are said once.
+ */
+export function bulkMessage(result: BulkResult<unknown>, did: string, noun: string, nameOf: (id: string) => string): { tone: 'success' | 'error'; text: string } {
+  const count = (n: number) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  if (!result.failed.length) return { tone: 'success', text: `${count(result.done.length)} ${did}.` };
+  const byReason = new Map<string, string[]>();
+  for (const f of result.failed) byReason.set(f.reason, [...(byReason.get(f.reason) ?? []), nameOf(f.id)]);
+  const why = [...byReason].map(([reason, names]) => `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}: ${reason}`).join(' ');
+  const head = result.done.length ? `${count(result.done.length)} ${did}; ${result.failed.length} failed.` : `None ${did}: ${result.failed.length} failed.`;
+  return { tone: 'error', text: `${head} ${why}` };
+}
+
 // ---- sync cache read (populated by initStore/getAll/upsert/removeMany above) ----
 
 export function getAllSync<T>(key: string): T[] {

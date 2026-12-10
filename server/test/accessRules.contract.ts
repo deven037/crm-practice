@@ -122,7 +122,10 @@ describe('roles, scopes and fields', () => {
     const created = await call('POST', '/deals', { name: 'Sam deal', amount: 1000, stage: 'Qualification', recordTypeId: 'rt-deal-retail' }, 'sam');
     assert.equal(created.status, 201, JSON.stringify(created.body));
     assert.equal(created.body.ownerId, 'user-4');
-    assert.match(created.body.customFields.deal_number, /^RB-\d{4}-0001$/);
+    // Publishing the field numbered the deals that already existed, so a new one comes after them.
+    const others = (await call('GET', '/deals?pageSize=100')).body.data.filter((d: any) => d.id !== created.body.id);
+    assert.ok(others.length && others.every((d: any) => d.customFields?.deal_number), 'existing deals were numbered');
+    assert.match(created.body.customFields.deal_number, new RegExp(`^RB-\\d{4}-${String(others.length + 1).padStart(4, '0')}$`));
     assert.equal(created.body.customFields.double_amount, 2000);
     assert.equal((await call('POST', '/deals', { name: 'For Riya', amount: 1, stage: 'Qualification', ownerId: 'user-2' }, 'sam')).status, 403);
     // Formula values are never stored, even if sent.
@@ -231,8 +234,12 @@ describe('rules on save', () => {
     // Used once: moving back and in again asks again.
     await call('PUT', `/deals/${deal.id}`, { ...deal, stage: 'Proposal' }, 'riya');
     assert.equal((await move()).status, 409);
-    const notes = (await call('GET', '/bootstrap')).body.notifications.map((n: any) => n.text).join(' ');
+    // The person who asked is told, not the person who decided.
+    const notes = (await call('GET', '/bootstrap', undefined, 'riya')).body.notifications.map((n: any) => n.text).join(' ');
     assert.match(notes, /Alex Admin approved "Negotiation over 50 lakh needs approval" for Approve me/);
+    const adminNotes = (await call('GET', '/bootstrap')).body.notifications.map((n: any) => n.text).join(' ');
+    assert.doesNotMatch(adminNotes, /Alex Admin approved/);
+    assert.match(adminNotes, /Riya Rep asks for approval: Negotiation over 50 lakh needs approval \(Approve me\)/);
   });
 
   it('lets the only admin decide their own request, and only while nobody else can', async () => {

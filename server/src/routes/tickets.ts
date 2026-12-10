@@ -3,6 +3,7 @@ import { toBin } from '../recycleBin.js';
 import { Request, Router } from 'express';
 import { z } from 'zod';
 import { store, newId } from '../db.js';
+import { admins, notify, recordLink } from '../notify.js';
 import { crudRouter } from './crud.js';
 import {
   ticketAssignSchema,
@@ -136,15 +137,16 @@ export function runSlaCheck(now = Date.now()): Ticket[] {
       if (r.escalateOnBreach && now > due && level < 1) {
         patch.escalation = 1;
         notes.push(systemNote(`Escalated to level 1 (${userName(r.level1UserId) === 'nobody' ? 'team lead' : userName(r.level1UserId)}) · SLA breached`));
-        store.notifications.create({ id: newId('notif'), text: `Ticket "${ticket.subject}" breached its SLA and went to level 1`, read: false, when: new Date(now).toISOString() });
+        notify([ticket.ownerId, r.level1UserId, ...(ticket.ownerId || r.level1UserId ? [] : admins())], `Ticket "${ticket.subject}" breached its SLA and went to level 1`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
       }
       if (r.escalateOnBreach && r.level2 && now > due + r.level2AfterMinutes * 60_000 && (patch.escalation ?? level) < 2) {
         patch.escalation = 2;
         notes.push(systemNote(`Escalated to level 2 (${userName(r.level2UserId) === 'nobody' ? 'service manager' : userName(r.level2UserId)}) · still open after the breach`));
+        notify([r.level2UserId ?? null, ...(r.level2UserId ? [] : admins())], `Ticket "${ticket.subject}" is still open after its SLA breach and went to level 2`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
       }
       if (r.notifyOnWarn && !ticket.warnedAt && now <= due && usedShare(ticket, now) * 100 >= r.warnPercent) {
         patch.warnedAt = new Date(now).toISOString();
-        store.notifications.create({ id: newId('notif'), text: `Ticket "${ticket.subject}" has used ${r.warnPercent}% of its SLA time`, read: false, when: new Date(now).toISOString() });
+        notify(ticket.ownerId ? [ticket.ownerId] : admins(), `Ticket "${ticket.subject}" has used ${r.warnPercent}% of its SLA time`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
       }
     }
     if (r.autoAssign && !ticket.ownerId && staff.length && now - Date.parse(ticket.createdAt) > r.autoAssignMinutes * 60_000) {
@@ -152,6 +154,7 @@ export function runSlaCheck(now = Date.now()): Ticket[] {
       patch.ownerId = pick.id;
       load.set(pick.id, (load.get(pick.id) ?? 0) + 1);
       notes.push(systemNote(`Assigned to ${pick.name} · nobody took it within ${r.autoAssignMinutes} minutes`));
+      notify([pick.id], `Ticket "${ticket.subject}" was assigned to you: nobody took it within ${r.autoAssignMinutes} minutes`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
     }
     if (Object.keys(patch).length) {
       changed.push(store.tickets.update(ticket.id, { ...patch, comments: [...ticket.comments, ...notes] })!);

@@ -16,6 +16,9 @@ import { formatCurrency, formatDate } from '../utils';
 import { ContactFace } from './contacts/contactBits';
 import { AccountCrest, CountUp, industryStyle, isOpenDeal, openPipeline, shortMoney } from './accounts/accountBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { FromLeadLink } from './leads/ConvertLinks';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
+import { plural } from './quotes/quoteLogic';
 
 const STAGE_TONE: Record<string, string> = {
   Qualification: '#2f6fe0',
@@ -207,6 +210,7 @@ export function AccountDetail() {
           <p>
             <span className="acct-pill"><i />{account.industry || 'No industry'}</span>
             <span>Owner: <b>{owner?.name ?? '—'}</b></span>
+            <FromLeadLink module="accounts" id={account.id} />
             {account.website && (
               <a className="acct-link" href={account.website} target="_blank" rel="noreferrer">
                 {site} <ArrowUpRight size={13} aria-hidden="true" />
@@ -318,10 +322,8 @@ export function AccountDetail() {
               Account couldn’t be deleted. Some related records may have changed. Reload the page and check before you try again.
             </div>
           )}
-          <p>
-            This can’t be undone. Choose what happens to its <strong>{contacts.length} contact(s)</strong> and{' '}
-            <strong>{deals.length} closed deal(s)</strong>.
-          </p>
+          <DeleteImpactNote module="accounts" id={account.id} />
+          {(contacts.length > 0 || deals.length > 0) && <p>Choose what happens to its <strong>{plural(contacts.length, 'contact')}</strong> and <strong>{plural(deals.length, 'closed deal')}</strong>.</p>}
           <label className={`acct-choice${cascade === 'unlink' ? ' on' : ''}`}>
             <input type="radio" name="delete-mode" checked={cascade === 'unlink'} onChange={() => setCascade('unlink')} />
             Keep them, but unlink from this account

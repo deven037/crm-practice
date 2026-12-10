@@ -43,6 +43,11 @@ vi.mock('../data/store', () => ({
   getAllSync: (...args: unknown[]) => harness.cached(...args),
   saveAll: (...args: unknown[]) => harness.save(...args),
   removeMany: (...args: unknown[]) => harness.remove(...args),
+  // Bulk actions save one by one and report failures (fix batch 2): same writes as saveAll here.
+  saveEach: async (key: string, items: { id: string }[]) => { await harness.save(key, items); return { done: items, failed: [] }; },
+  removeEach: async (key: string, ids: string[]) => { await harness.remove(key, ids); return { done: ids, failed: [] }; },
+  bulkMessage: () => ({ tone: 'success', text: 'done' }),
+  setCached: vi.fn(),
   getById: vi.fn(), upsert: vi.fn(), newId: vi.fn(), bankProfileSync: () => null,
 }));
 interface Props {

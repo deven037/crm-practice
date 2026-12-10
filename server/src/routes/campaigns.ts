@@ -142,6 +142,11 @@ campaignsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, r
 
   const leads = store.leads.all().filter((l) => l.campaignId === campaign.id);
   const deals = store.deals.all().filter((d) => d.campaignId === campaign.id);
+  // Leads and deals lose their link: the delete is confirmed first (finding K5).
+  const confirm = (req.query.confirm as string) ?? req.body?.confirm;
+  if ((leads.length || deals.length) && confirm !== 'DELETE') {
+    throw conflict('linked_records', `${leads.length} lead(s) and ${deals.length} deal(s) would lose the link to this campaign. Resend with confirm=DELETE.`);
+  }
   leads.forEach((l) => store.leads.update(l.id, { campaignId: null }));
   deals.forEach((d) => store.deals.update(d.id, { campaignId: null }));
 

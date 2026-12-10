@@ -8,6 +8,10 @@ import { validateBody } from '../middleware/validate.js';
 import { notFound, conflict } from '../errors.js';
 import { checkPicklistValue } from '../fieldChecks.js';
 import { Account, Contact, Deal, Lead } from '../types.js';
+import { autoNumbers } from '../middleware/recordGuard.js';
+import { notify, recordLink } from '../notify.js';
+import { recordSystemActivity } from './activities.js';
+import { withStageHistory } from './deals.js';
 
 function buildLead(body: any): Lead {
   return {
@@ -61,73 +65,100 @@ leadsRouter.post(
     if (lead.status === 'Converted') throw conflict('already_converted', 'Lead is already converted.');
 
     const body = req.body as {
-      accountMode: 'new' | 'existing';
+      accountMode: 'new' | 'existing' | 'none';
       existingAccountId?: string;
       accountName?: string;
       contactName: string;
       contactEmail: string;
       contactPhone: string;
+      contactTitle: string;
       createDeal: boolean;
       dealName?: string;
       dealAmount?: number;
       dealStage?: Deal['stage'];
+      dealCloseDate?: string;
+      dealOwnerId?: string;
+      dealProductId?: string | null;
     };
     if (body.dealStage) checkPicklistValue('deals', 'stage', body.dealStage);
+    const owner = body.dealOwnerId ?? lead.ownerId;
+    if (body.createDeal && !store.users.get(owner)) throw notFound('Deal owner');
+    const productId = body.dealProductId === undefined ? lead.productId ?? null : body.dealProductId;
+    if (body.createDeal && productId && !store.products.get(productId)) throw notFound('Product');
+    const now = new Date().toISOString();
 
-    let account: Account;
-    if (body.accountMode === 'existing' && body.existingAccountId) {
+    // A person with no business (a retail customer) needs no account.
+    let account: Account | null = null;
+    if (body.accountMode === 'existing') {
+      if (!body.existingAccountId) throw conflict('account_needed', 'Pick the account to link.');
       const existing = store.accounts.get(body.existingAccountId);
       if (!existing) throw notFound('Account');
       account = existing;
-    } else {
-      account = {
+    } else if (body.accountMode === 'new') {
+      // Only what is known: industry, size and revenue stay empty for someone to fill in.
+      const made = {
         id: newId('account'),
-        name: body.accountName || lead.company,
-        industry: 'Technology',
+        name: body.accountName || lead.company || body.contactName,
+        industry: '',
         employees: 0,
         revenue: 0,
         website: '',
         phone: body.contactPhone,
         ownerId: lead.ownerId,
-        createdAt: new Date().toISOString(),
-      };
-      store.accounts.create(account);
+        createdAt: now,
+      } as Account & Record<string, unknown>;
+      autoNumbers('accounts', made);
+      account = store.accounts.create(made);
     }
 
-    const contact: Contact = {
+    const contact = {
       id: newId('contact'),
       name: body.contactName,
       email: body.contactEmail,
       phone: body.contactPhone,
-      accountId: account.id,
-      title: '',
-      tags: ['imported'],
+      accountId: account?.id ?? null,
+      title: body.contactTitle ?? '',
+      tags: [],
       avatar: null,
       notes: [],
       files: [],
-      createdAt: new Date().toISOString(),
-    };
+      createdAt: now,
+    } as Contact & Record<string, unknown>;
+    autoNumbers('contacts', contact);
     store.contacts.create(contact);
 
     let deal: Deal | undefined;
     if (body.createDeal) {
-      deal = {
+      const made = withStageHistory({
         id: newId('deal'),
         name: body.dealName || `${lead.name} Deal`,
-        accountId: account.id,
-        amount: body.dealAmount ?? 0,
+        accountId: account?.id ?? null,
+        amount: body.dealAmount ?? lead.value ?? 0,
         stage: body.dealStage ?? 'Qualification',
-        closeDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        closeDate: body.dealCloseDate ? new Date(body.dealCloseDate).toISOString() : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         probability: 20,
-        ownerId: lead.ownerId,
+        ownerId: owner,
         campaignId: lead.campaignId ?? null,
-        createdAt: new Date().toISOString(),
-      };
-      store.deals.create(deal);
+        productId,
+        nextStep: '',
+        lostReason: '',
+        createdAt: now,
+      }, undefined, req) as Deal & Record<string, unknown>;
+      autoNumbers('deals', made);
+      deal = store.deals.create(made);
+      if (owner !== req.user!.id) notify([owner], `${req.user!.name} converted ${lead.name} and gave you the deal ${deal.name}`, { link: recordLink('deals', deal.id) });
     }
 
-    const updatedLead = store.leads.update(lead.id, { status: 'Converted' })!;
-    store.logAudit(req.user!.name, 'lead.convert', `Converted lead ${lead.name}`);
+    const updatedLead = store.leads.update(lead.id, {
+      status: 'Converted',
+      convertedContactId: contact.id,
+      convertedAccountId: account?.id ?? null,
+      convertedDealId: deal?.id ?? null,
+      convertedAt: now,
+    })!;
+    const made = [`contact ${contact.name}`, account ? `account ${account.name}` : '', deal ? `deal ${deal.name}` : ''].filter(Boolean).join(', ');
+    recordSystemActivity(req, 'Lead update', `${req.user!.name} converted the lead ${lead.name}: ${made}`, 'contacts', contact.id);
+    store.logAudit(req.user!.name, 'lead.convert', `Converted lead ${lead.name} (${made})`);
 
     res.json({ lead: updatedLead, account, contact, deal });
   }

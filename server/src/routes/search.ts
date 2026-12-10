@@ -248,11 +248,12 @@ function candidates(): Candidate[] {
 function customValues(c: Candidate, v: Viewer): [string, string][] {
   if (!c.module || !c.customFields) return [];
   // Hidden and masked fields are never searched for people who cannot read them.
-  const defs = searchableDefs(v, c.module).filter((d) => ['text', 'number', 'dropdown'].includes(d.type));
+  // Auto-numbers (CUST-2026-0007) and multi-select values are found too (finding F15).
+  const defs = searchableDefs(v, c.module).filter((d) => ['text', 'number', 'dropdown', 'auto', 'multi', 'currency'].includes(d.type));
   return defs
     .map((d) => [d.label, c.customFields?.[d.key]] as const)
-    .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([label, v]) => [label, String(v)]);
+    .filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length))
+    .map(([label, v]) => [label, Array.isArray(v) ? v.join(', ') : String(v)]);
 }
 
 const typeMatches = (type: SearchType, wanted: string[]) =>

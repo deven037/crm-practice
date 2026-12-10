@@ -19,15 +19,24 @@ export const leadSchema = z.object({
   customFields: customFieldsSchema,
 });
 
+/**
+ * Convert a lead. The contact, account (or none, for a person with no business) and deal take over
+ * what the lead knew: owner, campaign, interested product. The deal's stage, close date and owner
+ * can be changed on the way.
+ */
 export const leadConvertSchema = z.object({
-  accountMode: z.enum(['new', 'existing']),
+  accountMode: z.enum(['new', 'existing', 'none']),
   existingAccountId: z.string().optional(),
   accountName: z.string().optional(),
   contactName: z.string().min(1, 'Contact name is required.'),
   contactEmail: z.string().email('Enter a valid contact email.'),
   contactPhone: z.string().optional().default(''),
+  contactTitle: z.string().trim().max(120).optional().default(''),
   createDeal: z.boolean().optional().default(false),
   dealName: z.string().optional(),
   dealAmount: z.number().optional(),
   dealStage: z.string().trim().min(1).max(60).optional(),
+  dealCloseDate: z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Enter a valid close date.').optional(),
+  dealOwnerId: z.string().optional(),
+  dealProductId: z.string().nullable().optional(),
 });

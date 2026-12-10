@@ -93,3 +93,28 @@ export function nextAutoNumber(def: CustomFieldDef, module: CustomFieldModule, r
   while (taken.has(fill(n))) n++;
   return fill(n);
 }
+
+/**
+ * Gives an auto-number to every record that has none (finding F7): records made before the
+ * field existed, oldest first, numbered for the year (and month) they were created.
+ * Runs when Setup is published. Returns how many records were numbered.
+ */
+export function backfillAutoNumbers(): number {
+  let filled = 0;
+  for (const def of store.customFieldDefs.all().filter((d) => d.type === 'auto')) {
+    const module = def.module as CustomFieldModule;
+    const col = (store as unknown as Record<string, { all: () => Row[]; update: (id: string, patch: object) => unknown }>)[module];
+    if (!col) continue;
+    const missing = col.all()
+      .filter((r) => r.customFields?.[def.key] === undefined || r.customFields?.[def.key] === null || r.customFields?.[def.key] === '')
+      .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
+    for (const r of missing) {
+      const rt = r.recordTypeId ? store.recordTypes.get(String(r.recordTypeId)) : undefined;
+      const made = Date.parse(String(r.createdAt ?? ''));
+      const value = nextAutoNumber(def, module, rt?.code ?? '', Number.isNaN(made) ? new Date() : new Date(made));
+      col.update(r.id, { customFields: { ...(r.customFields ?? {}), [def.key]: value } });
+      filled++;
+    }
+  }
+  return filled;
+}

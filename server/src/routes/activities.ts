@@ -34,7 +34,9 @@ export function addActivity(activity: Activity): Activity {
 }
 
 /** Records something the CRM saw happen (a stage change, a finished task), in the name of whoever did it. */
-export function recordSystemActivity(req: Request, type: 'Deal update' | 'Task done', text: string, module?: LinkedModule | null, id?: string | null): void {
+export type SystemActivityType = 'Deal update' | 'Task done' | 'Lead update' | 'Quote update' | 'Ticket update';
+
+export function recordSystemActivity(req: Request, type: SystemActivityType, text: string, module?: LinkedModule | null, id?: string | null): void {
   addActivity({
     id: newId('activity'),
     type,

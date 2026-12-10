@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { backfillAutoNumbers } from '../fieldValues.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../db.js';
@@ -156,7 +157,10 @@ setupRouter.post('/publish', validateBody(revision.extend({ note: z.string().tri
   store.setupDrafts.remove('draft');
   store.setupVersions.removeMany(store.setupVersions.all().slice(KEEP_VERSIONS).map((row) => row.id));
   store.logAudit(req.user!.name, 'setup.publish', `Published Setup version ${version.number}: ${req.body.note}`);
-  res.status(201).json(version);
+  // A new auto-number field numbers the records that already exist.
+  const numbered = backfillAutoNumbers();
+  if (numbered) store.logAudit(req.user!.name, 'setup.autonumber', `Gave auto-numbers to ${numbered} existing record(s)`);
+  res.status(201).json({ ...version, numbered });
 });
 
 setupRouter.get('/versions', (_req, res) => {

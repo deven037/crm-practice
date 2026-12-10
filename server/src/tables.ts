@@ -99,11 +99,12 @@ export const TABLE_MAPS: TableMap[] = [
   },
   {
     collection: 'leads', table: 'leads', custom: true, children: [],
-    fields: fields('name', 'company', 'email', 'phone', 'status', 'source', 'ownerId', 'value', 'productId?', 'campaignId?', 'layoutName?', STAMP),
+    fields: fields('name', 'company', 'email', 'phone', 'status', 'source', 'ownerId', 'value', 'productId?', 'campaignId?', 'layoutName?',
+      'convertedContactId?', 'convertedAccountId?', 'convertedDealId?', 'convertedAt?', STAMP),
   },
   {
     collection: 'deals', table: 'deals', custom: true,
-    fields: fields('name', 'accountId?', 'amount', 'stage', 'closeDate=', 'probability', 'ownerId', 'campaignId?', 'nextStep', 'lostReason', 'layoutName?', STAMP),
+    fields: fields('name', 'accountId?', 'amount', 'stage', 'closeDate=', 'probability', 'ownerId', 'campaignId?', 'productId?', 'nextStep', 'lostReason', 'layoutName?', STAMP),
     children: [
       { field: 'stageHistory', table: 'deal_stage_history', parent: 'deal_id', idFromPosition: true, fields: fields('stage', 'at', 'by:by_name', 'note') },
     ],
@@ -153,7 +154,11 @@ export const TABLE_MAPS: TableMap[] = [
     collection: 'activities', table: 'activities', custom: false, children: [],
     fields: fields('text', 'icon', 'when:at', 'type', 'userId', 'userName', 'recordModule?', 'recordId?', 'recordName', 'outcome', 'durationMin?', 'notes', 'system'),
   },
-  { collection: 'notifications', table: 'notifications', custom: false, children: [], fields: fields('text', 'read', 'when:at') },
+  { collection: 'notifications', table: 'notifications', custom: false, children: [], fields: fields('text', 'read', 'when:at', 'userId?', 'link?') },
+  {
+    collection: 'fieldHistory', table: 'field_history', custom: false, children: [],
+    fields: fields('module', 'recordId', 'changes', 'byId?', 'byName', 'at'),
+  },
   { collection: 'audit', table: 'audit_log', custom: false, children: [], fields: fields('user:user_name', 'action', 'detail', 'when:at') },
   {
     collection: 'approvals', table: 'approvals', custom: false, children: [],

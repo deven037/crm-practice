@@ -44,6 +44,11 @@ export interface Lead {
   createdAt: string;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null>;
+  /** Set by the convert route: what the lead became. */
+  convertedContactId?: string | null;
+  convertedAccountId?: string | null;
+  convertedDealId?: string | null;
+  convertedAt?: string | null;
 }
 
 /** The standard product families; a bank edits its own list in Setup → Status codes ("Products — Family"). */
@@ -144,6 +149,8 @@ export interface Deal {
   probability: number;
   ownerId: string;
   campaignId?: string | null;
+  /** The product the deal is about (from the lead's interested product on convert). */
+  productId?: string | null;
   /** Name of the page layout the deal was created with. */
   layoutName?: string | null;
   /** What happens next, and who does it. */
@@ -415,6 +422,28 @@ export interface AppNotification {
   text: string;
   read: boolean;
   when: string;
+  /** The one person who sees it. Items without one (made before 2026-12-10) are shown to nobody. */
+  userId?: string | null;
+  /** Where clicking it goes, e.g. /deals/deal-3. */
+  link?: string | null;
+}
+
+/** One field that changed: values as they were stored (custom fields as customFields.<key>). */
+export interface FieldChange {
+  field: string;
+  from: unknown;
+  to: unknown;
+}
+
+/** One save of a record that changed fields, written by the server. */
+export interface FieldHistoryEntry {
+  id: string;
+  module: string;
+  recordId: string;
+  changes: FieldChange[];
+  byId?: string | null;
+  byName: string;
+  at: string;
 }
 
 /** Modules that support admin-defined custom fields and designable layouts. */

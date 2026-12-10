@@ -15,6 +15,7 @@ import { needsApproval, overLimit } from './quotes/quoteMath';
 import { canWriteQuotes, dayText, firstYearOf, isDecided, mayApprove, moneyShort, quoteHue, quoteSettingsNow, shortDay } from './quotes/quoteLogic';
 import { QuotePaper, QuoteStatusPill, RejectDialog } from './quotes/quoteBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
@@ -261,7 +262,7 @@ export function QuoteDetail() {
       {deleting && (
         <Modal title={`Delete ${quote.quoteNumber}?`} onClose={() => setDeleting(false)}
           footer={<><button className="btn" onClick={() => setDeleting(false)}>Cancel</button><button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy} onClick={doDelete}>Delete quote</button></>}>
-          <p>This cannot be undone.{deal ? ` The deal “${deal.name}” keeps its history.` : ''}</p>
+          <DeleteImpactNote module="quotes" id={quote.id} />
         </Modal>
       )}
     </div>

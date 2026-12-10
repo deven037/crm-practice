@@ -73,7 +73,7 @@ describe('DELETE /api/accounts/:id with open deals', () => {
         assert.deepEqual(await response.json(), {
           error: {
             code: 'open_deals',
-            message: 'Account has 1 open deal(s). Close or reassign them first.',
+            message: 'This account has 1 open deal. Close them or move them to another account first.',
           },
         });
         assert.deepEqual({

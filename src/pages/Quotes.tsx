@@ -2,7 +2,7 @@ import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Hourglass, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react';
-import { getAll, getAllSync, removeMany } from '../data/store';
+import { bulkMessage, getAll, getAllSync, removeEach } from '../data/store';
 import { Account, Deal, Quote, User } from '../types';
 import { ToolBoxMenu } from '../components/ToolBoxMenu';
 import { Modal } from '../components/Modal';
@@ -75,10 +75,11 @@ export function Quotes() {
   const bulkDelete = async () => {
     setBusy(true);
     try {
-      await removeMany('quotes', selected);
-      setQuotes(quotes.filter((q) => !selected.includes(q.id)));
-      toast.push('success', `${plural(selected.length, 'quote')} deleted.`);
-      setSelected([]);
+      const result = await removeEach('quotes', selected);
+      setQuotes(quotes.filter((q) => !result.done.includes(q.id)));
+      const msg = bulkMessage(result, 'deleted', 'quote', (id) => quotes.find((q) => q.id === id)?.quoteNumber ?? 'A quote');
+      toast.push(msg.tone, msg.text);
+      setSelected(result.failed.map((f) => f.id));
       setConfirming(false);
     } catch {
       toast.push('error', 'The quotes couldn’t be deleted. Check your connection and try again.');
@@ -216,7 +217,7 @@ export function Quotes() {
       {confirming && (
         <Modal title={`Delete ${plural(selected.length, 'quote')}?`} onClose={() => setConfirming(false)}
           footer={<><button className="btn" onClick={() => setConfirming(false)}>Cancel</button><button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy} onClick={bulkDelete}>Delete</button></>}>
-          <p>{selected.map((id) => quotes.find((q) => q.id === id)?.quoteNumber).filter(Boolean).join(', ')}. This cannot be undone; the linked deals keep their history.</p>
+          <p>{selected.map((id) => quotes.find((q) => q.id === id)?.quoteNumber).filter(Boolean).join(', ')}. They go to the Recycle bin for 30 days, where an admin can restore them; the linked deals keep their history.</p>
         </Modal>
       )}
     </div>

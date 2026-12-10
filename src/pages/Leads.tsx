@@ -2,7 +2,7 @@ import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, Plus, Search } from 'lucide-react';
-import { getAll, getAllSync, newId, removeMany, saveAll, upsert } from '../data/store';
+import { bulkMessage, getAll, getAllSync, removeEach, saveEach, upsert } from '../data/store';
 import { Account, Contact, Deal, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, Role, User } from '../types';
 import { Modal } from '../components/Modal';
 import { Select } from '../components/Select';
@@ -16,7 +16,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { downloadCsv, formatDate } from '../utils';
 import { applyAssignmentRule, getStatusOptions } from '../utils/rules';
-import { LeadConvertWizard, WizardState } from './leads/LeadConvertWizard';
+import { convertLead, LeadConvertWizard, newWizard, WizardState } from './leads/LeadConvertWizard';
 import { StatusPicker, statusClass, toggleStatus } from './leads/StatusPicker';
 import { LeadsPagination } from './leads/LeadsPagination';
 import { LeadsTable, SortKey } from './leads/LeadsTable';
@@ -150,12 +150,15 @@ export function Leads() {
     );
   };
 
+  const leadName = (id: string) => getAllSync<Lead>('leads').find((l) => l.id === id)?.name ?? 'A lead';
+
   const bulkDelete = async () => {
     // Native confirm dialog — practices dialog handling.
-    if (!window.confirm(`Delete ${selected.length} selected lead(s)? This cannot be undone.`)) return;
-    await removeMany('leads', selected);
-    toast.push('success', `${selected.length} lead(s) deleted.`);
-    setSelected([]);
+    if (!window.confirm(`Delete ${selected.length} selected lead(s)? They go to the Recycle bin for 30 days, where an admin can restore them.`)) return;
+    const result = await removeEach('leads', selected);
+    const msg = bulkMessage(result, 'deleted', 'lead', leadName);
+    toast.push(msg.tone, msg.text);
+    setSelected(result.failed.map((f) => f.id));
     load();
   };
 
@@ -163,10 +166,11 @@ export function Leads() {
     if (!assignTo) return;
     const freshLeads = await getAll<Lead>('leads');
     const next = freshLeads.filter((l) => selected.includes(l.id)).map((l) => ({ ...l, ownerId: assignTo }));
-    await saveAll('leads', next);
-    toast.push('success', `${selected.length} lead(s) assigned to ${ownerName(assignTo)}.`);
+    const result = await saveEach('leads', next);
+    const msg = bulkMessage(result, `assigned to ${ownerName(assignTo)}`, 'lead', leadName);
+    toast.push(msg.tone, msg.text);
     setAssignOpen(false);
-    setSelected([]);
+    setSelected(result.failed.map((f) => f.id));
     setAssignTo('');
     load();
   };
@@ -174,14 +178,19 @@ export function Leads() {
   // Setup → Mass Update, reusing the existing per-item upsert in a loop (same pattern as bulkAssign).
   const applyMassUpdate = async (fieldKey: string, value: string) => {
     const freshLeads = await getAll<Lead>('leads');
-    const next = freshLeads.filter((l) => selected.includes(l.id)).map((l) => {
+    // A converted lead is kept as it was: it is left out and said so.
+    const chosen = freshLeads.filter((l) => selected.includes(l.id));
+    const kept = chosen.filter((l) => l.status === 'Converted');
+    const next = chosen.filter((l) => l.status !== 'Converted').map((l) => {
       const updated = { ...l, [fieldKey]: fieldKey === 'value' ? Number(value) : value };
       const assignedTo = applyAssignmentRule('leads', updated);
       return assignedTo ? { ...updated, ownerId: assignedTo } : updated;
     });
-    await saveAll('leads', next);
-    toast.push('success', `${selected.length} lead(s) updated.`);
-    setSelected([]);
+    const result = await saveEach('leads', next);
+    result.failed.push(...kept.map((l) => ({ id: l.id, reason: 'A converted lead cannot be changed.' })));
+    const msg = bulkMessage(result, 'updated', 'lead', leadName);
+    toast.push(msg.tone, msg.text);
+    setSelected(result.failed.map((f) => f.id));
     load();
   };
 
@@ -206,81 +215,20 @@ export function Leads() {
       toast.push('info', 'This lead is already converted.');
       return;
     }
-    setWizard({
-      lead,
-      step: 1,
-      contactName: lead.name,
-      contactEmail: lead.email,
-      contactPhone: lead.phone,
-      accountMode: 'new',
-      accountName: lead.company,
-      existingAccountId: '',
-      createDeal: false,
-      dealName: `${lead.company} New Business`,
-      dealAmount: lead.value,
-      dealStage: 'Qualification',
-    });
+    setWizard(newWizard(lead));
   };
 
   const finishWizard = async () => {
     if (!wizard || !beginOnce(convertingRef)) return;
     setConverting(true);
     try {
-    const accounts = getAllSync<Account>('accounts');
-    let accountId: string;
-    if (wizard.accountMode === 'existing' && wizard.existingAccountId) {
-      accountId = wizard.existingAccountId;
-    } else {
-      const account: Account = {
-        id: newId('account'),
-        name: wizard.accountName || wizard.lead.company,
-        industry: 'Technology',
-        employees: 0,
-        revenue: 0,
-        website: '',
-        phone: wizard.contactPhone,
-        ownerId: wizard.lead.ownerId,
-        createdAt: new Date().toISOString(),
-      };
-      await upsert('accounts', account);
-      accountId = account.id;
-    }
-    const contact: Contact = {
-      id: newId('contact'),
-      name: wizard.contactName,
-      email: wizard.contactEmail,
-      phone: wizard.contactPhone,
-      accountId,
-      title: '',
-      tags: ['imported'],
-      avatar: null,
-      notes: [],
-      files: [],
-      createdAt: new Date().toISOString(),
-    };
-    await upsert('contacts', contact);
-    if (wizard.createDeal) {
-      const deal: Deal = {
-        id: newId('deal'),
-        name: wizard.dealName,
-        accountId,
-        amount: wizard.dealAmount,
-        stage: wizard.dealStage,
-        closeDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        probability: 20,
-        ownerId: wizard.lead.ownerId,
-        campaignId: wizard.lead.campaignId ?? null,
-        createdAt: new Date().toISOString(),
-      };
-      const dealAssignedTo = applyAssignmentRule('deals', deal);
-      await upsert('deals', dealAssignedTo ? { ...deal, ownerId: dealAssignedTo } : deal);
-    }
-    const convertedLead = { ...wizard.lead, status: 'Converted' as LeadStatus };
-    const leadAssignedTo = applyAssignmentRule('leads', convertedLead);
-    await upsert('leads', leadAssignedTo ? { ...convertedLead, ownerId: leadAssignedTo } : convertedLead);
-    toast.push('success', `Lead "${wizard.lead.name}" converted successfully.`);
-    setWizard({ ...wizard, done: true });
-    load();
+      // One request on the server makes the contact, account and deal and marks the lead (finding L7).
+      const made = await convertLead(wizard);
+      toast.push('success', `Lead "${wizard.lead.name}" converted.`);
+      setWizard({ ...wizard, done: true, made: { contactId: made.contact?.id ?? '', accountId: made.account?.id ?? null, dealId: made.deal?.id ?? null } });
+      load();
+    } catch (error) {
+      toast.push('error', error instanceof Error ? error.message : 'The lead was not converted. Try again.');
     } finally {
       convertingRef.current = false;
       setConverting(false);
@@ -554,7 +502,8 @@ export function Leads() {
           count={selected.length}
           onClose={() => setMassUpdateOpen(false)}
           fields={[
-            { key: 'status', label: 'Status', options: getStatusOptions('leads', 'status', LEAD_STATUSES).map((s) => ({ value: s, label: s })) },
+            // Converted is not a status to set: it happens through Convert lead (finding K2).
+            { key: 'status', label: 'Status', options: getStatusOptions('leads', 'status', LEAD_STATUSES).filter((s) => s !== 'Converted').map((s) => ({ value: s, label: s })) },
             { key: 'source', label: 'Source', options: LEAD_SOURCES.map((s) => ({ value: s, label: s })) },
             { key: 'ownerId', label: 'Owner', options: ownerOptions },
           ]}

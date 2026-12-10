@@ -8,6 +8,7 @@ import { useSetup } from './SetupContext';
 import { Avatar, CommitInput, Dialog, LevelCell, ScreenHead } from './setupBits';
 import { ACTIONS, cellLocked, MODULES, moduleName, newSetupId, nextLevel, plural, roleOfUser, scopesOf, maskPreview } from './setupLogic';
 import { createUser, inviteLink, inviteUser, placeUser, toggleUser } from './setupApi';
+import { SwitchOffDialog } from './SwitchOffDialog';
 
 const ACT_NAME: Record<ScopeAction, string> = { view: 'View', create: 'Create', edit: 'Edit', delete: 'Delete', export: 'Export' };
 const ACCESS: { v: FieldAccess; name: string }[] = [{ v: 'edit', name: 'Edit' }, { v: 'read', name: 'Read' }, { v: 'masked', name: 'Masked' }, { v: 'hidden', name: 'Hidden' }];
@@ -191,6 +192,7 @@ function People() {
   const [form, setForm] = useState({ name: '', email: '', roleId: 'role-rep', branchId: '' });
   const [link, setLink] = useState<{ name: string; link: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [switching, setSwitching] = useState<User | null>(null);
   const live = state?.live ?? settings;
   // Placement uses what is published: a role or branch still in the draft cannot be given yet.
   const roles = live.roleDefs;
@@ -258,12 +260,20 @@ function People() {
               <span className={`st ${!u.active ? 'off' : u.invitePending ? 'inv' : 'on'}`}>{!u.active ? 'Switched off' : u.invitePending ? 'Invited' : 'Active'}</span>
               <span className="su-uacts">
                 {u.active && <button type="button" className="link" onClick={() => void newLink(u)}>New link</button>}
-                <button type="button" className="link" onClick={() => toggleUser(u.id).then(refreshUsers).catch((e) => push('error', e instanceof Error ? e.message : 'Could not change that.'))}>{u.active ? 'Switch off' : 'Switch on'}</button>
+                <button type="button" className="link" data-testid={`switch-${u.active ? 'off' : 'on'}-${u.id}`} onClick={() => (u.active ? setSwitching(u) : toggleUser(u.id).then(refreshUsers).catch((e) => push('error', e instanceof Error ? e.message : 'Could not change that.')))}>{u.active ? 'Switch off' : 'Switch on'}</button>
               </span>
             </div>
           );
         })}
       </div>
+      {switching && (
+        <SwitchOffDialog
+          user={switching}
+          people={users}
+          onClose={() => setSwitching(null)}
+          onDone={(message) => { setSwitching(null); push('success', message); void refreshUsers(); }}
+        />
+      )}
       {link && (
         <Dialog title={`Sign-in link for ${link.name}`} onClose={() => setLink(null)} foot={<><span className="sp" /><button className="btn btn-primary" onClick={() => setLink(null)}>Done</button></>}>
           Send this link to {link.name}. It lets them choose their own password and works once, for 7 days.

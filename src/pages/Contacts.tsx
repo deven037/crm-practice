@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ChevronDown, ChevronRight, LayoutGrid, List, Mail, Phone, Plus, Search, X } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { getAll, getAllSync, removeMany } from '../data/store';
+import { bulkMessage, getAll, getAllSync, removeEach } from '../data/store';
 import { Account, Contact, Role } from '../types';
 import { SkeletonRows } from '../components/Spinner';
 import { BulkActionsBar } from '../components/BulkActionsBar';
@@ -119,11 +119,12 @@ export function Contacts() {
   }, [urlQuery, location.state]);
 
   const bulkDelete = async () => {
-    if (!window.confirm(`Delete ${selected.length} selected contact(s)? This cannot be undone.`)) return;
-    await removeMany('contacts', selected);
-    removeRecentViews(selected);
-    toast.push('success', `${selected.length} contact(s) deleted.`);
-    setSelected([]);
+    if (!window.confirm(`Delete ${selected.length} selected contact(s)? They go to the Recycle bin for 30 days, where an admin can restore them.`)) return;
+    const result = await removeEach('contacts', selected);
+    removeRecentViews(result.done);
+    const msg = bulkMessage(result, 'deleted', 'contact', (id) => getAllSync<Contact>('contacts').find((c) => c.id === id)?.name ?? 'A contact');
+    toast.push(msg.tone, msg.text);
+    setSelected(result.failed.map((f) => f.id));
     load();
   };
 

@@ -170,7 +170,9 @@ export function snapStart(y: number, hourPx: number, durationMin: number): numbe
 /** Activities saved before 3.0 carry an emoji; this reads their type from it. */
 const LEGACY: Record<string, string> = { '📞': 'Call', '✉️': 'Email', '📅': 'Meeting', '💰': 'Deal update', '📝': 'Note', '✅': 'Task done' };
 export const activityType = (a: Pick<Activity, 'type' | 'icon'>) => a.type || LEGACY[a.icon] || 'Note';
-export const isSystemType = (type: string) => type === 'Deal update' || type === 'Task done';
+/** Types the CRM records itself (a stage move, a finished task, a converted lead, a quote sent, a ticket opened). */
+export const SYSTEM_TYPES = ['Deal update', 'Task done', 'Lead update', 'Quote update', 'Ticket update'];
+export const isSystemType = (type: string) => SYSTEM_TYPES.includes(type);
 
 export interface HeatCell {
   date: Date;

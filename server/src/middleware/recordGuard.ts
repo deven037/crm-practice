@@ -1,12 +1,15 @@
 import { NextFunction, Request, Response } from 'express';
 import { newId, store } from '../db.js';
-import { ApiError, forbidden, notFound } from '../errors.js';
+import { ApiError, conflict, forbidden, notFound } from '../errors.js';
 import { GuardedModule, Viewer, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
 import { nextAutoNumber } from '../fieldValues.js';
 import { applyLayoutRules, checkCustomFields, checkPicklists, checkPicklistValue } from '../fieldChecks.js';
 import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
-import { ApprovalRequest, CustomFieldModule } from '../types.js';
+import { ApprovalRequest, CustomFieldModule, LinkedModule } from '../types.js';
 import { requireAuth } from './auth.js';
+import { recordChanges } from '../fieldHistory.js';
+import { admins, notify, peopleInRoles, recordLink } from '../notify.js';
+import { recordSystemActivity } from '../routes/activities.js';
 
 type Rec = { id: string } & Record<string, unknown>;
 
@@ -38,6 +41,41 @@ function shapeAnswers(res: Response, v: Viewer, module: string) {
 
 const label = (r: Rec) => String(r.name ?? r.subject ?? r.title ?? r.quoteNumber ?? r.id);
 
+const SINGULAR: Record<string, string> = {
+  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', tickets: 'ticket',
+  campaigns: 'campaign', quotes: 'quote', tasks: 'task', meetings: 'meeting',
+};
+
+/** Runs `fn` with the answer once the route has saved without an error, before it is sent (so it is saved too). */
+function afterSave(res: Response, fn: (body: unknown) => void) {
+  const send = res.json.bind(res);
+  res.json = (body: unknown) => {
+    if (res.statusCode < 400) {
+      try { fn(body); } catch (e) { console.error('After-save step failed', e); }
+    }
+    return send(body);
+  };
+}
+
+/** Puts a new lead, or a ticket about a customer, on the customer's activity timeline (finding A4). */
+function createdActivity(module: string, r: Rec, req: Request) {
+  const who = req.user!.name;
+  if (module === 'leads') {
+    recordSystemActivity(req, 'Lead update', `${who} added the lead ${label(r)}`, 'leads', r.id);
+  } else if (module === 'tickets' && (r.contactId || r.accountId)) {
+    const on: [LinkedModule, string] = r.contactId ? ['contacts', String(r.contactId)] : ['accounts', String(r.accountId)];
+    recordSystemActivity(req, 'Ticket update', `${who} opened the ticket “${label(r)}”`, on[0], on[1]);
+  }
+}
+
+/** Tells the new owner a record was given to them (not when they took it themselves). */
+function tellNewOwner(module: string, record: Rec, req: Request, byRule: boolean) {
+  const owner = record.ownerId as string | null | undefined;
+  if (!owner || owner === req.user!.id) return;
+  const what = `${SINGULAR[module] ?? 'record'} ${label(record)}`;
+  notify([owner], byRule ? `New ${what} assigned to you by a rule` : `${req.user!.name} gave you the ${what}`, { link: recordLink(module, record.id) });
+}
+
 /**
  * An approved, unused request lets the change through once. Otherwise a pending request is made
  * (or the one already waiting is returned) and the change stops with 409 approval_needed.
@@ -67,6 +105,8 @@ function needApproval(ch: Change, rule: NonNullable<ReturnType<typeof judge>['ap
     const old = Date.now() - 90 * 86_400_000;
     store.approvals.removeMany(store.approvals.all().filter((a) => a.status !== 'pending' && Date.parse(a.decidedAt ?? a.requestedAt) < old).map((a) => a.id));
     store.logAudit(req.user!.name, 'approval.request', `Asked for approval: ${rule.name} (${pending.label})`);
+    const deciders = peopleInRoles(ap.approverRoleIds);
+    notify(deciders.some((id) => id !== req.user!.id) ? deciders : admins(), `${req.user!.name} asks for approval: ${rule.name} (${pending.label})`, { link: '/approvals', skip: req.user!.id });
   }
   throw new ApiError(409, 'approval_needed', `${rule.name}: sent for approval. It goes ahead once it is approved.`, { approvalId: pending.id });
 }
@@ -88,7 +128,7 @@ function applyRules(ch: Change, v: Viewer, req: Request, res: Response) {
 }
 
 /** Fills auto-number fields on a new record. */
-function autoNumbers(module: CustomFieldModule, body: Rec) {
+export function autoNumbers(module: CustomFieldModule, body: Rec) {
   const defs = store.customFieldDefs.all().filter((d) => d.module === module && d.type === 'auto');
   if (!defs.length) return;
   const rt = body.recordTypeId ? store.recordTypes.get(String(body.recordTypeId)) : undefined;
@@ -124,9 +164,17 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       const verdict = applyRules({ module: m, next, kind: 'create' }, v, req, res);
       if (verdict.ownerId && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
       if (!inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
+      if (module === 'leads' && body.status === 'Converted') throw new ApiError(422, 'convert_instead', 'A lead becomes Converted only by converting it (Convert lead), which also makes the contact, account and deal.');
       autoNumbers(m, body);
       req.body = body;
       shapeAnswers(res, v, module);
+      const byRule = Boolean(verdict.ownerId);
+      afterSave(res, (saved) => {
+        const r = saved as Rec;
+        if (!r || typeof r !== 'object' || !('id' in r)) return;
+        tellNewOwner(module, r, req, byRule);
+        createdActivity(module, r, req);
+      });
     }
     return;
   }
@@ -146,6 +194,20 @@ function guard(module: GuardedModule, req: Request, res: Response) {
 
   if (!can(v, module, 'edit', record)) throw forbidden('Your role cannot change this record.');
   const body = (req.body ?? {}) as Rec;
+  if (module === 'leads' && record.status === 'Converted' && segs.length === 1) {
+    throw conflict('converted', 'This lead is converted. It is kept as a record of where the customer came from and cannot be changed.');
+  }
+  if (module === 'leads' && body.status === 'Converted' && record.status !== 'Converted') {
+    throw new ApiError(422, 'convert_instead', 'A lead becomes Converted only by converting it (Convert lead), which also makes the contact, account and deal.');
+  }
+  // Field history and the new owner's bell, once the change is saved.
+  const before = structuredClone(record);
+  afterSave(res, () => {
+    const after = col.get(record.id);
+    if (!after) return;
+    recordChanges(module, before, after, { id: req.user!.id, name: req.user!.name });
+    if (after.ownerId !== before.ownerId) tellNewOwner(module, after, req, false);
+  });
   if (segs.length === 1 && (req.method === 'PUT' || req.method === 'PATCH')) {
     body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, record.customFields as Record<string, unknown>);
     body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, record.customFields as Record<string, unknown> | undefined, 'update');

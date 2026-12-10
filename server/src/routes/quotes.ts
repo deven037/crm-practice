@@ -7,7 +7,9 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { notFound, conflict, forbidden } from '../errors.js';
 import { autoCloseDate } from '../utils.js';
-import { Quote, QuoteEvent, QuoteLineItem, QuoteSettings, QUOTE_TRANSITIONS } from '../types.js';
+import { admins, notify, recordLink } from '../notify.js';
+import { LinkedModule, Quote, QuoteEvent, QuoteLineItem, QuoteSettings, QUOTE_TRANSITIONS } from '../types.js';
+import { recordSystemActivity } from './activities.js';
 import { approvalCleared, needsApproval, sameTerms, settingsOf } from '../quoteMath.js';
 
 /** History lines kept per quote; the oldest go first. */
@@ -188,6 +190,12 @@ quotesRouter.post(
     patch.history = withEvent(quote, who, text, at);
 
     const updatedQuote = store.quotes.update(quote.id, patch)!;
+    // On the customer's timeline (finding A4): the deal when there is one, otherwise the account.
+    if (status === 'Sent' || status === 'Accepted' || status === 'Rejected') {
+      const on: [LinkedModule, string] | null = quote.dealId ? ['deals', quote.dealId] : quote.accountId ? ['accounts', quote.accountId] : null;
+      const verb = status === 'Sent' ? 'sent' : status === 'Accepted' ? 'recorded the customer accepted' : 'recorded the customer rejected';
+      if (on) recordSystemActivity(req, 'Quote update', `${who} ${verb} quote ${quote.quoteNumber}`, on[0], on[1]);
+    }
     res.json({ quote: updatedQuote, deal: closedDeal });
   }
 );
@@ -210,7 +218,7 @@ quotesRouter.post('/:id/approval', requireAuth, requireRole('admin', 'rep'), val
     if (quote.approval === 'approved') throw conflict('already_approved', 'This quote is already approved.');
     patch = { approval: 'waiting', history: withEvent(quote, who, `Approval asked${note ? `: ${note}` : ''}`) };
     const approver = settings.approverId ? store.users.get(settings.approverId) : null;
-    store.notifications.create({ id: newId('notif'), text: `${who} asks ${approver ? approver.name : 'an admin'} to approve the discount on quote ${quote.quoteNumber}`, read: false, when: new Date().toISOString() });
+    notify(approver ? [approver.id] : admins(), `${who} asks you to approve the discount on quote ${quote.quoteNumber}`, { link: recordLink('quotes', quote.id), skip: req.user!.id });
   } else {
     const mayDecide = settings.approverId ? req.user!.id === settings.approverId || req.user!.role === 'admin' : req.user!.role === 'admin';
     if (!mayDecide) throw forbidden('Only the bank’s quote approver can decide.');
@@ -218,7 +226,14 @@ quotesRouter.post('/:id/approval', requireAuth, requireRole('admin', 'rep'), val
     patch = decision === 'approve'
       ? { approval: 'approved', approvedBy: who, history: withEvent(quote, who, `${who} approved the discounts${note ? `: ${note}` : ''}`) }
       : { approval: null, approvedBy: null, history: withEvent(quote, who, `${who} sent it back${note ? `: ${note}` : ''}`) };
-    store.notifications.create({ id: newId('notif'), text: decision === 'approve' ? `${who} approved quote ${quote.quoteNumber}. It can be sent.` : `${who} sent quote ${quote.quoteNumber} back${note ? `: ${note}` : ''}`, read: false, when: new Date().toISOString() });
+    // The quote's owner, and whoever asked (by name in the quote's history).
+    const askedBy = [...(quote.history ?? [])].reverse().find((e) => e.text.startsWith('Approval asked'))?.by;
+    const asker = askedBy ? store.users.all().find((u) => u.name === askedBy)?.id : undefined;
+    notify(
+      [quote.ownerId, asker],
+      decision === 'approve' ? `${who} approved quote ${quote.quoteNumber}. It can be sent.` : `${who} sent quote ${quote.quoteNumber} back${note ? `: ${note}` : ''}`,
+      { link: recordLink('quotes', quote.id), skip: req.user!.id },
+    );
   }
   store.logAudit(who, 'quote.approval', `Quote ${quote.quoteNumber}: ${decision}`);
   res.json(store.quotes.update(quote.id, patch));

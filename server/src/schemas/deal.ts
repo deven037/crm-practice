@@ -13,6 +13,7 @@ export const dealSchema = z.object({
   probability: z.number().min(0).max(100).default(20),
   ownerId: z.string().min(1, 'Owner is required.'),
   campaignId: z.string().nullable().optional(),
+  productId: z.string().nullable().optional(),
   layoutName: z.string().nullable().optional(),
   nextStep: z.string().max(500).optional(),
   lostReason: z.string().max(200).optional(),

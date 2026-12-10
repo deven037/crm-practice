@@ -13,6 +13,8 @@ import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { formatDate, formatDateTime } from '../utils';
 import { allContactTags, ContactFace, hueStyle, TagInput, TagPicker } from './contacts/contactBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { FromLeadLink } from './leads/ConvertLinks';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 export function ContactDetail() {
   const { id } = useParams();
@@ -263,6 +265,7 @@ export function ContactDetail() {
                 <p>
                   {contact.title || 'No title'}
                   {contact.accountId && accountName ? <> at <Link to={`/accounts/${contact.accountId}`}>{accountName}</Link></> : ''}
+                  <FromLeadLink module="contacts" id={contact.id} />
                 </p>
                 <div className="contact-tags">
                   {contact.tags.map((t) => (
@@ -465,10 +468,7 @@ export function ContactDetail() {
           }
         >
           {saveError && <div className="banner banner-error" role="alert">Contact couldn’t be deleted. Try again.</div>}
-          <p>
-            Delete “{contact.name}”? Their <strong>{contact.notes.length} note(s)</strong> and{' '}
-            <strong>{contact.files.length} file(s)</strong> will be deleted with them. This cannot be undone.
-          </p>
+          <DeleteImpactNote module="contacts" id={contact.id} />
         </Modal>
       )}
     </div>

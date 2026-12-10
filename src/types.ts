@@ -41,6 +41,11 @@ export interface Lead {
    * of a runtime-only signal, so they still evaluate correctly on later edits. */
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null | string[]>;
+  /** Set by the server when the lead is converted: what it became. */
+  convertedContactId?: string | null;
+  convertedAccountId?: string | null;
+  convertedDealId?: string | null;
+  convertedAt?: string | null;
 }
 
 /** The standard product families; a bank edits its own list in Setup → Status codes ("Products — Family"). */
@@ -141,6 +146,8 @@ export interface Deal {
   probability: number;
   ownerId: string;
   campaignId?: string | null;
+  /** The product the deal is about (carried from the lead on convert). */
+  productId?: string | null;
   /** Name of the page layout the deal was created with. */
   layoutName?: string | null;
   /** What happens next, and who does it. */
@@ -412,6 +419,36 @@ export interface AppNotification {
   text: string;
   read: boolean;
   when: string;
+  /** The person it is for (the server only sends a person their own). */
+  userId?: string | null;
+  /** Where clicking it goes, e.g. /deals/deal-3. */
+  link?: string | null;
+}
+
+/** One field that changed on a record (custom fields as customFields.<key>). */
+export interface FieldChange {
+  field: string;
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
+}
+
+/** One save that changed fields, from GET /<module>/:id/field-history. */
+export interface FieldHistoryEntry {
+  id: string;
+  module: string;
+  recordId: string;
+  changes: FieldChange[];
+  byId?: string | null;
+  byName: string;
+  at: string;
+}
+
+/** What deleting a record touches, from GET /<module>/:id/delete-check. */
+export interface DeleteImpact {
+  binDays: number;
+  groups: { module: string; label: string; count: number; effect: string; changes: boolean }[];
+  blockedBy?: string;
+  needsConfirm: boolean;
 }
 
 /** Modules that support admin-defined custom fields and designable layouts. */

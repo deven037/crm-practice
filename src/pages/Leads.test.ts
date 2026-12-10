@@ -31,7 +31,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { role: harness.
 vi.mock('../components/Toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
 vi.mock('../data/store', () => ({
   getAll: (...args: unknown[]) => harness.getAll(...args), getAllSync: () => [],
-  newId: vi.fn(), removeMany: vi.fn(), saveAll: vi.fn(), upsert: vi.fn(),
+  newId: vi.fn(), removeMany: vi.fn(), saveAll: vi.fn(), upsert: vi.fn(), setCached: vi.fn(),
 }));
 vi.mock('../hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ items: [] }) }));
 interface Props {

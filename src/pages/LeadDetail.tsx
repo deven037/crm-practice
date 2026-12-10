@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, Mail, Pencil, Phone, Trash2 } from 'lucide-r
 import { getAllSync, getById, removeMany, upsert } from '../data/store';
 import { Account, Campaign, Lead, LeadStatus, LEAD_SOURCES, LEAD_STATUSES, Product, User } from '../types';
 import { apiFetch } from '../data/apiFetch';
-import { LeadConvertWizard, WizardState } from './leads/LeadConvertWizard';
+import { convertLead, LeadConvertWizard, newWizard, WizardState } from './leads/LeadConvertWizard';
+import { BecameBar } from './leads/ConvertLinks';
 import { Modal } from '../components/Modal';
 import { SearchableSelect, Select } from '../components/Select';
 import { CustomFieldsSection, validateCustomFields } from '../components/CustomFieldsSection';
@@ -17,6 +18,7 @@ import { applyAssignmentRule, getStatusOptions } from '../utils/rules';
 import { beginOnce, canChangeLeads, LeadEditErrors, validateLeadEdit } from './leads/leadsGuards';
 import { StatusPicker } from './leads/StatusPicker';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 /** The four standard points on a lead's progress line. */
 export const LEAD_STAGES = ['New', 'Contacted', 'Qualified', 'Converted'];
@@ -153,12 +155,7 @@ export function LeadDetail() {
 
   const openConversion = () => {
     setConversionError('');
-    setWizard({
-      lead, step: 1, contactName: lead.name, contactEmail: lead.email,
-      contactPhone: lead.phone, accountMode: 'new', accountName: lead.company,
-      existingAccountId: '', createDeal: false, dealName: `${lead.company} New Business`,
-      dealAmount: lead.value, dealStage: 'Qualification',
-    });
+    setWizard(newWizard(lead));
   };
 
   const finishConversion = async () => {
@@ -166,18 +163,9 @@ export function LeadDetail() {
     setConverting(true);
     setConversionError('');
     try {
-      const { lead: converted } = await apiFetch<{ lead: Lead }>(`/leads/${lead.id}/convert`, {
-        method: 'POST',
-        body: JSON.stringify({
-          accountMode: wizard.accountMode, existingAccountId: wizard.existingAccountId,
-          accountName: wizard.accountName, contactName: wizard.contactName,
-          contactEmail: wizard.contactEmail, contactPhone: wizard.contactPhone,
-          createDeal: wizard.createDeal, dealName: wizard.dealName,
-          dealAmount: wizard.dealAmount, dealStage: wizard.dealStage,
-        }),
-      });
-      setLead(converted);
-      setWizard({ ...wizard, done: true });
+      const made = await convertLead(wizard);
+      setLead(made.lead);
+      setWizard({ ...wizard, done: true, made: { contactId: made.contact?.id ?? '', accountId: made.account?.id ?? null, dealId: made.deal?.id ?? null } });
       toast.push('success', `Lead "${lead.name}" converted successfully.`);
     } catch (error) {
       setConversionError(error instanceof Error ? error.message : 'Lead was not converted. Try Finish conversion again.');
@@ -323,7 +311,7 @@ export function LeadDetail() {
     <span className="muted">You have view-only access.</span>
   ) : !editing ? (
     <>
-      <button
+      {lead.status !== 'Converted' && <button
         className="btn"
         data-testid="edit-lead-btn"
         onClick={() => {
@@ -332,7 +320,7 @@ export function LeadDetail() {
         }}
       >
         <Pencil size={14} /> Edit
-      </button>
+      </button>}
       <button className="btn btn-danger" data-testid="delete-lead-btn" onClick={() => setDeleting(true)}>
         <Trash2 size={14} /> Delete
       </button>
@@ -400,6 +388,8 @@ export function LeadDetail() {
           )}
           <div className="page-actions">{actions}</div>
         </div>
+
+        <BecameBar lead={lead} />
 
         <LayoutRecordPages slots={{ 'stage': () => stepsCard }} module="leads" record={lead as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('leads', lead.layoutName)} user={user} off={editing}>
           {stepsCard}
@@ -476,7 +466,7 @@ export function LeadDetail() {
             </>
           }
         >
-          <p>This removes the lead and cannot be undone.</p>
+          <DeleteImpactNote module="leads" id={lead.id} />
           {lead.status === 'Converted' && (
             <div className="banner banner-info" data-testid="converted-warning">
               This lead is <strong>converted</strong>. The contact, account and deal made from it are <strong>not</strong> deleted.

@@ -18,6 +18,7 @@ import { getAllModuleFields } from '../utils/moduleFields';
 import { classNames, formatCurrency, formatDate } from '../utils';
 import { bankStages } from '../pages/deals/dealBits';
 import { customText, lookupLink } from './customFieldValue';
+import { FieldHistory } from './FieldHistory';
 
 type Rec = Record<string, unknown> & { id: string };
 /** The page's own body, shown as the first page when a layout adds record pages. */
@@ -200,7 +201,7 @@ export function LayoutRecordPages({
       const text = String(rawValue(record, 'nextStep') ?? '');
       return <p className="lrp-next">{text || <span className="muted">No next step yet.</span>}</p>;
     }
-    if (c.kind === 'history') return lines(historyOf(module, record), 'Nothing has changed yet.');
+    if (c.kind === 'history') return <FieldHistory module={module} record={record} older={historyOf(module, record)} />;
     if (c.kind === 'notes') {
       const notes = (record.notes as { text: string; createdAt?: string }[] | undefined) ?? [];
       return lines(notes.map((n) => ({ text: n.text, at: n.createdAt })), 'No notes yet.');

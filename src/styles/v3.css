@@ -448,3 +448,16 @@ div.empty-cell { border-radius: var(--radius-lg); background: var(--glass); }
   .chart .chart-line { stroke-dashoffset: 0; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* ---------- delete dialogs: the Recycle bin and what is linked (fix batch 2) ---------- */
+.delete-impact { display: grid; gap: 10px; }
+.delete-impact-bin { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.delete-impact-bin svg { flex: none; margin-top: 2px; color: var(--text-muted); }
+.delete-impact-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.delete-impact-list li { position: relative; padding: 8px 12px 8px 26px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; animation: v3-rise var(--duration-base) var(--ease-out) backwards; }
+.delete-impact-list li::before { content: ''; position: absolute; left: 11px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.delete-impact-list li.changes { border-color: color-mix(in srgb, var(--warning, #c58a00) 45%, var(--border)); }
+.delete-impact-list li.changes::before { background: var(--warning, #c58a00); }
+.delete-impact-none { margin: 0; font-size: 13px; }
+.field-history .lrp-l-t { overflow-wrap: anywhere; }
+.deal-fh-h { margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-muted); }

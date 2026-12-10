@@ -218,7 +218,7 @@ fieldset.lf-lock { display: contents; border: 0; margin: 0; padding: 0; min-widt
 .lp-def { font-size: 9.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: var(--tone-success-text, var(--accent)); background: color-mix(in srgb, var(--tone-success-text, var(--accent)) 14%, transparent); }
 
 /* ---------- Record pages drawn from a layout (src/components/LayoutRecordPages.tsx) ---------- */
-.lrp { display: grid; gap: 14px; min-width: 0; }
+.lrp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .lrp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .lrp-pages, .lrp-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
 .lrp-pg, .lrp-tab { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 9px; cursor: pointer; }

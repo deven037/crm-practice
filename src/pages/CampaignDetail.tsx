@@ -18,6 +18,7 @@ import {
 } from './campaigns/campaignLogic';
 import { CampaignStatusPill, ChannelBadge, ChannelChip, GoalRing, hue } from './campaigns/campaignBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 type Stage = 'Leads' | 'Reached' | 'Deals' | 'Won';
 const STEPS = ['Planned', 'Active', 'Completed'];
@@ -148,7 +149,7 @@ export function CampaignDetail() {
     setBusy(true);
     try {
       // The server unlinks the campaign's leads and deals; the records stay.
-      await removeMany('campaigns', [c.id]);
+      await removeMany('campaigns', [c.id], 'DELETE');
       removeViews([c.id]);
       toast.push('success', `Campaign "${c.name}" deleted.${hasDependents ? ` ${plural(s.leads.length, 'lead')} and ${plural(s.deals.length, 'deal')} unlinked.` : ''}`);
       navigate('/campaigns');
@@ -357,11 +358,9 @@ export function CampaignDetail() {
             </>
           }
         >
-          {!hasDependents ? (
-            <p>This cannot be undone.</p>
-          ) : (
+          <DeleteImpactNote module="campaigns" id={c.id} />
+          {hasDependents && (
             <>
-              <p>{plural(s.leads.length, 'lead')} and {plural(s.deals.length, 'deal')} keep their records but lose the link to this campaign. This cannot be undone.</p>
               <div className="field">
                 <label className="field-label" htmlFor="campaign-delete-confirm">Type the campaign name to confirm</label>
                 <input id="campaign-delete-confirm" className="input" data-testid="delete-confirm-input" placeholder={c.name} value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />

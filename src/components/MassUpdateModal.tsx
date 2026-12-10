@@ -25,9 +25,12 @@ export function MassUpdateModal({ fields, count, onClose, onApply }: MassUpdateM
   const apply = async () => {
     if (!field || !value) return;
     setBusy(true);
-    await onApply(fieldKey, value);
-    setBusy(false);
-    onClose();
+    try {
+      await onApply(fieldKey, value);
+    } finally {
+      setBusy(false);
+      onClose();
+    }
   };
 
   return (
