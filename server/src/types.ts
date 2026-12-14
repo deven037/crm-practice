@@ -1128,3 +1128,42 @@ export interface DsRun {
   fetchedAt?: string;
   completedAt?: string;
 }
+
+// ---- Saved views (Phase 4): named list views per module, kept in bank settings ----
+
+export interface SavedViewCond { f: string; op: string; v: string | string[] }
+export interface SavedViewBody {
+  mod: string;
+  name: string;
+  desc: string;
+  /** Layout names; empty = every layout. Records made with another layout are left out. */
+  layouts: string[];
+  /** page = the module's own look, table = the columns picked here, board = columns by a picklist. */
+  show: 'page' | 'table' | 'board';
+  group: string;
+  logic: 'all' | 'any' | 'custom';
+  custom: string;
+  conds: SavedViewCond[];
+  cols: string[];
+  sort: { f: string; dir: 'asc' | 'desc' };
+  then: { f: string; dir: 'asc' | 'desc' };
+  totals: string[];
+  share: { mode: 'me' | 'some' | 'all'; roles: string[]; branches: string[]; isDefault: boolean };
+}
+export interface SavedView extends SavedViewBody {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+/** One person's choices (id user-<userId>), or the bank's (id bank: standard views hidden from roles). */
+export interface ViewPrefs {
+  id: string;
+  /** Module → the view it opens on. */
+  defaults: Record<string, string>;
+  /** View id → when this person last opened it. */
+  used: Record<string, string>;
+  /** Standard view id → role ids it is hidden from (bank doc only). */
+  stdHidden: Record<string, string[]>;
+}

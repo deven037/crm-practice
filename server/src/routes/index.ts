@@ -12,6 +12,7 @@ import { campaignsRouter } from './campaigns.js';
 import { quotesRouter, quoteSettingsRouter } from './quotes.js';
 import { dashboardRouter } from './dashboard.js';
 import { cardsRouter } from './cards.js';
+import { viewsRouter } from './views.js';
 import { usersRouter } from './users.js';
 import { tasksRouter } from './tasks.js';
 import { activitiesRouter } from './activities.js';
@@ -68,6 +69,7 @@ apiRouter.use('/slaConfigs', slaConfigsRouter);
 apiRouter.use('/quoteSettings', quoteSettingsRouter);
 apiRouter.use('/dashboard', dashboardRouter);
 apiRouter.use('/cards', cardsRouter);
+apiRouter.use('/views', viewsRouter);
 // 3.0 layout routes first: they replace the 2.x DELETE and add pages, versions and Choose a layout.
 apiRouter.use('/pageLayouts', layoutStudioRouter);
 apiRouter.use('/pageLayouts', pageLayoutsRouter);
