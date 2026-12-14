@@ -265,7 +265,7 @@ Grouped by priority. Group A is part of 3.0; B and C follow in order unless you 
 - Maker-checker approvals: a second person approves sensitive changes (large deals, quote discounts, deletions).
 - Documents: attach files to any record (stored in Postgres, size limited).
 - Notes with @mentions, and in-app notifications.
-- Saved views and filters per user, shareable with the team.
+- **Saved views** (owner decisions 2026-12-14, design `design/v3/saved-views.html`): a views dropdown and a ⋯ menu above every module list (Leads, Contacts, Accounts, Deals, Products, Tickets, Quotes, Campaigns, Tasks, Activity), a Views page with a module switch, and a New / Edit view form with layouts, conditions (all, any or custom logic), columns, sort, totals and sharing. Everyone keeps private views; managers and admins share with roles and branches; only admins share with the whole bank. Three standard views per module can be copied and hidden from roles but not changed.
 - Import wizard (CSV with column mapping and duplicate check) and export.
 - Recycle bin: restore deleted records for 30 days.
 - Full audit trail: who changed what, when, old and new value.

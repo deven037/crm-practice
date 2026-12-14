@@ -98,9 +98,9 @@ a.sv-bc:hover { border-color: var(--bank-soft-line); transform: translateY(-1px)
 .sv-empty b { color: var(--text); }
 
 /* Views page */
-.sv-tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; border-bottom: 1px solid var(--border); }
-.sv-tab { flex: none; padding: 10px 14px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -3px; cursor: pointer; }
-.sv-tab[aria-selected="true"] { color: var(--bank-ink); border-bottom-color: var(--bank-ink); }
+.sv-tabs { display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; margin-bottom: 14px; border-bottom: 1px solid var(--border); scrollbar-width: thin; }
+.sv-tab { flex: none; padding: 10px 14px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--text-muted); box-shadow: inset 0 -2px 0 transparent; cursor: pointer; }
+.sv-tab[aria-selected="true"] { color: var(--bank-ink); box-shadow: inset 0 -2px 0 var(--bank-ink); }
 .sv-tab:hover { color: var(--text); }
 .sv-vtabs { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .sv-vtabs .sv-qs { width: min(280px, 100%); }
@@ -151,6 +151,12 @@ a.sv-bc:hover { border-color: var(--bank-soft-line); transform: translateY(-1px)
 .sv-probs ul { margin: 4px 0 0; padding-left: 18px; }
 .sv-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
 .sv-foot .sv-hint { margin-right: auto; }
+/* Room for the floating Feedback button, so it never sits over Save. */
+@media (min-width: 781px) { .sv-foot { padding-right: 150px; } }
+/* On phones the bottom tab bar and the Feedback button sit at the foot of the screen: keep Save above both. */
+@media (max-width: 780px) { .sv-foot { bottom: 148px; } }
+.sv-table td a { text-decoration: none; }
+.sv-table td a:hover { text-decoration: underline; }
 
 @container (max-width: 960px) { .sv-form { grid-template-columns: minmax(0, 1fr); } .sv-prev { position: static; } }
 @container (max-width: 640px) {

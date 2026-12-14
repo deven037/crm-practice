@@ -230,6 +230,7 @@ export interface Ctx { me: Me; team: string[] }
 export function testCond(mod: ViewModule, fields: VField[], c: Cond, r: Rec, ctx: Ctx): boolean {
   const f = fieldIn(fields, c.f);
   if (!f) return true; // a removed field no longer narrows the list
+  if (needsValue(c)) return true; // nor does a condition still waiting for its value
   const v = cellValue(mod, f, r, c.f);
   const vals = Array.isArray(c.v) ? c.v : [c.v];
   const text = (Array.isArray(v) ? v.join(', ') : String(v ?? '')).toLowerCase();

@@ -71,8 +71,9 @@ describe('conditions', () => {
     expect(t({ f: 'createdAt', op: 'before', v: inDays(-5) }, 'l2')).toBe(true);
     expect(t({ f: 'layoutName', op: 'in', v: ['Standard'] }, 'l2')).toBe(true);
   });
-  it('lets a removed field narrow nothing and says so', () => {
+  it('lets a removed field or a condition without a value narrow nothing', () => {
     expect(t({ f: 'cf.gone', op: 'in', v: ['x'] })).toBe(true);
+    expect(t({ f: 'status', op: 'in', v: [] }, 'l2')).toBe(true);
     expect(condText(f(), { f: 'cf.gone', op: 'in', v: ['x'] })).toBe('Field removed');
     expect(condText(f(), { f: 'value', op: 'btw', v: ['1', '2'] })).toBe('Value is between 1 and 2');
     expect(condText(f(), { f: 'ownerId', op: 'in', v: ['u2'] })).toBe('Owner is any of Priya Shah');
