@@ -22,6 +22,8 @@ import { CommitInput, Dialog, Switch } from './setupBits';
 import { kindOf, moduleName, plural, STAGE_FIELD, stagesOf, when } from './setupLogic';
 import * as M from './layoutEditorLogic';
 import { LayoutRules } from './LayoutRules';
+import { CardView } from '../cards/CardView';
+import { isCardKind, liveCard } from '../cards/cardLogic';
 import type { FieldInfo, LCard, LField, LPage, LTab } from './layoutEditorLogic';
 
 interface Layout {
@@ -522,6 +524,7 @@ export function LayoutEditor() {
             ))}
           </div>
           <span className="hint">Drag a card onto the page, or click it to add it at the end. Drag its edges to size it.</span>
+          <Link className="link" style={{ fontSize: 12.5 }} to="/setup/cards" target="_blank" rel="noreferrer" data-testid="layout-cards-link"><ExternalLink size={12} aria-hidden="true" /> Make or change cards in Setup › Cards</Link>
         </>)}
       </aside>
     );
@@ -586,6 +589,16 @@ export function LayoutEditor() {
     if (c.kind === 'history') {
       const lines: [string, string][] = [['Last changed', String(s?.updatedAt ?? '')], [`${singular(module).replace(/^./, (x) => x.toUpperCase())} created`, String(s?.createdAt ?? '')]];
       return <div className="hl">{lines.map(([t, d]) => <div key={t}><i /><span>{t}</span><span className="mono">{d ? when(d) : ''}</span></div>)}</div>;
+    }
+    if (isCardKind(c.kind)) {
+      const bc = liveCard(c.kind);
+      if (!bc) return <div className="muted" style={{ fontSize: 12.5 }}>This card was deleted in Setup › Cards. Take it off the page.</div>;
+      return (
+        <div className="lye-bank">
+          <CardView card={bc} ctx={{ record: s as never, module, me: { id: '', role: 'rep', roleId: asRole || 'role-admin', branchId: null } }} ghost />
+          <Link className="link" to={`/setup/cards/${bc.id}`} target="_blank" rel="noreferrer" onPointerDown={(e) => e.stopPropagation()}><ExternalLink size={12} aria-hidden="true" /> Edit in Setup › Cards</Link>
+        </div>
+      );
     }
     const kind = M.cardLibrary(module).find((x) => x.kind === c.kind);
     return <div className="ph">{kind?.text ?? 'Shows the related records'}<span style={{ width: '80%' }} /><span style={{ width: '60%' }} /></div>;

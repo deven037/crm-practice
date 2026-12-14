@@ -3,6 +3,7 @@
 // on boot and by POST /api/reset.
 import { DEFAULT_SLA_RULES, duesFor } from './sla.js';
 import { withSystemLists } from './systemLists.js';
+import { starterCards } from './cardSchema.js';
 import {
   Account,
   Activity,
@@ -1035,5 +1036,7 @@ export function buildSeedData() {
     audit: [
       { id: 'audit-1', user: 'Alex Admin', action: 'seed', detail: 'Database seeded with sample data', when: new Date().toISOString() },
     ] as { id: string; user: string; action: string; detail: string; when: string }[],
+    // Ready-made cards (Card Builder); no rand() calls, so the seeded records stay the same.
+    cardDefs: starterCards(),
   };
 }

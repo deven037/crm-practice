@@ -5,6 +5,7 @@
  */
 import type { CustomFieldModule, FieldAccess } from '../../types';
 import { newSetupId, STAGE_FIELD } from './setupLogic';
+import { isCardKind, liveCard, liveCards, TYPES } from '../cards/cardLogic';
 import { bankLocale, bankMoney } from '../../bankFormat';
 
 export interface LField { key: string; required?: boolean; readOnly?: boolean; help?: string; showWhen?: { field: string; values: string[] } | null }
@@ -51,7 +52,7 @@ export function fieldInfos(
 
 /* ---------- the card library (the same idea in every module) ---------- */
 
-export interface CardKind { kind: string; name: string; icon: string; text: string; fields?: boolean; many?: boolean }
+export interface CardKind { kind: string; name: string; icon: string; text: string; fields?: boolean; many?: boolean; /** Made in Setup › Cards. */ bank?: boolean }
 const RELATED: Partial<Record<CustomFieldModule, [string, string][]>> = {
   leads: [['activity', 'Activity'], ['tasks', 'Tasks']],
   contacts: [['deals', 'Deals'], ['tickets', 'Tickets'], ['activity', 'Activity']],
@@ -73,9 +74,12 @@ export function cardLibrary(module: CustomFieldModule): CardKind[] {
     { kind: 'notes', name: 'Notes', icon: 'note', text: 'Notes people write on the record' },
     { kind: 'files', name: 'Documents', icon: 'file', text: 'Files attached to the record' },
     { kind: 'history', name: 'History', icon: 'history', text: 'Every change, newest first' },
+    // Cards the bank made in Setup › Cards for this module, once published.
+    ...liveCards().filter((c) => c.place === 'record' && c.module === module).map((c) => ({ kind: c.kind, name: c.name, icon: c.icon, text: c.description || TYPES[c.type].text, bank: true })),
   ];
 }
-export const cardName = (module: CustomFieldModule, kind: string) => cardLibrary(module).find((c) => c.kind === kind)?.name ?? kind.replace(/^related:/, '');
+export const cardName = (module: CustomFieldModule, kind: string) =>
+  cardLibrary(module).find((c) => c.kind === kind)?.name ?? (isCardKind(kind) ? 'Deleted card' : kind.replace(/^related:/, ''));
 
 /* ---------- reading the model ---------- */
 
@@ -205,7 +209,7 @@ export function setFieldSetting(pages: LPage[], pageId: string, key: string, pat
 }
 
 export function addCard(pages: LPage[], pageId: string, tabId: string, kind: string, beforeId: string | null = null): { pages: LPage[]; cardId: string } {
-  const card: LCard = { id: newSetupId('card'), kind, w: kind === 'details' || kind === 'stage' || kind === 'history' ? 12 : 6, h: kind === 'stage' ? 2 : 3, ...(kind === 'details' ? { fields: [] } : {}) };
+  const card: LCard = { id: newSetupId('card'), kind, w: isCardKind(kind) ? liveCard(kind)?.size ?? 6 : kind === 'details' || kind === 'stage' || kind === 'history' ? 12 : 6, h: kind === 'stage' ? 2 : 3, ...(kind === 'details' ? { fields: [] } : {}) };
   const next = change(pages, (ps) => {
     const tab = pageById(ps, pageId)?.tabs.find((t) => t.id === tabId);
     if (!tab) return;

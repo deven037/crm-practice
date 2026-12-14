@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase, type Db } from '../src/pg.js';
 import { migrate, readMigrations } from '../src/migrate.js';
+import { starterCards } from '../src/cardSchema.js';
 
 // The tables of the approved design (design/v3/database.html).
 const TABLES = [
@@ -56,6 +57,20 @@ for (const [engine, url] of engines) {
       assert.deepEqual(rows.map((r) => Number(r.version)), readMigrations().map((m) => m.version));
       assert.equal(rows[0].name, 'tables');
       assert.deepEqual(await migrate(db), []);
+    });
+
+    it('007 gives every bank that already exists the ready-made cards, once', async () => {
+      const sql = readMigrations().find((m) => m.version === 7)!.sql;
+      await db.query(sql);
+      await db.query(sql);
+      const { rows } = await db.query(`SELECT bank_id, id, data FROM bank_settings WHERE kind = 'cardDefs' ORDER BY bank_id, id`);
+      const starters = starterCards().map((c) => c.id).sort();
+      for (const bank of ['bank-a', 'bank-b']) assert.deepEqual(rows.filter((r) => r.bank_id === bank).map((r) => r.id), starters);
+      const held = rows.find((r) => r.id === 'card-products-held')!;
+      const data = (typeof held.data === 'string' ? JSON.parse(held.data) : held.data) as { published: { name: string }; version: number };
+      assert.equal(data.published.name, 'Products held');
+      assert.equal(data.version, 1);
+      await db.query(`DELETE FROM bank_settings WHERE kind = 'cardDefs'`);
     });
 
     it('creates every table of the design, and no old records table', async () => {

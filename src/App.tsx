@@ -63,6 +63,8 @@ import { RecycleBin } from './pages/setup/RecycleBin';
 import { Layouts } from './pages/setup/Layouts';
 import { Approvals } from './pages/Approvals';
 import { LayoutEditor } from './pages/setup/LayoutEditor';
+import { SetupCards } from './pages/cards/SetupCards';
+import { CardEditor } from './pages/cards/CardEditor';
 import { AutoFlowDesigner } from './pages/AutoFlowDesigner';
 import { AutoFlowList } from './pages/AutoFlowList';
 import { AutoFlowIntakeForm } from './pages/AutoFlowIntakeForm';
@@ -183,6 +185,8 @@ export function App() {
               <Route path="fields/:module" element={<Workbench />} />
               <Route path="picklists" element={<Picklists />} />
               <Route path="picklists/:id" element={<Picklists />} />
+              <Route path="cards" element={<SetupCards />} />
+              <Route path="cards/:id" element={<CardEditor />} />
               <Route path="rules" element={<Rules />} />
               <Route path="rules/:module" element={<ModuleRules />} />
               <Route path="rules/:module/new" element={<RuleEditor />} />

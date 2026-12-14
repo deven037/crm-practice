@@ -18,13 +18,15 @@ import { isOpenTicket } from './tickets/ticketLogic';
 import { dsApi, Pin } from './dataStudio/dsApi';
 import { PinnedCharts } from './dataStudio/PinnedCharts';
 import {
-  bandRows, buckets, CARD_MIN, CARD_TITLES, CardId, cleanLayout, dayAgenda, DAY, defaultScope, inScope, monthOutcome, monthSeries, moveCard, nearBreach,
+  bandRows, bankCardOf, buckets, cardAllowed, CardId, cleanLayout, minOf, titleOf, dayAgenda, DAY, defaultScope, inScope, monthOutcome, monthSeries, moveCard, nearBreach,
   NeedItem, needsFor, notSnoozed, periodPair, RANGES, resized, rowsForHeight, Scope, SNOOZE_MS, stageRiver, startOfDay, teamRows, waffle,
 } from './dashboard/dashLogic';
 import {
   CardHead, ClosingList, DayList, Delta, Feed, GetStarted, MonthChart, MonthFigures, NeedsCard, PulseCard, PulseTile, River, TeamTable, Unavailable, Waffle,
 } from './dashboard/dashCards';
 import { bankLocale } from '../bankFormat';
+import { CardView } from './cards/CardView';
+import { evaluate, liveCards } from './cards/cardLogic';
 
 const LOAD_TIMEOUT_MS = 10_000;
 type DataKey = 'leads' | 'deals' | 'tasks' | 'tickets' | 'activities' | 'meetings' | 'quotes' | 'campaigns';
@@ -279,7 +281,7 @@ export function Dashboard() {
   const onAuto = useCallback((id: string, rows: number) => setAuto((a) => (a[id] === rows ? a : { ...a, [id]: rows })), []);
   const narrowGrid = gridWidth > 0 && gridWidth <= 720;
   const bands = bandRows(cards, auto, narrowGrid);
-  const rowsOf = (c: DashboardCard) => bands[c.id] ?? c.rows ?? Math.max(CARD_MIN[c.id as CardId]?.[1] ?? 1, auto[c.id] ?? 1);
+  const rowsOf = (c: DashboardCard) => bands[c.id] ?? c.rows ?? Math.max(minOf(c.id)[1], auto[c.id] ?? 1);
   const colStep = gridWidth > 0 ? (gridWidth - 11 * 14) / 12 + 14 : 80;
 
   // Pointer drags: moving a whole card, or sizing it from an edge or the corner. Window listeners keep the drag
@@ -329,7 +331,7 @@ export function Dashboard() {
     document.body.classList.add('db-dragging');
   };
   const sizeKeys = (c: DashboardCard) => (e: ReactKeyboardEvent) => {
-    const [minC, minR] = CARD_MIN[c.id as CardId] ?? [1, 1];
+    const [minC, minR] = minOf(c.id);
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setCard(c.id, { span: Math.max(minC, Math.min(12, c.span + (e.key === 'ArrowRight' ? 1 : -1))) }); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setCard(c.id, { rows: Math.max(minR, Math.min(80, rowsOf(c) + (e.key === 'ArrowDown' ? 1 : -1))) }); }
   };
@@ -361,8 +363,8 @@ export function Dashboard() {
     <span className="db-ctl">
       <span className="db-sz" title="Width in columns of 12, height in rows">{narrowGrid ? 'Full width' : `${c.span}/12`} · {rowsOf(c)} rows</span>
       <button type="button" disabled={c.rows === null} onClick={() => setCard(c.id, { rows: null })} title="Make the height follow the content">Fit</button>
-      <button type="button" onClick={() => setCard(c.id, { hidden: true })} aria-label={`Hide ${CARD_TITLES[c.id as CardId]}`} data-testid={`dash-hide-${c.id}`}><EyeOff size={14} aria-hidden="true" /></button>
-      <span className="db-hdl" tabIndex={0} role="button" aria-label={`Move ${CARD_TITLES[c.id as CardId]}: arrow keys move it earlier or later`} onKeyDown={moveKeys(c)}><GripVertical size={16} aria-hidden="true" /></span>
+      <button type="button" onClick={() => setCard(c.id, { hidden: true })} aria-label={`Hide ${titleOf(c.id)}`} data-testid={`dash-hide-${c.id}`}><EyeOff size={14} aria-hidden="true" /></button>
+      <span className="db-hdl" tabIndex={0} role="button" aria-label={`Move ${titleOf(c.id)}: arrow keys move it earlier or later`} onKeyDown={moveKeys(c)}><GripVertical size={16} aria-hidden="true" /></span>
     </span>
   );
 
@@ -466,14 +468,25 @@ export function Dashboard() {
             <div className="db-wb">{isFailed('activities') ? <Unavailable what="activities" onRetry={retryOne('activities')} /> : <Feed activities={activities} />}</div>
           </>
         );
-      default:
-        return null;
+      default: {
+        // A card made in Setup › Cards, worked out from the records in this view.
+        const bc = bankCardOf(c.id);
+        return bc ? <CardView card={bc} ctx={{ module: null, scope, me: user }} ghost={edit} extra={controls(c)} testId={`dash-card-${bc.id}`} /> : null;
+      }
     }
   };
 
   // The Data Studio card shows only when the person has pinned a chart.
-  const offered = (c: DashboardCard) => c.id !== 'studio' || pins.length > 0;
+  // A bank card shows to the roles and branches it is set for; one with nothing to show steps aside outside Customise.
+  const offered = (c: DashboardCard) => {
+    if (c.id === 'studio') return pins.length > 0;
+    const bc = bankCardOf(c.id);
+    return !bc || cardAllowed(c.id, user);
+  };
+  const shows = (c: DashboardCard) => { const bc = bankCardOf(c.id); return !bc || edit || evaluate(bc, { module: null, scope, me: user }).hidden === undefined; };
   const hidden = cards.filter((c) => c.hidden && offered(c));
+  // Dashboard cards the bank made in Setup › Cards that this person may add.
+  const addable = liveCards().filter((x) => x.place === 'dashboard' && !cards.some((c) => c.id === x.kind) && cardAllowed(x.kind, user));
   return (
     <div className="db3" data-testid="dashboard-page">
       <div className="db-brief">
@@ -503,9 +516,10 @@ export function Dashboard() {
           <span>Grab a card anywhere to move it. Drag its right edge, bottom edge or corner to make it any size; double-click the corner to fit the content. Saved for you on every device.</span>
           <button type="button" className="btn" onClick={resetLayout}>Reset to the {bankLayout ? 'bank’s' : 'standard'} layout</button>
           {user?.role === 'admin' && <button type="button" className="btn" onClick={makeBankLayout} data-testid="dashboard-bank-layout">Make this the bank’s layout</button>}
-          {hidden.length > 0 && (
-            <div className="db-tray"><span className="db-lab">Add back</span>
-              {hidden.map((c) => <button key={c.id} type="button" className="db-add" onClick={() => setCard(c.id, { hidden: false })}><Plus size={12} aria-hidden="true" />{CARD_TITLES[c.id as CardId]}</button>)}
+          {(hidden.length > 0 || addable.length > 0) && (
+            <div className="db-tray" data-testid="dashboard-add-card"><span className="db-lab">Add a card</span>
+              {addable.map((x) => <button key={x.kind} type="button" className="db-add" data-testid={`dash-add-${x.id}`} onClick={() => setCards([...cards, { id: x.kind, span: x.size, rows: null, hidden: false }])}><Plus size={12} aria-hidden="true" />{x.name}</button>)}
+              {hidden.map((c) => <button key={c.id} type="button" className="db-add" onClick={() => setCard(c.id, { hidden: false })}><Plus size={12} aria-hidden="true" />{titleOf(c.id)}</button>)}
             </div>
           )}
         </div>
@@ -528,8 +542,8 @@ export function Dashboard() {
             <div className="dash-unavailable-row">{failed.map((k) => <Unavailable key={k} what={k} onRetry={retryOne(k)} />)}</div>
           )}
           <div className={classNames('db-grid', edit && 'editing')} ref={gridRef}>
-            {cards.filter((c) => !c.hidden && offered(c)).map((c, i) => (
-              <CardFrame key={c.id} card={c} rows={rowsOf(c)} index={i} edit={edit} lifted={dragId === c.id} bare={c.id === 'pulse'} onAuto={onAuto}
+            {cards.filter((c) => !c.hidden && offered(c) && shows(c)).map((c, i) => (
+              <CardFrame key={c.id} card={c} rows={rowsOf(c)} index={i} edit={edit} lifted={dragId === c.id} bare={c.id === 'pulse' || !!bankCardOf(c.id)} onAuto={onAuto}
                 onPointerDown={startMove(c)} onSize={(dir) => startSize(c, dir)} onFit={() => setCard(c.id, { rows: null })} onSizeKeys={sizeKeys(c)}>
                 {body(c)}
               </CardFrame>
@@ -581,7 +595,7 @@ function CardFrame({ card, rows, index, edit, lifted, bare, onAuto, onPointerDow
   }, [card.id, bare, onAuto]);
   return (
     <section className={classNames('db-w', lifted && 'lift')} data-card={card.id} style={{ '--span': card.span, '--rows': rows, animationDelay: `${index * 50}ms` } as CSSProperties}
-      onPointerDown={onPointerDown} aria-label={CARD_TITLES[card.id as CardId]}>
+      onPointerDown={onPointerDown} aria-label={titleOf(card.id)}>
       <div className={classNames(bare ? 'db-bare' : 'db-card')}>
         <div className="db-wi" ref={inner}>{children}</div>
       </div>

@@ -994,3 +994,69 @@ paths:
       responses:
         '200': { description: The saved bank layout. }
         '403': { description: Admins only. }
+  /cards:
+    get:
+      tags: [Cards]
+      summary: Every card made in Setup › Cards, with where each is used (admin)
+      responses:
+        '200': { description: 'Cards { id, draft, published (null until first published), version, versions[] (last 20), usage { layouts[], bankDashboard, dashboards } }. Everyone else gets published cards in /bootstrap as cardDefs.' }
+        '403': { description: Admins only. }
+    post:
+      tags: [Cards]
+      summary: Make a card, in draft (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [draft], properties: { draft: { type: object, description: 'The card: name, place (record or dashboard), module, type, source, filters, columns, metrics, alert, fields, items, timeline, chart, actions, who, when, size, phone.' } } }
+      responses:
+        '201': { description: The new card. }
+  /cards/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Cards]
+      summary: One card (admin)
+      responses:
+        '200': { description: The card with its usage. }
+        '404': { description: No such card. }
+    put:
+      tags: [Cards]
+      summary: Save a card's draft (admin). A published card keeps its place and module.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [draft], properties: { draft: { type: object } } }
+      responses:
+        '200': { description: The card. }
+        '422': { description: 'card_in_use: a published card cannot move to another place or module.' }
+    delete:
+      tags: [Cards]
+      summary: Delete a card (admin). It comes off every layout draft and every dashboard.
+      responses:
+        '204': { description: Deleted. }
+  /cards/{id}/publish:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Cards]
+      summary: Publish the draft as the next version (admin)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { note: { type: string, maxLength: 200 } } }
+      responses:
+        '200': { description: The card, now published. }
+        '422': { description: 'card_problems: details.problems lists { step, message } that block publishing.' }
+  /cards/{id}/rollback:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Cards]
+      summary: Publish an earlier version again, as a new version (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [version], properties: { version: { type: integer } } }
+      responses:
+        '200': { description: The card. }
+        '404': { description: No such version. }
