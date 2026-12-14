@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Harbor Card Builder 3.0</title>
-<meta name="claude:search" content="An interactive design for a CRM card builder, where a bank admin makes reusable record-page cards in six guided steps with a live preview. It shows a card library, a new-card chooser with templates, a step-by-step builder with checks and publishing, and the cards on a contact page seen as different roles. Similar to a dashboard widget or page-component builder.">
+<meta name="claude:search" content="An interactive design for a CRM card builder in Setup, where a bank admin makes reusable cards for record pages or the dashboard in six guided steps with a live preview. It shows the card library, a new-card chooser, the step-by-step builder, placing cards on a page layout by drag and drop, adding cards to a personal dashboard, and the cards on a contact page seen as different roles. Similar to a dashboard widget or page-component builder.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-/* Card Builder (Phase 4, replaces Customer 360). A bank admin makes its own record-page cards in six steps
-   (Basics, Data, Show, Buttons, Who and when, Size and phone) plus Review, with a live preview on a sample record,
-   seen as any role, on desktop or phone. Cards live in a "Cards" tab inside Customise page layout (module 12) and are
-   placed on layouts there. Tokens mirror src/styles/v3.css. */
+/* Card Builder (Phase 4, replaces Customer 360). A bank admin makes its own cards in Setup › Cards, in six steps
+   (Basics, Data, Show, Buttons, Who and when, Size and phone) plus Review, with a live preview seen as any role, on
+   desktop or phone. Each card goes either on one module's record pages or on the Dashboard (owner, 14 Dec 2026).
+   Customise page layout (module 12) only places record-page cards; the Dashboard's Customise adds Dashboard cards.
+   Tokens mirror src/styles/v3.css. */
 :root {
   --bank-primary: #1d3a6e; --bank-on: #ffffff; --bank-ink-light: #1d3a6e; --bank-ink-dark: #9db8ee;
   --bank-ink: var(--bank-ink-light);
@@ -416,6 +417,61 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bank
 .dc p { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
 .dc .rec { margin-top: 6px; font-size: 12.5px; color: var(--ok-text); font-weight: 550; display: flex; gap: 6px; align-items: flex-start; }
 
+/* where a card goes */
+.where { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.tt:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.tt:disabled small { color: var(--text-muted); }
+.decided { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--ok-bg); color: var(--ok-text); border: 1px solid color-mix(in srgb, var(--ok-text) 25%, transparent); }
+.decided b { display: block; font-size: 14px; }
+.decided p { font-size: 13px; margin-top: 2px; color: var(--text); }
+
+/* place on a layout */
+.pl { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.plib { padding: 14px; position: sticky; top: 76px; display: grid; gap: 10px; max-height: calc(100vh - 110px); overflow: auto; }
+.plib h4 { font-size: 14px; }
+.plib .find { flex: none; }
+.plg { display: grid; gap: 6px; }
+.pli { display: flex; align-items: center; gap: 9px; padding: 8px 8px 8px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); cursor: grab; transition: border-color var(--fast), transform var(--fast) var(--ease-out); }
+.pli:hover { border-color: var(--bank-soft-line); transform: translateY(-1px); }
+.pli.on { cursor: default; opacity: .6; transform: none; }
+.pli b { font-size: 13px; display: block; }
+.pli small { font-size: 11.5px; color: var(--text-muted); display: block; }
+.pli > span:nth-child(2) { flex: 1; min-width: 0; }
+.canvas { padding: 14px; border-radius: 18px; background: var(--surface-2); border: 1.5px dashed var(--border-strong); transition: border-color var(--fast), background var(--fast); }
+.canvas.over { border-color: var(--bank-ink); background: var(--bank-soft); }
+.cgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
+.tile { position: relative; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); display: grid; gap: 8px; animation: pop var(--base) var(--ease-out); }
+.tile.new { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bank-primary) 24%, transparent), var(--shadow); }
+.tile .th { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tile .th b { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.tile .sk { display: grid; gap: 5px; }
+.tile .sk i { height: 7px; border-radius: 9px; background: var(--surface-3); }
+.tile .tc { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tile .tc .mono { color: var(--text-muted); margin-right: auto; }
+
+/* dashboard */
+.dbh { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.dgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; grid-auto-flow: row dense; align-items: start; }
+.dslot { position: relative; min-width: 0; }
+.dslot.edit > :first-child { outline: 2px dashed var(--bank-soft-line); outline-offset: 3px; }
+.dctl { position: absolute; top: -10px; right: -6px; z-index: 2; display: flex; gap: 4px; }
+.dctl .btn { box-shadow: var(--shadow-lg); }
+.bi .bib { display: grid; gap: 8px; }
+.bi .bib .r { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.bi .bib .r span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bi .big { font-family: var(--font-display); font-size: 28px; font-weight: 650; }
+.spark { display: flex; align-items: flex-end; gap: 4px; height: 52px; }
+.spark i { flex: 1; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--bank-primary) 55%, var(--surface)); }
+.etray { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; margin-bottom: 14px; border-radius: 16px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); }
+.etray .lab { margin-right: 4px; }
+.addl { display: grid; gap: 10px; max-height: min(60vh, 560px); overflow: auto; padding: 2px; }
+.addi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); }
+.addi .lprev { height: 120px; border-radius: 10px; border: 0; padding: 8px; }
+.addi .lprev .cc, .addi .lprev .calert { transform: scale(.9); transform-origin: top left; width: 111%; }
+.addi .mt b { font-size: 14px; display: block; }
+.addi .mt p { font-size: 12.5px; color: var(--text-muted); }
+.dlg.wide { width: min(640px, 100%); }
+
 /* dialog + toast */
 .scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: grid; place-items: center; padding: 16px; animation: fade var(--base); }
 .dlg { width: min(480px, 100%); background: var(--surface); border-radius: 18px; border: 1px solid var(--border); box-shadow: var(--shadow-lg); animation: pop var(--base) var(--ease-spring); }
@@ -436,7 +492,9 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bank
 }
 @container (max-width: 900px) {
   .rgrid > * { grid-column: span 12 !important; }
-  .hero, .c360, .ncols { grid-template-columns: 1fr; }
+  .hero, .c360, .ncols, .pl { grid-template-columns: 1fr; }
+  .plib { position: static; max-height: none; }
+  .dgrid > *, .cgrid > * { grid-column: span 12 !important; }
 }
 @container (max-width: 780px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -451,13 +509,14 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bank
   .stats { grid-template-columns: 1fr 1fr 1fr; }
   .chip-me > span:last-child { display: none; }
   .chip-me { padding: 4px; }
+  .addi { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="deck">
-  <h1>Card Builder <small>Harbor CRM 3.0, Phase 4 design for your review. Banks make their own record-page cards (this replaces Customer 360). Try: open a card from the library, change its data and who sees it, switch the sample customer and "See as", then publish it and look at the contact page.</small></h1>
+  <h1>Card Builder <small>Harbor CRM 3.0, Phase 4 design for your review. Banks make their own cards in Setup › Cards, for record pages or the Dashboard (this replaces Customer 360). Try: make a Dashboard card, publish it, then add it on the Dashboard; or drag a card onto the Retail customer layout and see it on a contact.</small></h1>
   <div class="seg" id="screens" role="group" aria-label="Screen"></div>
   <div class="seg"><button id="themeBtn" aria-pressed="false">Light / dark</button></div>
 </div>
@@ -557,8 +616,18 @@ const SRC = {
   activities: { n: 'Activity on this contact', short: 'Activity', mod: 'Activity', f: { type: ['Type', 'pick', ['Call', 'Meeting', 'Email', 'Visit']], text: ['What happened', 'text'], when: ['When', 'date'], by: ['By', 'user'] } },
   tasks: { n: 'Tasks on this contact', short: 'Tasks', mod: 'Tasks', f: { title: ['Task', 'text'], due: ['Due', 'date'], done: ['Done', 'bool'], owner: ['Owner', 'user'] } },
   acctDeals: { n: "Deals of the contact's account", short: 'Account deals', mod: 'Deals', hops: 2, f: DEALF },
+  /* What a Dashboard card can read: the bank's records in the person's view (My records, My team, Whole bank). */
+  dDeals: { n: 'Deals in view', short: 'Deals', mod: 'Deals', dash: true, f: Object.assign({ contact: ['Customer', 'lookup'] }, DEALF) },
+  dLeads: { n: 'Leads in view', short: 'Leads', mod: 'Leads', dash: true, f: { name: ['Lead', 'text'], contact: ['Customer', 'lookup'], product: ['Product', 'pick', PRODUCTS], status: ['Status', 'pick', ['New', 'Contacted', 'Qualified', 'Converted', 'Lost']], amount: ['Expected amount', 'currency'], created: ['Created', 'date'], owner: ['Owner', 'user'] } },
+  dTickets: { n: 'Tickets in view', short: 'Tickets', mod: 'Tickets', dash: true, f: { subject: ['Subject', 'text'], contact: ['Customer', 'lookup'], status: ['Status', 'pick', ['Open', 'Waiting on bank', 'Resolved']], priority: ['Priority', 'pick', ['Low', 'Medium', 'High']], opened: ['Opened', 'date'], due: ['Due by', 'date'], owner: ['Owner', 'user'] } },
+  dTasks: { n: 'Tasks in view', short: 'Tasks', mod: 'Tasks', dash: true, f: { title: ['Task', 'text'], contact: ['Customer', 'lookup'], due: ['Due', 'date'], done: ['Done', 'bool'], owner: ['Owner', 'user'] } },
 };
-const RELATED = Object.keys(SRC).filter((k) => k !== 'self');
+const RELATED = Object.keys(SRC).filter((k) => k !== 'self' && !SRC[k].dash);
+const DREL = Object.keys(SRC).filter((k) => SRC[k].dash);
+const isDash = (c) => c.place === 'dashboard';
+const relOf = (c) => (isDash(c) ? DREL : RELATED);
+/* Kinds that make sense without one record on the page. */
+const DASH_TYPES = ['list', 'figures', 'alert', 'chart', 'actions'];
 const ft = (src, f) => ((SRC[src] && SRC[src].f[f]) || ['', 'text'])[1];
 const fl = (src, f) => ((SRC[src] && SRC[src].f[f]) || [f])[0];
 /* Field permissions from Setup › Roles. Cards obey them: a hidden field is left out, a masked one shows XXXX1234. */
@@ -589,6 +658,31 @@ const REC = {
     activities: [{ type: 'Call', text: 'Welcome call', when: '2026-12-09', by: 'Kiran Patil' }], tasks: [{ title: 'Book a KYC visit', due: '2026-12-11', done: false, owner: 'Kiran Patil' }], acctDeals: [] },
 };
 const SAMPLES = [['priya', 'Priya Kapoor · 3 products'], ['arjun', 'Arjun Menon · do not contact'], ['fatima', 'Fatima Shaikh · new customer']];
+/* More customers, only for the Dashboard, so its cards have something to count. */
+const MORE = [
+  { name: 'Sunil Rao', owner: 'Rohan Mehta', branch: 'Pune · Baner', deals: [{ name: 'Sunil home loan top-up', product: 'Home loan', stage: 'Sanctioned', amount: 1500000, closed: '', owner: 'Rohan Mehta', rate: 8.75 }, { name: 'Rao family FD', product: 'Fixed deposit', stage: 'Won', amount: 800000, closed: '2026-11-18', owner: 'Rohan Mehta', rate: 7.2 }],
+    leads: [{ name: 'Sunil credit card', product: 'Credit card', status: 'New', amount: 200000, created: '2026-12-08' }], tickets: [{ subject: 'Net banking locked', status: 'Open', priority: 'High', opened: '2026-12-02', due: '2026-12-05', owner: 'Neha Joshi' }],
+    tasks: [{ title: 'Send sanction letter to Sunil', due: '2026-12-10', done: false, owner: 'Rohan Mehta' }] },
+  { name: 'Meera Iyer', owner: 'Kiran Patil', branch: 'Pune · Camp', deals: [{ name: 'Meera gold loan', product: 'Gold loan', stage: 'Won', amount: 420000, closed: '2026-12-01', owner: 'Kiran Patil', rate: 9.4 }, { name: 'Clinic working capital', product: 'Working capital', stage: 'Prospect', amount: 3000000, closed: '', owner: 'Kiran Patil', rate: 0 }],
+    leads: [{ name: 'Meera insurance', product: 'Insurance', status: 'Qualified', amount: 400000, created: '2026-11-30' }], tickets: [{ subject: 'Gold loan receipt missing', status: 'Waiting on bank', priority: 'Medium', opened: '2026-12-04', due: '2026-12-09', owner: 'Neha Joshi' }],
+    tasks: [{ title: 'Renew Meera’s FD', due: '2026-12-28', done: false, owner: 'Kiran Patil' }] },
+  { name: 'Imran Qureshi', owner: 'Anita Rao', branch: 'Mumbai · Fort', deals: [{ name: 'Qureshi car loan', product: 'Car loan', stage: 'Won', amount: 950000, closed: '2026-10-11', owner: 'Anita Rao', rate: 9.1 }],
+    leads: [], tickets: [{ subject: 'Card blocked abroad', status: 'Resolved', priority: 'High', opened: '2026-11-20', due: '2026-11-21', owner: 'Neha Joshi' }],
+    tasks: [{ title: 'Policy renewal call', due: '2027-01-04', done: false, owner: 'Anita Rao' }] },
+];
+/* The Dashboard "record": every row in the person's view. Rohan Mehta is the sample relationship manager in Pune · Baner. */
+const VIEWS = [['mine', 'My records'], ['team', 'My team'], ['bank', 'Whole bank']];
+const DREC = {};
+(function () {
+  const all = [...Object.values(REC), ...MORE];
+  const inView = { mine: (c) => c.owner === 'Rohan Mehta', team: (c) => c.branch.startsWith('Pune'), bank: () => true };
+  const label = { mine: 'your customers', team: 'your team’s customers', bank: 'the whole bank' };
+  VIEWS.forEach(([k]) => {
+    const cs = all.filter(inView[k]);
+    const rows = (key, f) => cs.flatMap((c) => (c[key] || []).map((r) => Object.assign({ contact: c.name }, f ? f(c, r) : {}, r)));
+    DREC[k] = { dash: true, view: k, name: label[k], branch: 'Pune · Baner', dDeals: rows('deals'), dLeads: rows('leads', (c) => ({ owner: c.owner })), dTickets: rows('tickets'), dTasks: rows('tasks') };
+  });
+})();
 
 /* ---------- values ---------- */
 function show(src, f, v, role) {
@@ -689,19 +783,20 @@ const ICONS = ['box', 'star', 'chart', 'pie', 'warn', 'lock', 'shield', 'ticket'
 const COLORS = ['#1d3a6e', '#2f6fe0', '#0f97a8', '#1f9d63', '#c77700', '#d9467a', '#a12626', '#6d4fd6', '#5a6272'];
 const PAL = ['#2f6fe0', '#1f9d63', '#e08a00', '#7a5af0', '#d9467a', '#0f97a8', '#8a94a6'];
 
-function base(type) {
-  return { id: 'new', name: '', desc: '', type, icon: TYPES[type].icon === 'warn' ? 'warn' : TYPES[type].icon === 'list' ? 'box' : TYPES[type].icon, color: '#2f6fe0', module: 'Contacts',
-    source: 'deals', filters: [], columns: ['name', 'product', 'amount'], sort: { f: 'closed', dir: 'desc' }, limit: 5, viewAll: true, empty: 'Nothing here yet.',
-    metrics: type === 'figures' ? [{ label: 'Products held', source: 'deals', conds: [{ f: 'stage', op: 'is', v: 'Won' }], measure: 'count', field: '' }] : [],
-    alert: { scope: 'self', conds: [{ f: 'kycExpiry', op: 'next', v: '30' }], msg: '', tone: 'warn', btn: '' },
+function base(type, place = 'record') {
+  const d = place === 'dashboard';
+  return { id: 'new', name: '', desc: '', type, place, icon: TYPES[type].icon === 'warn' ? 'warn' : TYPES[type].icon === 'list' ? 'box' : TYPES[type].icon, color: '#2f6fe0', module: d ? '' : 'Contacts',
+    source: d ? 'dDeals' : 'deals', filters: [], columns: d ? ['name', 'contact', 'amount'] : ['name', 'product', 'amount'], sort: { f: 'closed', dir: 'desc' }, limit: 5, viewAll: true, empty: 'Nothing here yet.',
+    metrics: type === 'figures' ? [d ? { label: 'Deals won', source: 'dDeals', conds: [{ f: 'stage', op: 'is', v: 'Won' }], measure: 'count', field: '' } : { label: 'Products held', source: 'deals', conds: [{ f: 'stage', op: 'is', v: 'Won' }], measure: 'count', field: '' }] : [],
+    alert: d ? { scope: 'dTickets', conds: [{ f: 'status', op: 'not', v: 'Resolved' }, { f: 'due', op: 'past', v: '' }], msg: '', tone: 'warn', btn: '' } : { scope: 'self', conds: [{ f: 'kycExpiry', op: 'next', v: '30' }], msg: '', tone: 'warn', btn: '' },
     fields: { keys: type === 'fields' ? ['segment', 'branch', 'owner'] : [], cols: 2, hideEmpty: true },
-    actions: type === 'actions' ? [{ label: 'Log a call', kind: 'log', mod: 'Activity', prefill: 'Type = Call', url: '' }] : [],
+    actions: type === 'actions' ? [d ? { label: 'New lead', kind: 'new', mod: 'Leads', prefill: '', url: '' } : { label: 'Log a call', kind: 'log', mod: 'Activity', prefill: 'Type = Call', url: '' }] : [],
     tl: { sources: ['activities', 'tasks', 'tickets'], limit: 6, who: true },
     chart: { group: 'product', measure: 'count', field: 'amount', kind: 'bar' },
     items: type === 'checklist' ? [{ label: 'PAN verified', f: 'panVerified', op: 'yes', v: '' }] : [], progress: true,
     who: { roles: ROLES.map((r) => r[0]), branches: 'all' }, when: null, hideEmpty: false, size: type === 'alert' ? 12 : 6, phone: 'show', v: 0, used: [], state: 'draft' };
 }
-const mk = (type, o) => Object.assign(base(type), o);
+const mk = (type, o) => Object.assign(base(type, o.place), o);
 
 let LIB = [
   mk('alert', { id: 'kyc', name: 'KYC due', desc: "Warns a month before the customer's KYC runs out.", icon: 'shield', color: '#c77700', alert: { scope: 'self', conds: [{ f: 'kycExpiry', op: 'next', v: '30' }], msg: 'KYC runs out on {kycExpiry}. Ask {name} for fresh documents before then.', tone: 'warn', btn: 'Log a call' }, size: 12, v: 1, used: ['Retail customer'], state: 'live' }),
@@ -719,8 +814,17 @@ let LIB = [
   mk('timeline', { id: 'timeline', name: 'Customer timeline', desc: 'Calls, visits, tasks, tickets and deals in one line.', icon: 'history', color: '#5a6272', tl: { sources: ['activities', 'tasks', 'tickets', 'deals'], limit: 6, who: true }, phone: 'collapse', size: 8, v: 1, used: ['Retail customer'], state: 'live' }),
   mk('checklist', { id: 'checklist', name: 'KYC documents', desc: 'What is still missing for full KYC. Hides itself when complete.', icon: 'checksq', color: '#0f97a8', items: [{ label: 'PAN verified', f: 'panVerified', op: 'yes', v: '' }, { label: 'Address proof on file', f: 'addrProof', op: 'yes', v: '' }, { label: 'Photo on file', f: 'photo', op: 'yes', v: '' }, { label: 'Nominee named', f: 'nominee', op: 'filled', v: '' }], hideEmpty: true, size: 4, v: 1, used: ['Retail customer'], state: 'live' }),
   mk('fields', { id: 'profile', name: 'Customer profile', desc: 'Segment, branch, KYC and income in one place.', icon: 'user', color: '#1d3a6e', fields: { keys: ['segment', 'branch', 'owner', 'kycStatus', 'pan', 'income'], cols: 2, hideEmpty: true }, phone: 'collapse', size: 6, v: 2, used: ['Retail customer', 'Business customer'], state: 'live' }),
-  mk('chart', { id: 'book', name: 'Book by product', desc: "Where the customer's money with the bank sits.", icon: 'pie', color: '#2f6fe0', source: 'deals', filters: [{ f: 'stage', op: 'is', v: 'Won' }], chart: { group: 'product', measure: 'sum', field: 'amount', kind: 'donut' }, hideEmpty: true, who: { roles: ['admin', 'bm', 'rm', 'credit'], branches: 'all' }, phone: 'hide', size: 6, v: 1, used: ['Retail customer', 'Business customer'], state: 'live' }),
+  mk('chart', { id: 'book', name: 'Book by product', desc: "Where the customer's money with the bank sits.", icon: 'pie', color: '#2f6fe0', source: 'deals', filters: [{ f: 'stage', op: 'is', v: 'Won' }], chart: { group: 'product', measure: 'sum', field: 'amount', kind: 'donut' }, hideEmpty: true, who: { roles: ['admin', 'bm', 'rm', 'credit'], branches: 'all' }, phone: 'hide', size: 6, v: 1, used: ['Business customer'], state: 'live' }),
   mk('list', { id: 'acctbook', name: 'Business banking', desc: "The deals of the customer's company, for owners and directors.", icon: 'building', color: '#0f97a8', source: 'acctDeals', filters: [], columns: ['name', 'product', 'stage'], sort: { f: 'amount', dir: 'desc' }, limit: 5, empty: 'The company has no deals.', hideEmpty: true, when: { f: 'recordType', op: 'is', v: 'Business owner' }, who: { roles: ['admin', 'bm', 'rm', 'credit'], branches: 'all' }, size: 6, v: 1, used: ['Retail customer'], state: 'live' }),
+  /* Dashboard cards. "used" here means they are on the bank's starting Dashboard. */
+  mk('alert', { place: 'dashboard', module: '', id: 'd-overdue', name: 'Complaints past due', desc: 'Shows while any ticket in view is past its due date and not resolved.', icon: 'ticket', color: '#a12626', alert: { scope: 'dTickets', conds: [{ f: 'status', op: 'not', v: 'Resolved' }, { f: 'due', op: 'past', v: '' }], msg: 'Tickets past their due date: {count}. Call the customers today.', tone: 'danger', btn: 'Open tickets' }, size: 12, v: 2, used: ['Bank layout'], state: 'live' }),
+  mk('figures', { place: 'dashboard', module: '', id: 'd-service', name: 'Service at a glance', desc: 'Open, urgent and overdue tickets in view.', icon: 'ticket', color: '#d9467a', metrics: [
+    { label: 'Open tickets', source: 'dTickets', conds: [{ f: 'status', op: 'not', v: 'Resolved' }], measure: 'count', field: '' },
+    { label: 'High priority', source: 'dTickets', conds: [{ f: 'priority', op: 'is', v: 'High' }, { f: 'status', op: 'not', v: 'Resolved' }], measure: 'count', field: '' },
+    { label: 'Past due', source: 'dTickets', conds: [{ f: 'status', op: 'not', v: 'Resolved' }, { f: 'due', op: 'past', v: '' }], measure: 'count', field: '' }], size: 6, v: 1, used: ['Bank layout'], state: 'live' }),
+  mk('list', { place: 'dashboard', module: '', id: 'd-renew', name: 'Due this month', desc: 'Open tasks due in the next 30 days, soonest first.', icon: 'calendar', color: '#c77700', source: 'dTasks', filters: [{ f: 'done', op: 'no', v: '' }, { f: 'due', op: 'next', v: '30' }], columns: ['title', 'contact', 'due'], sort: { f: 'due', dir: 'asc' }, limit: 5, empty: 'Nothing due in the next 30 days.', size: 6, v: 1, used: [], state: 'live' }),
+  mk('chart', { place: 'dashboard', module: '', id: 'd-book', name: 'Book by product', desc: 'Won business in view, by product.', icon: 'pie', color: '#2f6fe0', source: 'dDeals', filters: [{ f: 'stage', op: 'is', v: 'Won' }], chart: { group: 'product', measure: 'sum', field: 'amount', kind: 'donut' }, empty: 'No won deals in view.', who: { roles: ['admin', 'bm', 'rm', 'credit'], branches: 'all' }, size: 6, v: 1, used: [], state: 'live' }),
+  mk('actions', { place: 'dashboard', module: '', id: 'd-quick', name: 'Start something', desc: 'The forms people open most, from the Dashboard.', icon: 'bolt', color: '#1d3a6e', actions: [{ label: 'New lead', kind: 'new', mod: 'Leads', prefill: '', url: '' }, { label: 'New ticket', kind: 'new', mod: 'Tickets', prefill: '', url: '' }, { label: 'New task', kind: 'new', mod: 'Tasks', prefill: '', url: '' }], size: 6, v: 1, used: [], state: 'live' }),
 ];
 const EXTRA = [
   mk('list', { id: 't-renew', name: 'Renewals due', desc: 'Fixed deposits and policies coming up for renewal.', icon: 'calendar', color: '#c77700', source: 'tasks', filters: [{ f: 'done', op: 'no', v: '' }, { f: 'due', op: 'next', v: '60' }], columns: ['title', 'due', 'owner'], sort: { f: 'due', dir: 'asc' }, empty: 'Nothing due in the next 60 days.' }),
@@ -820,6 +924,11 @@ const BODY = {
   },
 };
 function describe(a, rec) {
+  if (rec.dash) {
+    if (a.kind === 'link') return `Opens ${String(a.url || '').replace(/\{(\w+)\}/g, '')} in a new tab.`;
+    if (a.kind === 'log') return `Opens Log activity; they pick the customer${a.prefill ? `, with ${a.prefill}` : ''}. Nothing is saved until they save.`;
+    return `Opens ${(NEWMODS.find((x) => x[0] === a.mod) || ['', 'New record'])[1]}${a.prefill ? ` with ${a.prefill}` : ''}. Nothing is saved until they save.`;
+  }
   if (a.kind === 'link') return `Opens ${String(a.url || '').replace(/\{(\w+)\}/g, (m, k) => String(rec[k] || '').replace(/\s+/g, ''))} in a new tab.`;
   if (a.kind === 'log') return `Opens Log activity for ${rec.name}${a.prefill ? ` with ${a.prefill}` : ''}. Nothing is saved until they save.`;
   const one = (NEWMODS.find((x) => x[0] === a.mod) || ['', 'New record'])[1];
@@ -829,7 +938,7 @@ function evalCard(c, rec, role, o = {}) {
   const notes = [];
   if (!c.who.roles.includes(role)) return { hidden: `Not for ${roleName(role)}: "Who sees it" leaves this role out.`, notes };
   if (c.who.branches !== 'all' && !c.who.branches.includes(rec.branch)) return { hidden: `Not for ${rec.branch}: the card is set to other branches.`, notes };
-  if (c.when && c.when.f && !test(c.when, rec)) return { hidden: `Shows only when ${condText('self', c.when)}.`, notes };
+  if (!rec.dash && c.when && c.when.f && !test(c.when, rec)) return { hidden: `Shows only when ${condText('self', c.when)}.`, notes };
   if (o.phone && c.phone === 'hide') return { hidden: 'Set to stay off phones.', notes };
   const r = BODY[c.type](c, rec, role, notes);
   if (c.type === 'alert' && !r.on) return { hidden: `Its condition is not true here (${r.why}).`, notes };
@@ -837,7 +946,7 @@ function evalCard(c, rec, role, o = {}) {
   return Object.assign(r, { notes });
 }
 const bestKey = (c, role = 'admin') => ['priya', 'arjun', 'fatima'].find((k) => !evalCard(c, REC[k], role).hidden) || 'priya';
-const bestRec = (c, role) => REC[bestKey(c, role)];
+const bestRec = (c, role) => (isDash(c) ? DREC.bank : REC[bestKey(c, role)]);
 const chip = (c) => `<span class="ci">${ic(c.icon, 15)}</span>`;
 function cardHTML(c, rec, role, o = {}) {
   const r = evalCard(c, rec, role, o);
@@ -845,7 +954,7 @@ function cardHTML(c, rec, role, o = {}) {
   if (r.hidden) return o.ghost ? `<section class="cc ghosted" style="${span}--c:${c.color}"><div class="cc-h">${chip(c)}<b>${esc(c.name || 'Untitled card')}</b></div><div class="cc-b"><div class="cempty">${ic('eyeoff', 15)}<span>${esc(r.hidden)}</span></div></div></section>` : '';
   if (c.type === 'alert') {
     const a = c.alert;
-    return `<div class="calert t-${a.tone}" style="${span}" role="${a.tone === 'danger' ? 'alert' : 'status'}"><span class="ai">${ic(c.icon, 18)}</span><div class="at"><b>${esc(c.name || 'Untitled alert')}</b><span>${r.html}</span></div>${a.btn ? `<button class="btn" data-a="runact" data-t="${esc(`Opens Log activity for ${rec.name}. Nothing is saved until they save.`)}">${esc(a.btn)}</button>` : ''}</div>`;
+    return `<div class="calert t-${a.tone}" style="${span}" role="${a.tone === 'danger' ? 'alert' : 'status'}"><span class="ai">${ic(c.icon, 18)}</span><div class="at"><b>${esc(c.name || 'Untitled alert')}</b><span>${r.html}</span></div>${a.btn ? `<button class="btn" data-a="runact" data-t="${esc(rec.dash ? `Opens ${SRC[a.scope].mod} filtered to ${rec.name} and the alert's conditions.` : `Opens Log activity for ${rec.name}. Nothing is saved until they save.`)}">${esc(a.btn)}</button>` : ''}</div>`;
   }
   const key = c.id + (o.key || '');
   const canCol = o.phone && c.phone === 'collapse';
@@ -866,6 +975,7 @@ function checks(c) {
   const nm = c.name.trim();
   if (!nm) B('Give the card a name.', 'basics');
   else if (LIB.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === nm.toLowerCase())) B(`Another card is already called “${nm}”.`, 'basics');
+  if (isDash(c) && !DASH_TYPES.includes(c.type)) B(`A ${TYPES[c.type].n.toLowerCase()} needs one record, so it can’t go on the Dashboard.`, 'basics');
   if (!c.who.roles.length) B('Nobody can see it: pick at least one role.', 'who');
   if (c.who.branches !== 'all' && !c.who.branches.length) B('Pick at least one branch, or All branches.', 'who');
   const cond = (src, x, step) => { if (needsVal(x)) B(`Fill in the value of “${condText(src, x)}”.`, step); };
@@ -880,7 +990,7 @@ function checks(c) {
     if (!c.alert.conds.some((x) => x.f)) B('Set when the alert shows.', 'data');
     c.alert.conds.forEach((x) => cond(c.alert.scope, x, 'data'));
     if (!c.alert.msg.trim()) B('Write the message the alert shows.', 'show');
-    (c.alert.msg.match(/\{(\w+)\}/g) || []).map((m) => m.slice(1, -1)).filter((k) => !(k in SRC.self.f) && !(k === 'count' && c.alert.scope !== 'self')).forEach((k) => W(`{${k}} is not a field of a contact, so it shows as typed.`, 'show'));
+    (c.alert.msg.match(/\{(\w+)\}/g) || []).map((m) => m.slice(1, -1)).filter((k) => (isDash(c) || !(k in SRC.self.f)) && !(k === 'count' && c.alert.scope !== 'self')).forEach((k) => W(isDash(c) ? `{${k}} can’t be filled in on the Dashboard (there is no one record), so it shows as typed. Use {count}.` : `{${k}} is not a field of a contact, so it shows as typed.`, 'show'));
   }
   if (c.type === 'fields' && !c.fields.keys.length) B('Pick the fields to show.', 'data');
   if (c.type === 'checklist') { if (!c.items.some((x) => x.f)) B('Add at least one item.', 'data'); c.items.forEach((x) => cond('self', x, 'data')); }
@@ -894,18 +1004,19 @@ function checks(c) {
   if (c.type === 'chart' && c.chart.measure === 'sum') used.push([c.source, c.chart.field]);
   if (c.type === 'figures') c.metrics.forEach((m) => m.field && used.push([m.source, m.field]));
   if (c.type === 'fields') c.fields.keys.forEach((f) => used.push(['self', f]));
-  if (c.type === 'alert') (c.alert.msg.match(/\{(\w+)\}/g) || []).forEach((m) => used.push(['self', m.slice(1, -1)]));
+  if (c.type === 'alert' && !isDash(c)) (c.alert.msg.match(/\{(\w+)\}/g) || []).forEach((m) => used.push(['self', m.slice(1, -1)]));
   c.who.roles.forEach((r) => used.forEach(([s, f]) => { const a = acc(s, f, r); if (a) W(`${roleName(r)} ${a === 'hide' ? 'does not see' : 'sees a masked'} ${fl(s, f)}: ${a === 'hide' ? 'it is left out for them' : 'only the last four characters show'}.`, 'who'); }));
   const srcs = [c.source, c.alert.scope, ...c.metrics.map((m) => m.source)];
   if ((['list', 'chart'].includes(c.type) && SRC[c.source].hops) || (c.type === 'figures' && c.metrics.some((m) => SRC[m.source].hops)) || (c.type === 'alert' && SRC[c.alert.scope] && SRC[c.alert.scope].hops)) N("Reads the account's deals: one step further than the contact, still within the 500-record limit.", 'data');
   if (c.type === 'list' && c.limit >= 10 && c.phone === 'show') W('Ten rows is long on a phone. Collapse it on phones?', 'size');
   if (c.type === 'alert' && c.size < 12) N('Alerts read best across the full width.', 'size');
-  N(c.used.length ? `On ${plural(c.used.length, 'layout')} (${c.used.join(', ')}): they show the new version on the next page load.` : 'Not on any layout yet. After publishing, place it from the card library in Customise page layout.', 'review');
+  if (isDash(c)) N(c.used.length ? 'On the bank’s starting Dashboard and on every Dashboard that added it: they show the new version on the next page load.' : 'On no Dashboard yet. After publishing, people add it from + Add card on their Dashboard, if their role may see it.', 'review');
+  else N(c.used.length ? `On ${plural(c.used.length, 'layout')} (${c.used.join(', ')}): they show the new version on the next page load.` : `Not on any layout yet. After publishing, place it from the card library in ${c.module} › Customise page layout.`, 'review');
   return out;
 }
 function summary(c) {
-  const L = [];
-  const fs = (src, cs) => (cs.filter((x) => x.f).length ? ' where ' + cs.filter((x) => x.f).map((x) => condText(src, x)).join(' and ') : '');
+  const L = [['Goes on', isDash(c) ? 'The Dashboard, counting the records in each person’s view (My records, My team or Whole bank).' : `${c.module} record pages, placed on layouts in Customise page layout.`]];
+  const fs =(src, cs) => (cs.filter((x) => x.f).length ? ' where ' + cs.filter((x) => x.f).map((x) => condText(src, x)).join(' and ') : '');
   const T = c.type;
   if (T === 'list') L.push(['Reads', `${SRC[c.source].n}${fs(c.source, c.filters)}, ${c.sort.f ? `${fl(c.source, c.sort.f)} ${c.sort.dir === 'desc' ? 'newest or largest' : 'soonest or smallest'} first` : 'in any order'}, up to ${c.limit}.`], ['Shows', `${c.columns.map((f) => fl(c.source, f)).join(', ') || 'no columns yet'}${c.viewAll ? ', with a link to the full list' : ''}.`]);
   if (T === 'figures') L.push(['Shows', c.metrics.map((m) => `${m.label || 'Untitled'}: ${(MEAS.find((x) => x[0] === m.measure) || ['', ''])[1].toLowerCase()} ${m.measure === 'count' ? SRC[m.source].short.toLowerCase() : fl(m.source, m.field)}${fs(m.source, m.conds)}`).join('; ') + '.']);
@@ -916,14 +1027,23 @@ function summary(c) {
   if (T === 'chart') L.push(['Reads', `${SRC[c.source].n}${fs(c.source, c.filters)}.`], ['Draws', `a ${c.chart.kind} chart of ${c.chart.measure === 'sum' ? fl(c.source, c.chart.field) : 'how many'} by ${fl(c.source, c.chart.group)}.`]);
   if (c.actions.length) L.push(['Buttons', c.actions.map((a) => a.label || 'Untitled').join(', ') + '.']);
   L.push(['Who sees it', `${c.who.roles.length === ROLES.length ? 'Everyone' : c.who.roles.map(roleName).join(', ') || 'Nobody'}${c.who.branches === 'all' ? ', in every branch' : ` in ${c.who.branches.join(', ') || 'no branch'}`}.`]);
-  L.push(['When', `${c.when && c.when.f ? `Only when ${condText('self', c.when)}` : 'On every contact'}${c.type === 'alert' ? ', while its condition is true' : c.hideEmpty ? (c.type === 'checklist' ? ', until everything is done' : ', unless it has nothing to show') : ''}.`]);
+  L.push(['When', `${isDash(c) ? 'Whenever someone has it on their Dashboard' : c.when && c.when.f ? `Only when ${condText('self', c.when)}` : 'On every contact'}${c.type === 'alert' ? ', while its condition is true' : c.hideEmpty ? (c.type === 'checklist' ? ', until everything is done' : ', unless it has nothing to show') : ''}.`]);
   L.push(['Size', `${c.size} of 12 columns; on phones ${({ show: 'in full', collapse: 'folded until tapped', hide: 'not shown' })[c.phone]}.`]);
   return L;
 }
 
 /* ---------- state ---------- */
-const S = { screen: 'overview', lt: 'all', lq: '', card: clone(LIB[3]), step: 'basics', dirty: false, ps: 'priya', pr: 'rm', pp: false, rs: 'priya', rr: 'rm', rp: false, open: {}, nw: { type: 'list', tpl: 'blank', name: '' }, last: null };
-const SCREENS = [['overview', 'How cards work'], ['library', 'Card library'], ['new', 'New card'], ['builder', 'Card builder'], ['record', 'On a contact page']];
+const S = { screen: 'overview', lt: 'all', lw: 'all', lq: '', card: clone(LIB[3]), step: 'basics', dirty: false, ps: 'priya', pr: 'rm', pp: false, dsc: 'mine', rs: 'priya', rr: 'rm', rp: false, open: {}, nw: { place: 'record', type: 'list', tpl: 'blank', name: '' }, last: null,
+  pq: '', pnew: null,
+  /* the Retail customer layout in Customise page layout: CRM cards (b:) and bank cards from Setup */
+  pl: ['b:details', ...LAYOUT.filter((id) => LIB.find((c) => c.id === id).used.includes('Retail customer')), 'b:notes', 'b:history'],
+  /* the Dashboard: the person's arrangement; CRM cards (b:) and Dashboard cards from Setup */
+  db: { edit: false, role: 'rm', view: 'mine', cards: ['d-overdue', 'b:needs', 'b:month', 'd-service', 'b:pipe', 'b:day', 'b:feed'], hidden: ['b:pulse', 'b:team', 'b:leads', 'b:studio'], fresh: null } };
+const SCREENS = [['overview', 'How cards work'], ['library', 'Setup › Cards'], ['new', 'New card'], ['builder', 'Card builder'], ['place', 'Place on a layout'], ['record', 'On a contact page'], ['dash', 'On the Dashboard']];
+/* The CRM's own cards, which come with every bank. */
+const BUILT_REC = { details: ['Details', 'fields', 8], stage: ['Stage path', 'chart', 12], notes: ['Notes', 'pen', 6], docs: ['Documents', 'file', 6], history: ['History', 'history', 6], related: ['Related lists', 'list', 12] };
+const BUILT_DASH = { needs: ['Needs you', 'warn', 5], month: ['This month', 'chart', 7], pulse: ['Pulse', 'deal', 12], day: ['Your day', 'calendar', 4], pipe: ['Pipeline', 'deal', 8], team: ['Team', 'users', 8], leads: ['Leads', 'star', 4], feed: ['Feed', 'history', 12], studio: ['Data Studio charts', 'pie', 12] };
+const ME = { admin: ['AR', 'Anita Rao · Admin'], bm: ['VS', 'Vikram Shah · Branch manager'], rm: ['RM', 'Rohan Mehta · Relationship manager'], credit: ['SD', 'Sneha Desai · Credit officer'], teller: ['NJ', 'Neha Joshi · Teller'] };
 
 /* ---------- small form helpers ---------- */
 const inp = (k, v, ph = '', extra = '') => `<input data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}" ${extra}>`;
@@ -951,30 +1071,34 @@ const newCond = (src) => { const f = firstOf(src, ['pick']) || Object.keys(SRC[s
 
 /* ---------- builder: one form per step ---------- */
 function stepBasics(c) {
-  return fld('Card name <small>what people see on the card</small>', inp('name', c.name, 'For example: Products held', 'maxlength="40" autocomplete="off"'))
+  const d = isDash(c);
+  return fld('Card name <small>what people see on the card</small>', inp('name', c.name, d ? 'For example: Due this month' : 'For example: Products held', 'maxlength="40" autocomplete="off"'))
     + fld('What it is for <small>only admins see this</small>', `<textarea data-k="desc" placeholder="One line in the card library" maxlength="120">${esc(c.desc)}</textarea>`)
-    + grp('Kind of card', `<div class="picks">${Object.entries(TYPES).map(([k, t]) => `<button class="pk" aria-pressed="${c.type === k}" data-a="settype" data-v="${k}">${ic(t.icon, 15)}${t.n}</button>`).join('')}</div>`, 'Changing the kind keeps the name, look and who sees it, and starts the data and display again.')
+    + grp('Where it goes', segc('place', [['record', `${ic('user', 14)}Record pages`], ['dashboard', `${ic('dashboard', 14)}Dashboard`]], c.place), d ? 'People add it to their own Dashboard from + Add card; an admin can also put it on the bank’s starting Dashboard. It reads the records in each person’s view.' : 'Placed on layouts in that module’s Customise page layout. It reads the record on the page and records linked to it.')
+    + (d ? '' : fld('Module', sel('module', [['Contacts', 'Contacts'], ['Accounts', 'Accounts'], ['Deals', 'Deals'], ['Leads', 'Leads'], ['Tickets', 'Tickets']], c.module), 'The card sits on this module’s record pages. Duplicate a card to use it in another module.'))
+    + grp('Kind of card', `<div class="picks">${Object.entries(TYPES).map(([k, t]) => { const off = d && !DASH_TYPES.includes(k); return `<button class="pk" aria-pressed="${c.type === k}" data-a="settype" data-v="${k}"${off ? ' disabled title="Needs one record, so not on the Dashboard" style="opacity:.45;cursor:not-allowed"' : ''}>${ic(t.icon, 15)}${t.n}</button>`; }).join('')}</div>`, d ? 'Field group, Checklist and Timeline need one record, so they are for record pages only.' : 'Changing the kind keeps the name, look and who sees it, and starts the data and display again.')
     + grp('Icon', `<div class="chips">${ICONS.map((n) => `<button class="icp" aria-pressed="${c.icon === n}" data-a="set" data-k="icon" data-v="${n}" aria-label="${n}">${ic(n, 16)}</button>`).join('')}</div>`)
-    + grp('Colour', `<div class="chips">${COLORS.map((x) => `<button class="sw" style="--c:${x}" aria-pressed="${c.color === x}" data-a="set" data-k="color" data-v="${x}" aria-label="Colour ${x}"></button>`).join('')}</div>`, c.type === 'alert' ? 'An alert takes its colour from its tone (step 3).' : 'The icon chip and accents use it; text keeps its own colours so it stays readable.')
-    + fld('Home module', sel('module', [['Contacts', 'Contacts'], ['Accounts', 'Accounts'], ['Deals', 'Deals'], ['Leads', 'Leads'], ['Tickets', 'Tickets']], c.module), 'The card sits on this module’s record pages and reads its related records. Duplicate a card to use it in another module.');
+    + grp('Colour', `<div class="chips">${COLORS.map((x) => `<button class="sw" style="--c:${x}" aria-pressed="${c.color === x}" data-a="set" data-k="color" data-v="${x}" aria-label="Colour ${x}"></button>`).join('')}</div>`, c.type === 'alert' ? 'An alert takes its colour from its tone (step 3).' : 'The icon chip and accents use it; text keeps its own colours so it stays readable.');
 }
 function stepData(c) {
   const T = c.type;
   if (T === 'list' || T === 'chart') {
     const src = SRC[c.source];
-    return fld('Read from', sel('source', RELATED.map((k) => [k, SRC[k].n + (SRC[k].hops ? ' (two steps away)' : '')]), c.source), src.hops ? 'Two steps away: the card reads the contact’s account, then its deals.' : 'Only records linked to the contact on the page.')
-      + condBlock('filters', c.filters, c.source, c.filters.length ? 'Only records where all of these are true:' : 'Every linked record is included. Add a condition to narrow it.')
+    return fld('Read from', sel('source', relOf(c).map((k) => [k, SRC[k].n + (SRC[k].hops ? ' (two steps away)' : '')]), c.source), isDash(c) ? 'Only records the person looking may open, in the view they pick on the Dashboard: My records, My team or Whole bank.' : src.hops ? 'Two steps away: the card reads the contact’s account, then its deals.' : 'Only records linked to the contact on the page.')
+      + condBlock('filters', c.filters, c.source, c.filters.length ? 'Only records where all of these are true:' : isDash(c) ? 'Every record in view is included. Add a condition to narrow it.' : 'Every linked record is included. Add a condition to narrow it.')
       + (T === 'list' ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:8px;margin-top:14px">${fld('Sort by', sel('sort.f', [['', 'No order'], ...fieldOpts(c.source)], c.sort.f))}${fld('Order', sel('sort.dir', [['desc', 'Newest or largest first'], ['asc', 'Oldest or smallest first']], c.sort.dir))}${fld('Show up to', sel('limit', [[3, '3 rows'], [5, '5 rows'], [10, '10 rows']], c.limit, 'data-n="1"'))}</div>` : '');
   }
   if (T === 'figures') {
-    return `<div class="note">${ic('info', 15)}<span>Each figure counts or adds up records linked to the contact. Up to four; they line up on desktop and wrap on phones.</span></div>`
+    return `<div class="note">${ic('info', 15)}<span>${isDash(c) ? 'Each figure counts or adds up the records in the person’s view.' : 'Each figure counts or adds up records linked to the contact.'} Up to four; they line up on desktop and wrap on phones.</span></div>`
       + c.metrics.map((m, i) => `<div class="sub"><div class="sub-h"><b>Figure ${i + 1}</b><span class="sp"></span>${i ? `<button class="btn ghost sq xs" data-a="mvrow" data-v="metrics.${i}" data-d="-1" aria-label="Move figure ${i + 1} up">${ic('chevup', 14)}</button>` : ''}<button class="btn ghost sq xs" data-a="rmrow" data-v="metrics.${i}" aria-label="Remove figure ${i + 1}">${ic('trash', 14)}</button></div>
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">${fld('Label', inp(`metrics.${i}.label`, m.label, 'For example: Total with us', 'maxlength="24"'))}${fld('From', sel(`metrics.${i}.source`, RELATED.map((k) => [k, SRC[k].short]), m.source))}${fld('Work out', sel(`metrics.${i}.measure`, MEAS, m.measure))}${m.measure === 'count' ? '<span></span>' : fld('Of', sel(`metrics.${i}.field`, [['', 'Choose…'], ...measFields(m.source, m.measure).map(([k, d]) => [k, d[0]])], m.field))}</div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">${fld('Label', inp(`metrics.${i}.label`, m.label, 'For example: Total with us', 'maxlength="24"'))}${fld('From', sel(`metrics.${i}.source`, relOf(c).map((k) => [k, SRC[k].short]), m.source))}${fld('Work out', sel(`metrics.${i}.measure`, MEAS, m.measure))}${m.measure === 'count' ? '<span></span>' : fld('Of', sel(`metrics.${i}.field`, [['', 'Choose…'], ...measFields(m.source, m.measure).map(([k, d]) => [k, d[0]])], m.field))}</div>
         ${condBlock(`metrics.${i}.conds`, m.conds, m.source, m.conds.length ? 'Count only where:' : 'Uses every linked record.')}</div>`).join('')
       + (c.metrics.length < 4 ? `<button class="chip add" data-a="addmetric">${ic('plus', 13)}Add a figure</button>` : '<p class="hint">Four figures is the most a card holds.</p>');
   }
   if (T === 'alert') {
-    return fld('Look at', sel('alert.scope', [['self', 'This contact'], ...RELATED.map((k) => [k, `Any of the ${SRC[k].n.toLowerCase()}`])], c.alert.scope), c.alert.scope === 'self' ? 'The alert shows while all conditions are true for the contact.' : 'The alert shows while at least one linked record meets the conditions. {count} in the message says how many.')
+    if (isDash(c)) return fld('Look at', sel('alert.scope', DREL.map((k) => [k, `Any of the ${SRC[k].n.toLowerCase()}`]), c.alert.scope), 'The alert shows while at least one record in the person’s view meets the conditions. {count} in the message says how many.')
+      + condBlock('alert.conds', c.alert.conds, c.alert.scope, 'Show the alert when:');
+    return fld('Look at', sel('alert.scope', [['self', 'This contact'], ...RELATED.map((k) => [k, `Any of the ${SRC[k].n.toLowerCase()}`])], c.alert.scope), c.alert.scope === 'self' ?'The alert shows while all conditions are true for the contact.' : 'The alert shows while at least one linked record meets the conditions. {count} in the message says how many.')
       + condBlock('alert.conds', c.alert.conds, c.alert.scope, 'Show the alert when:');
   }
   if (T === 'fields') {
@@ -990,7 +1114,7 @@ function stepData(c) {
     return grp('What goes on the timeline', `<div class="picks">${['activities', 'tasks', 'tickets', 'deals', 'leads', 'acctDeals'].map((k) => `<button class="pk" aria-pressed="${c.tl.sources.includes(k)}" data-a="pick" data-k="tl.sources" data-v="${k}"><span class="bx">${c.tl.sources.includes(k) ? ic('check', 11) : ''}</span>${esc(SRC[k].short)}</button>`).join('')}</div>`, 'Each event shows when it happened and, if you like, who did it.')
       + fld('Show the newest', sel('tl.limit', [[4, '4 events'], [6, '6 events'], [8, '8 events'], [12, '12 events']], c.tl.limit, 'data-n="1"'));
   }
-  return `<div class="note">${ic('info', 15)}<span>Quick actions don’t read lists. Their buttons (step 4) open forms already filled in with this contact.</span></div>`;
+  return `<div class="note">${ic('info', 15)}<span>Quick actions don’t read lists. Their buttons (step 4) open forms${isDash(c) ? '' : ' already filled in with this contact'}.</span></div>`;
 }
 function orderChips(k, keys, src) {
   if (keys.length < 2) return '';
@@ -1000,14 +1124,14 @@ function stepShow(c) {
   const T = c.type;
   if (T === 'list') return grp('Columns <small>up to 4, the first is bold</small>', `<div class="picks">${Object.entries(SRC[c.source].f).map(([k, d]) => `<button class="pk" aria-pressed="${c.columns.includes(k)}" data-a="pick" data-k="columns" data-v="${k}" data-max="4"><span class="bx">${c.columns.includes(k) ? ic('check', 11) : ''}</span>${esc(d[0])}${ACCESS[c.source + '.' + k] ? `<small>${ic('lock', 11)}</small>` : ''}</button>`).join('')}</div>${orderChips('columns', c.columns, c.source)}`)
     + fld('When there is nothing to list', inp('empty', c.empty, 'For example: No products yet', 'maxlength="80"'), 'Shown inside the card, unless it hides when empty (step 5).')
-    + grp('Link to the full list', segc('viewAll', [['true', 'Show “View all”'], ['false', 'No link']], String(c.viewAll)), `Opens ${SRC[c.source].mod} already filtered to this contact and these conditions.`);
+    + grp('Link to the full list', segc('viewAll', [['true', 'Show “View all”'], ['false', 'No link']], String(c.viewAll)), `Opens ${SRC[c.source].mod} already filtered to ${isDash(c) ? 'the person’s view' : 'this contact'} and these conditions.`);
   if (T === 'figures') return `<div class="note">${ic('info', 15)}<span>Amounts show short (₹45 L, ₹2.5 Cr); dates show as “3 days ago” with the date under them. Each figure’s label is set in step 2.</span></div>`;
   if (T === 'alert') {
-    const keys = ['name', 'kycExpiry', 'kycStatus', 'segment', 'owner', 'phone'].concat(c.alert.scope === 'self' ? [] : ['count']);
-    return fld('Message', `<textarea data-k="alert.msg" maxlength="160" placeholder="For example: KYC runs out on {kycExpiry}.">${esc(c.alert.msg)}</textarea>`)
+    const keys = isDash(c) ? ['count'] : ['name', 'kycExpiry', 'kycStatus', 'segment', 'owner', 'phone'].concat(c.alert.scope === 'self' ? [] : ['count']);
+    return fld('Message', `<textarea data-k="alert.msg" maxlength="160" placeholder="${isDash(c) ? 'For example: {count} complaints are past their due date.' : 'For example: KYC runs out on {kycExpiry}.'}">${esc(c.alert.msg)}</textarea>`)
       + grp('Put in a value', `<div class="chips">${keys.map((k) => `<button class="chip" data-a="ins" data-v="{${k}}">${esc(k === 'count' ? 'How many' : fl('self', k))}</button>`).join('')}</div>`, 'Values follow field permissions: a masked field stays masked in the message.')
       + grp('Tone', segc('alert.tone', [['info', 'Information'], ['ok', 'Good news'], ['warn', 'Warning'], ['danger', 'Stop']], c.alert.tone), 'Stop alerts are read out by screen readers at once.')
-      + fld('Button <small>optional</small>', inp('alert.btn', c.alert.btn, 'For example: Log a call', 'maxlength="24"'), 'Opens Log activity for the contact.');
+      + fld('Button <small>optional</small>', inp('alert.btn', c.alert.btn, isDash(c) ? 'For example: Open tickets' : 'For example: Log a call', 'maxlength="24"'), isDash(c) ? `Opens ${SRC[c.alert.scope].mod} filtered to the records the alert counts.` : 'Opens Log activity for the contact.');
   }
   if (T === 'fields') return grp('Columns', segc('fields.cols', [[1, 'One'], [2, 'Two'], [3, 'Three']], c.fields.cols, true), 'On a narrow card or a phone the fields fall into one column.')
     + grp('Empty fields', segc('fields.hideEmpty', [['true', 'Leave out'], ['false', 'Show as —']], String(c.fields.hideEmpty)));
@@ -1029,30 +1153,31 @@ function stepActions(c) {
       ${a.kind === 'new' ? fld('Form', sel(`actions.${i}.mod`, NEWMODS, a.mod)) + fld('Also fill in <small>optional</small>', inp(`actions.${i}.prefill`, a.prefill, 'For example: Product = Credit card')) : ''}
       ${a.kind === 'log' ? fld('Fill in', inp(`actions.${i}.prefill`, a.prefill, 'For example: Type = Call')) + '<span></span>' : ''}</div>
       ${a.kind === 'link' ? fld('Link', inp(`actions.${i}.url`, a.url, 'https://wa.me/{phone}'), 'Put a field in braces, for example {phone}. Links open in a new tab.') : ''}
-      <p class="hint">Contact = the contact on the page is always filled in.</p></div>`).join('')
+      <p class="hint">${isDash(c) ? 'The Dashboard has no one customer, so the person picks the customer in the form.' : 'Contact = the contact on the page is always filled in.'}</p></div>`).join('')
     + (c.actions.length < max ? `<button class="chip add" data-a="addact">${ic('plus', 13)}Add a button</button>` : `<p class="hint">${max} buttons is the most ${c.type === 'actions' ? 'a quick actions card' : 'a card header'} holds.</p>`);
 }
 function stepWho(c) {
   const br = c.who.branches;
   return grp('Who sees it', `<div class="chips">${ROLES.map(([k, n]) => `<button class="chip" aria-pressed="${c.who.roles.includes(k)}" data-a="role" data-v="${k}">${c.who.roles.includes(k) ? ic('check', 13) : ''}${n}</button>`).join('')}</div>`, 'Roles from Setup › Roles. A role left out never sees the card, not even an empty space.')
-    + grp('Branches', `${segc('br', [['all', 'All branches'], ['some', 'Only some']], br === 'all' ? 'all' : 'some')}${br === 'all' ? '' : `<div class="chips" style="margin-top:8px">${BRANCHES.map((b) => `<button class="chip" aria-pressed="${br.includes(b)}" data-a="branch" data-v="${esc(b)}">${br.includes(b) ? ic('check', 13) : ''}${esc(b)}</button>`).join('')}</div>`}`, 'Counts the branch of the contact, not of the person looking.')
-    + grp('Show it', `${segc('whenmode', [['always', 'On every contact'], ['when', 'Only when…']], c.when ? 'when' : 'always')}${c.when ? `<div style="margin-top:8px">${condRow('when', c.when, 'self').replace(/data-a="rmrow" data-v="when"/, 'data-a="set" data-k="whenmode" data-v="always"')}</div>` : ''}`, 'For example: only on business owners, or only on Premium customers.')
+    + grp('Branches', `${segc('br', [['all', 'All branches'], ['some', 'Only some']], br === 'all' ? 'all' : 'some')}${br === 'all' ? '' : `<div class="chips" style="margin-top:8px">${BRANCHES.map((b) => `<button class="chip" aria-pressed="${br.includes(b)}" data-a="branch" data-v="${esc(b)}">${br.includes(b) ? ic('check', 13) : ''}${esc(b)}</button>`).join('')}</div>`}`, isDash(c) ? 'Counts the branch of the person looking: only people in these branches can add it.' : 'Counts the branch of the contact, not of the person looking.')
+    + (isDash(c) ? `<div class="note">${ic('dashboard', 15)}<span>Only people whose role and branch are picked here see it in + Add card. If you take a role out later, the card leaves their Dashboard too.</span></div>` : '')
+    + (isDash(c) ? '' : grp('Show it',`${segc('whenmode', [['always', 'On every contact'], ['when', 'Only when…']], c.when ? 'when' : 'always')}${c.when ? `<div style="margin-top:8px">${condRow('when', c.when, 'self').replace(/data-a="rmrow" data-v="when"/, 'data-a="set" data-k="whenmode" data-v="always"')}</div>` : ''}`, 'For example: only on business owners, or only on Premium customers.'))
     + (c.type === 'alert' ? '' : grp(c.type === 'checklist' ? 'When every item is done' : 'When it has nothing to show', segc('hideEmpty', [['false', 'Show it anyway'], ['true', 'Hide the card']], String(c.hideEmpty))))
     + `<div class="note">${ic('shield', 15)}<span>Cards never show more than a person may see. Record access, branch rules and field permissions apply inside every card, so a figure counts only the records that person can open.</span></div>`;
 }
 function stepSize(c) {
-  return grp(`Width on desktop <small>${c.size} of 12 columns</small>`, `<div class="cols12">${Array.from({ length: 12 }, (_, i) => `<button class="${i < c.size ? 'on' : ''}" data-a="set" data-k="size" data-v="${i + 1}" data-n="1" aria-label="${i + 1} of 12 columns" aria-pressed="${c.size === i + 1}">${i + 1}</button>`).join('')}</div>`, 'This is where the card starts; each layout can still make it wider or narrower where it places it.')
+  return grp(`Width on desktop <small>${c.size} of 12 columns</small>`, `<div class="cols12">${Array.from({ length: 12 }, (_, i) => `<button class="${i < c.size ? 'on' : ''}" data-a="set" data-k="size" data-v="${i + 1}" data-n="1" aria-label="${i + 1} of 12 columns" aria-pressed="${c.size === i + 1}">${i + 1}</button>`).join('')}</div>`, isDash(c) ? 'This is where the card starts; each person can still drag its edges on their own Dashboard.' : 'This is where the card starts; each layout can still make it wider or narrower where it places it.')
     + grp('On a phone', segc('phone', [['show', 'In full'], ['collapse', 'Folded, tap to open'], ['hide', 'Not shown']], c.phone), 'Phones show cards one under another, full width, in the layout’s order.')
     + `<div class="note">${ic('monitor', 15)}<span>Light and dark, the bank’s colours and narrow screens are handled for every card: nothing to set.</span></div>`;
 }
 function stepReview(c) {
   const ck = checks(c); const blocks = ck.filter((x) => x[0] === 'block');
   return `<ul class="sum">${summary(c).map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join('')}</ul>`
-    + `<div class="note" style="margin-top:14px">${ic('history', 15)}<span>Publishing makes version ${c.v + 1}. Layouts that use the card pick it up on the next page load; you can roll back to any of the last 20 versions.</span></div>`
+    + `<div class="note" style="margin-top:14px">${ic('history', 15)}<span>Publishing makes version ${c.v + 1}. ${isDash(c) ? 'Dashboards' : 'Layouts'} that use the card pick it up on the next page load; you can roll back to any of the last 20 versions.</span></div>`
     + `<button class="btn pri" data-a="publish"${blocks.length ? ' disabled' : ''}>${ic('check', 15)}${c.v ? `Publish v${c.v + 1}` : 'Publish'}</button>${blocks.length ? `<p class="hint" style="margin-top:8px">${plural(blocks.length, 'thing')} to fix first, listed under Checks.</p>` : ''}`;
 }
 const FORMS = { basics: stepBasics, data: stepData, show: stepShow, actions: stepActions, who: stepWho, size: stepSize, review: stepReview };
-const LEADS = { basics: 'Call it what staff will recognise. The kind decides what the card can do.', data: 'Which records the card reads. It only ever reads; it never copies or changes data.', show: 'What the card looks like on the page.', actions: 'Buttons let staff act without leaving the record.', who: 'Who sees it, on which customers, and what happens when it has nothing to say.', size: 'How much room it starts with, and how it behaves on a phone.', review: 'The card in plain words. Read it once before publishing.' };
+const LEADS = { basics: 'Call it what staff will recognise, and say where it goes. The kind decides what the card can do.', data: 'Which records the card reads. It only ever reads; it never copies or changes data.', show: 'What the card looks like on the page.', actions: 'Buttons let staff act without leaving the record.', who: 'Who sees it, on which customers, and what happens when it has nothing to say.', size: 'How much room it starts with, and how it behaves on a phone.', review: 'The card in plain words. Read it once before publishing.' };
 
 function stepState(c, k) {
   const ck = checks(c).filter((x) => x[2] === k);
@@ -1062,7 +1187,7 @@ function stepState(c, k) {
 function bTop() {
   const c = S.card; const blocks = checks(c).filter((x) => x[0] === 'block').length;
   const st = S.dirty || !c.v ? `<span class="st draft">${c.v ? `DRAFT · changes to v${c.v}` : 'NOT PUBLISHED YET'}</span>` : `<span class="st live">PUBLISHED · v${c.v}</span>`;
-  return `<button class="btn" data-a="go" data-v="library">${ic('back', 15)}Cards</button><span class="ci" style="--c:${c.color}">${ic(c.icon, 15)}</span><h2>${esc(c.name || 'Untitled card')}</h2><span class="pill" style="--c:#5a6272">${TYPES[c.type].n}</span>${st}<span class="sp"></span><span class="muted" style="font-size:12.5px">${c.used.length ? `On ${plural(c.used.length, 'layout')}` : 'On no layout yet'}</span><button class="btn pri" data-a="publish"${blocks ? ' disabled title="Fix the checks first"' : !S.dirty && c.v ? ' disabled title="No changes since it was published"' : ''}>${ic('check', 15)}${c.v ? `Publish v${c.v + 1}` : 'Publish'}</button>`;
+  return `<button class="btn" data-a="go" data-v="library">${ic('back', 15)}Cards</button><span class="ci" style="--c:${c.color}">${ic(c.icon, 15)}</span><h2>${esc(c.name || 'Untitled card')}</h2><span class="pill" style="--c:#5a6272">${TYPES[c.type].n}</span>${st}<span class="pill" style="--c:#2f6fe0">${ic(isDash(c) ? 'dashboard' : 'user', 12)}${isDash(c) ? 'Dashboard' : esc(c.module)}</span><span class="sp"></span><span class="muted" style="font-size:12.5px">${isDash(c) ? (c.used.length ? 'On the bank’s Dashboard' : 'Added from + Add card') : c.used.length ? `On ${plural(c.used.length, 'layout')}` : 'On no layout yet'}</span><button class="btn pri" data-a="publish"${blocks ? ' disabled title="Fix the checks first"' : !S.dirty && c.v ? ' disabled title="No changes since it was published"' : ''}>${ic('check', 15)}${c.v ? `Publish v${c.v + 1}` : 'Publish'}</button>`;
 }
 function bSteps() {
   return STEPS.map(([k, n, s], i) => { const st = stepState(S.card, k); return `<button class="stp ${st}" data-a="step" data-v="${k}"${S.step === k ? ' aria-current="step"' : ''}><span class="n">${st === 'ok' ? ic('check', 13) : st === 'bad' ? '!' : i + 1}</span><span><b>${n}</b><small>${s}</small></span></button>`; }).join('');
@@ -1073,71 +1198,82 @@ function bForm() {
     <div class="bnav">${i ? `<button class="btn" data-a="step" data-v="${STEPS[i - 1][0]}">${ic('back', 15)}${STEPS[i - 1][1]}</button>` : ''}<span class="sp"></span>${i < STEPS.length - 1 ? `<button class="btn pri" data-a="step" data-v="${STEPS[i + 1][0]}">${STEPS[i + 1][1]}${ic('arrow', 15)}</button>` : ''}</div>`;
 }
 function bPrev() {
-  const c = S.card; const rec = REC[S.ps]; const role = S.pr;
+  const c = S.card; const d = isDash(c); const rec = d ? DREC[S.dsc] : REC[S.ps]; const role = S.pr;
   const r = evalCard(c, rec, role, { phone: S.pp });
   const card = cardHTML(c, rec, role, { phone: S.pp, ghost: true, key: 'p', span: S.pp ? 0 : c.size });
   const stage = S.pp ? `<div class="phonef">${card}</div>`
-    : `<div class="pstrip">${card}${c.size < 12 ? `<div class="gh" style="grid-column:span ${12 - c.size}">Other cards on the layout</div>` : ''}</div>`;
+    : `<div class="pstrip">${card}${c.size < 12 ? `<div class="gh" style="grid-column:span ${12 - c.size}">${d ? 'Other Dashboard cards' : 'Other cards on the layout'}</div>` : ''}</div>`;
+  const sample = d ? `<select data-p="dsc" aria-label="View">${VIEWS.map(([k, n]) => `<option value="${k}"${S.dsc === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`
+    : `<select data-p="ps" aria-label="Sample contact">${SAMPLES.map(([k, n]) => `<option value="${k}"${S.ps === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const ck = checks(c);
   const nb = ck.filter((x) => x[0] === 'block').length, nw = ck.filter((x) => x[0] === 'warn').length;
-  return `<section class="card pv" aria-label="Preview"><div class="pv-h"><b>Preview</b><span class="sp"></span><select data-p="ps" aria-label="Sample contact">${SAMPLES.map(([k, n]) => `<option value="${k}"${S.ps === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><select data-p="pr" aria-label="See as role">${ROLES.map(([k, n]) => `<option value="${k}"${S.pr === k ? ' selected' : ''}>As ${esc(n)}</option>`).join('')}</select><div class="seg"><button aria-pressed="${!S.pp}" data-a="pp" data-v="0" aria-label="Desktop">${ic('monitor', 14)}</button><button aria-pressed="${S.pp}" data-a="pp" data-v="1" aria-label="Phone">${ic('phone', 14)}</button></div></div>${stage}
+  return `<section class="card pv" aria-label="Preview"><div class="pv-h"><b>Preview</b><span class="sp"></span>${sample}<select data-p="pr" aria-label="See as role">${ROLES.map(([k, n]) => `<option value="${k}"${S.pr === k ? ' selected' : ''}>As ${esc(n)}</option>`).join('')}</select><div class="seg"><button aria-pressed="${!S.pp}" data-a="pp" data-v="0" aria-label="Desktop">${ic('monitor', 14)}</button><button aria-pressed="${S.pp}" data-a="pp" data-v="1" aria-label="Phone">${ic('phone', 14)}</button></div></div>${stage}
     ${(r.notes || []).length ? `<div class="pnotes">${r.notes.map((n) => `<div>${ic('lock', 13)}<span>${esc(n)}</span></div>`).join('')}</div>` : ''}</section>
     <section class="card chks" aria-label="Checks"><h4>${ic(nb ? 'warn' : 'check', 16)}Checks <span class="muted" style="font-family:var(--font-sans);font-size:12.5px;font-weight:400">${nb ? `${nb} to fix before publishing` : 'nothing blocks publishing'}${nw ? ` · ${plural(nw, 'warning')}` : ''}</span></h4>${ck.map(([t, m, s]) => `<div class="ck ${t}"><span>${ic(t === 'block' ? 'x' : t === 'warn' ? 'warn' : 'info', 14)}</span><span style="flex:1;color:var(--text)">${esc(m)}</span>${s && s !== S.step && s !== 'review' ? `<button class="btn ghost xs" data-a="step" data-v="${s}">${STEPS.find((x) => x[0] === s)[1]}</button>` : ''}</div>`).join('')}</section>`;
 }
 function builder() {
-  return `<div class="tbx" role="navigation" aria-label="Customise page layout">${tbx('cards')}</div>
-    <div class="btop" id="btop">${bTop()}</div>
+  return `<div class="btop" id="btop">${bTop()}</div>
     <div class="bd"><nav class="steps" id="bsteps" aria-label="Steps">${bSteps()}</nav><section class="card bform" id="bform">${bForm()}</section><div class="bprev" id="bprev">${bPrev()}</div></div>`;
 }
-const tbx = (on) => [['layouts', 'layout', 'Layouts'], ['cats', 'tab', 'Categories'], ['cards', 'box', 'Cards']].map(([k, i, n]) => `<button data-a="${k === 'cards' ? 'go' : 'elsewhere'}" data-v="library"${on === k ? ' aria-current="page"' : ''}>${ic(i === 'tab' ? 'list' : i, 15)}${n}</button>`).join('');
+/* Customise page layout keeps only Layouts and Categories; the Cards tab moved to Setup › Cards. */
+const tbx = (on) => [['layouts', 'layout', 'Layouts'], ['cats', 'list', 'Categories']].map(([k, i, n]) => `<button data-a="${k === on ? 'go' : 'elsewhere'}" data-v="place"${on === k ? ' aria-current="page"' : ''}>${ic(i, 15)}${n}</button>`).join('');
+const placeTag = (c) => `<span class="pill" style="--c:#2f6fe0">${ic(isDash(c) ? 'dashboard' : 'user', 12)}${isDash(c) ? 'Dashboard' : esc(c.module)}</span>`;
+const usedText = (c) => (isDash(c) ? (c.used.length ? 'On the bank’s starting Dashboard' : 'Added by people from + Add card') : c.used.length ? `On ${c.used.join(', ')}` : 'On no layout');
 
 /* ---------- library ---------- */
 function library() {
   const q = S.lq.trim().toLowerCase();
-  const cards = LIB.filter((c) => (S.lt === 'all' || c.type === S.lt) && (!q || (c.name + ' ' + c.desc).toLowerCase().includes(q)));
-  const counts = {}; LIB.forEach((c) => { counts[c.type] = (counts[c.type] || 0) + 1; });
-  return `<div class="tbx" role="navigation" aria-label="Customise page layout">${tbx('cards')}</div>
-    <div class="ph"><div><div class="eyebrow"><i></i>Contacts · Customise page layout</div><h2>Cards</h2><p>Cards are made once here and placed on any Contacts layout in the layout editor. Staff can’t tell them from the CRM’s own cards. The CRM’s cards (Details, Stage path, Notes, Documents, History and the related lists) are in the same library there.</p></div>
-    <div class="acts"><button class="btn pri" data-a="go" data-v="new">${ic('plus', 15)}New card</button></div></div>
+  const wOK = (c) => S.lw === 'all' || (S.lw === 'dashboard' ? isDash(c) : !isDash(c) && c.module === S.lw);
+  const cards = LIB.filter((c) => wOK(c) && (S.lt === 'all' || c.type === S.lt) && (!q || (c.name + ' ' + c.desc).toLowerCase().includes(q)));
+  const counts = {}; LIB.filter(wOK).forEach((c) => { counts[c.type] = (counts[c.type] || 0) + 1; });
+  const nRec = LIB.filter((c) => !isDash(c)).length, nDash = LIB.filter(isDash).length;
+  return `<div class="ph"><div><div class="eyebrow"><i></i>Setup · Customisation</div><h2>Cards</h2><p>Every card the bank has made, in one place. A card goes either on one module’s record pages, where you place it in that module’s Customise page layout, or on the Dashboard, where people add it from + Add card. Staff can’t tell them from the CRM’s own cards.</p></div>
+    <div class="acts"><button class="btn" data-a="go" data-v="place">${ic('layout', 15)}Place on a layout</button><button class="btn pri" data-a="newc">${ic('plus', 15)}New card</button></div></div>
     <div class="lbar"><label class="find">${ic('search', 15)}<input id="lq" value="${esc(S.lq)}" placeholder="Find a card" aria-label="Find a card"></label>
-    <div class="seg" role="group" aria-label="Kind">${[['all', `All ${LIB.length}`], ...Object.entries(TYPES).filter(([k]) => counts[k]).map(([k, t]) => [k, `${t.n} ${counts[k]}`])].map(([k, n]) => `<button aria-pressed="${S.lt === k}" data-a="lt" data-v="${k}">${esc(n)}</button>`).join('')}</div></div>
+    <div class="seg" role="group" aria-label="Where it goes">${[['all', `Everywhere ${LIB.length}`], ['Contacts', `${ic('user', 13)}Contacts ${nRec}`], ['dashboard', `${ic('dashboard', 13)}Dashboard ${nDash}`]].map(([k, n]) => `<button aria-pressed="${S.lw === k}" data-a="lw" data-v="${k}">${n}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Kind">${[['all', 'All kinds'], ...Object.entries(TYPES).filter(([k]) => counts[k]).map(([k, t]) => [k, `${t.n} ${counts[k]}`])].map(([k, n]) => `<button aria-pressed="${S.lt === k}" data-a="lt" data-v="${k}">${esc(n)}</button>`).join('')}</div></div>
     ${cards.length ? `<div class="lgrid">${cards.map((c) => `<article class="card lt"><div class="lprev" aria-hidden="true">${cardHTML(c, bestRec(c), 'admin', { ghost: true, key: 'l' }).replace(/data-a="[^"]*"/g, 'tabindex="-1"')}</div>
       <div class="lmeta"><div class="row"><span class="ci" style="--c:${c.color}">${ic(c.icon, 14)}</span><b>${esc(c.name)}</b><span class="sp"></span><span class="st ${c.state === 'live' ? 'live' : 'draft'}">${c.v ? `v${c.v}` : 'DRAFT'}</span></div>
       <p>${esc(c.desc)}</p>
-      <div class="foot"><span class="pill" style="--c:#5a6272">${TYPES[c.type].n}</span><span class="muted" style="font-size:12px">${c.used.length ? `On ${c.used.join(', ')}` : 'On no layout'}</span></div>
+      <div class="foot">${placeTag(c)}<span class="pill" style="--c:#5a6272">${TYPES[c.type].n}</span><span class="muted" style="font-size:12px">${esc(usedText(c))}</span></div>
       <div class="btns"><button class="btn ghost sq xs" data-a="dup" data-v="${c.id}" aria-label="Duplicate ${esc(c.name)}" title="Duplicate">${ic('copy', 14)}</button><button class="btn ghost sq xs danger" data-a="del" data-v="${c.id}" aria-label="Delete ${esc(c.name)}" title="Delete">${ic('trash', 14)}</button><button class="btn xs" data-a="edit" data-v="${c.id}">${ic('pen', 13)}Edit</button></div></div></article>`).join('')}</div>`
       : `<div class="card" style="padding:28px;text-align:center"><b>No cards match</b><p class="muted">Try another word, or make a new card.</p></div>`}`;
 }
 
 /* ---------- new card ---------- */
 function newCard() {
-  const n = S.nw; const tpls = [...LIB, ...EXTRA].filter((c) => c.type === n.type);
+  const n = S.nw; const d = n.place === 'dashboard';
+  const tpls = [...LIB, ...EXTRA].filter((c) => c.type === n.type && (c.place || 'record') === n.place);
   const pick = n.tpl === 'blank' ? null : tpls.find((x) => x.id === n.tpl);
-  const prev = pick ? clone(pick) : base(n.type);
-  if (!pick) { prev.name = n.name || `New ${TYPES[n.type].n.toLowerCase()}`; if (n.type === 'alert') prev.alert.msg = 'KYC runs out on {kycExpiry}.'; if (n.type === 'list') prev.filters = []; }
-  return `<div class="tbx" role="navigation" aria-label="Customise page layout">${tbx('cards')}</div>
-    <div class="ph"><div><div class="eyebrow"><i></i>Contacts · Cards</div><h2>New card</h2><p>Pick what kind of card it is and, if you like, start from a ready-made one. Everything can be changed in the builder; nothing goes on a page until it is published and placed on a layout.</p></div></div>
+  const prev = pick ? clone(pick) : base(n.type, n.place);
+  if (!pick) { prev.name = n.name || `New ${TYPES[n.type].n.toLowerCase()}`; if (n.type === 'alert') prev.alert.msg = d ? '{count} complaints are past their due date.' : 'KYC runs out on {kycExpiry}.'; if (n.type === 'list') prev.filters = []; }
+  const prec = d ? DREC.bank : REC.priya;
+  const W = [['record', 'user', 'Record pages', 'On one module’s record pages, reading the record on the page and what is linked to it.', 'Placed in Customise page layout'], ['dashboard', 'dashboard', 'Dashboard', 'On people’s Dashboards, reading the records in their view: mine, my team or the whole bank.', 'Added from + Add card on the Dashboard']];
+  return `<div class="ph"><div><div class="eyebrow"><i></i>Setup · Cards</div><h2>New card</h2><p>Say where it goes, pick what kind of card it is and, if you like, start from a ready-made one. Everything can be changed in the builder; nothing shows anywhere until it is published.</p></div></div>
     <div class="ncols"><div>
-      <h3 style="font-size:16px;margin-bottom:10px">1. What kind of card?</h3>
-      <div class="types">${Object.entries(TYPES).map(([k, t]) => `<button class="tt" aria-pressed="${n.type === k}" data-a="nt" data-v="${k}"><span class="ti">${ic(t.icon, 18)}</span><b>${t.n}</b><span>${t.d}</span><small>${t.eg}</small></button>`).join('')}</div>
+      <h3 style="font-size:16px;margin-bottom:10px">1. Where does it go?</h3>
+      <div class="where">${W.map(([k, i, t, s, h]) => `<button class="tt" aria-pressed="${n.place === k}" data-a="nw" data-v="${k}"><span class="ti">${ic(i, 18)}</span><b>${t}</b><span>${s}</span><small>${h}</small></button>`).join('')}</div>
+      ${d ? '' : `<div style="max-width:320px">${fld('Module', '<select disabled><option>Contacts</option></select>', 'This design runs on Contacts; every module works the same way with its own linked records.')}</div>`}
+      <h3 style="font-size:16px;margin:4px 0 10px">2. What kind of card?</h3>
+      <div class="types">${Object.entries(TYPES).map(([k, t]) => { const off = d && !DASH_TYPES.includes(k); return `<button class="tt" aria-pressed="${n.type === k}" data-a="nt" data-v="${k}"${off ? ' disabled' : ''}><span class="ti">${ic(t.icon, 18)}</span><b>${t.n}</b><span>${t.d}</span><small>${off ? 'Needs one record: record pages only' : t.eg}</small></button>`; }).join('')}</div>
     </div><div style="display:grid;gap:14px">
-      <section class="card" style="padding:16px"><h3 style="font-size:16px;margin-bottom:10px">2. Start from</h3><div class="tpls" role="radiogroup" aria-label="Start from">
+      <section class="card" style="padding:16px"><h3 style="font-size:16px;margin-bottom:10px">3. Start from</h3><div class="tpls" role="radiogroup" aria-label="Start from">
         <button class="tp" role="radio" aria-checked="${n.tpl === 'blank'}" aria-pressed="${n.tpl === 'blank'}" data-a="ntp" data-v="blank"><span class="rd"></span><span><b>Blank ${TYPES[n.type].n.toLowerCase()}</b><span>Set everything yourself</span></span></button>
         ${tpls.map((t) => `<button class="tp" role="radio" aria-checked="${n.tpl === t.id}" aria-pressed="${n.tpl === t.id}" data-a="ntp" data-v="${t.id}"><span class="rd"></span><span><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></span></button>`).join('')}</div>
-        <div style="margin-top:14px">${fld('Card name', `<input id="nwname" value="${esc(n.name)}" placeholder="${esc(pick ? pick.name : 'For example: Renewals due')}" maxlength="40" autocomplete="off">`, pick ? 'Leave it empty to keep the ready-made name; a copy is made either way.' : '')}${fld('Home module', '<select disabled><option>Contacts</option></select>', 'Opened from the Contacts ToolBox. Every module works the same way.')}</div>
+        <div style="margin-top:14px">${fld('Card name', `<input id="nwname" value="${esc(n.name)}" placeholder="${esc(pick ? pick.name : d ? 'For example: Due this month' : 'For example: Renewals due')}" maxlength="40" autocomplete="off">`, pick ? 'Leave it empty to keep the ready-made name; a copy is made either way.' : '')}</div>
         <button class="btn pri" data-a="ngo" style="width:100%">${ic('arrow', 15)}Continue to the builder</button></section>
-      <section class="card pv"><div class="pv-h"><b>How it starts</b><span class="sp"></span><span class="muted" style="font-size:12px">on Priya Kapoor</span></div>${cardHTML(prev, REC.priya, 'admin', { ghost: true, key: 'n' })}</section>
+      <section class="card pv"><div class="pv-h"><b>How it starts</b><span class="sp"></span><span class="muted" style="font-size:12px">${d ? 'on the whole bank' : 'on Priya Kapoor'}</span></div>${cardHTML(prev, prec, 'admin', { ghost: true, key: 'n' })}</section>
     </div></div>`;
 }
 
 /* ---------- a contact's page ---------- */
 function recordPage() {
   const rec = REC[S.rs], role = S.rr, phone = S.rp;
-  const cards = LAYOUT.map((id) => LIB.find((c) => c.id === id)).filter((c) => c && c.used.includes('Retail customer'));
+  const cards = S.pl.map((id) => LIB.find((c) => c.id === id)).filter((c) => c && c.state === 'live');
   const hid = cards.map((c) => [c, evalCard(c, rec, role, { phone })]).filter(([, r]) => r.hidden);
   const ini = rec.name.split(' ').map((x) => x[0]).join('');
   const head = `<section class="card rech"><span class="av big">${ini}</span><div style="flex:1;min-width:200px"><h2>${esc(rec.name)}</h2><div class="muted">${esc(rec.title)}${rec.account ? ` at ${esc(rec.account)}` : ''}</div><div class="meta"><span class="pill" style="--c:#2f6fe0"><i></i>${esc(rec.segment)}</span><span class="pill" style="--c:#5a6272">${ic('pin', 12)}${esc(rec.branch)}</span><span class="pill" style="--c:#5a6272">${ic('user', 12)}${esc(rec.owner)}</span></div></div>${phone ? '' : `<button class="btn">${ic('pen', 15)}Edit</button>`}</section>`;
-  const body = cards.map((c) => cardHTML(c, rec, role, { phone, span: phone ? 0 : c.size, key: 'r' })).join('');
+  const body = cards.map((c) => cardHTML(c, rec, role, { phone, span: phone ? 0 : spanOf(c.id), key: 'r' })).join('');
   return `<div class="ph"><div><div class="eyebrow"><i></i>Contacts · Retail customer layout</div><h2>On a contact page</h2><p>The published cards as staff see them, on the Retail customer layout. Change the customer or the role: each card decides for itself whether it shows, from its own settings.</p></div></div>
     <div class="ctl"><div>Customer ${`<select id="rs" style="width:auto;height:32px">${SAMPLES.map(([k, n]) => `<option value="${k}"${S.rs === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`}</div><div>See as ${`<select id="rr" style="width:auto;height:32px">${ROLES.map(([k, n]) => `<option value="${k}"${S.rr === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`}</div>
     <div class="seg"><button aria-pressed="${!phone}" data-a="rp" data-v="0">${ic('monitor', 14)}Desktop</button><button aria-pressed="${phone}" data-a="rp" data-v="1">${ic('phone', 14)}Phone</button></div></div>
@@ -1145,20 +1281,105 @@ function recordPage() {
     ${hid.length ? `<section class="card whyhid" aria-label="Not shown"><h4>${ic('eyeoff', 16)}Not on this page for ${esc(roleName(role))}, and why</h4>${hid.map(([c, r]) => `<div><b>${esc(c.name)}</b><span class="muted">${esc(r.hidden)}</span></div>`).join('')}<p class="hint" style="margin-top:8px">This panel is for this design only; staff simply don’t see these cards.</p></section>` : ''}`;
 }
 
+/* ---------- Customise page layout: placing cards ---------- */
+const plSpan = {};
+const spanOf = (id) => plSpan[id] || (id.startsWith('b:') ? BUILT_REC[id.slice(2)][2] : (LIB.find((c) => c.id === id) || { size: 6 }).size);
+function tileHTML(id) {
+  const b = id.startsWith('b:'); const c = b ? null : LIB.find((x) => x.id === id);
+  if (!b && !c) return '';
+  const [nm, icn] = b ? BUILT_REC[id.slice(2)] : [c.name, c.icon];
+  const sp = spanOf(id); const i = S.pl.indexOf(id);
+  return `<div class="tile${S.pnew === id ? ' new' : ''}" style="grid-column:span ${sp};--c:${b ? '#5a6272' : c.color}" draggable="true" data-drag="${esc(id)}" aria-label="${esc(nm)}, ${sp} of 12 columns">
+    <div class="th"><span class="ci">${ic(icn, 14)}</span><b>${esc(nm)}</b>${b ? '' : `<button class="btn ghost xs" data-a="editid" data-v="${esc(id)}" title="Edit in Setup › Cards">${ic('out', 12)}Edit in Setup</button>`}</div>
+    <div class="sk" aria-hidden="true"><i style="width:82%"></i><i style="width:64%"></i>${sp >= 8 ? '<i style="width:74%"></i>' : ''}</div>
+    <div class="tc"><span class="mono">${sp}/12</span>
+      <button class="btn ghost sq xs" data-a="plmv" data-v="${esc(id)}" data-d="-1" aria-label="Move ${esc(nm)} earlier"${i ? '' : ' disabled'}>${ic('chl', 13)}</button>
+      <button class="btn ghost sq xs" data-a="plmv" data-v="${esc(id)}" data-d="1" aria-label="Move ${esc(nm)} later"${i < S.pl.length - 1 ? '' : ' disabled'}>${ic('chr', 13)}</button>
+      <button class="btn ghost sq xs" data-a="plsz" data-v="${esc(id)}" data-d="-1" aria-label="Make ${esc(nm)} narrower"${sp > 3 ? '' : ' disabled'}>−</button>
+      <button class="btn ghost sq xs" data-a="plsz" data-v="${esc(id)}" data-d="1" aria-label="Make ${esc(nm)} wider"${sp < 12 ? '' : ' disabled'}>+</button>
+      <button class="btn ghost sq xs danger" data-a="plrm" data-v="${esc(id)}" aria-label="Take ${esc(nm)} off the layout">${ic('x', 13)}</button></div></div>`;
+}
+function placePage() {
+  const q = S.pq.trim().toLowerCase();
+  const m = (n) => !q || n.toLowerCase().includes(q);
+  const bank = LIB.filter((c) => !isDash(c) && c.module === 'Contacts' && c.state === 'live' && m(c.name));
+  const built = Object.entries(BUILT_REC).filter(([, v]) => m(v[0]));
+  const item = (id, nm, icn, color, sub) => { const on = S.pl.includes(id); return `<div class="pli${on ? ' on' : ''}" ${on ? '' : `draggable="true" data-drag="${esc(id)}"`} style="--c:${color}"><span class="ci">${ic(icn, 14)}</span><span><b>${esc(nm)}</b><small>${esc(sub)}</small></span>${on ? `<span class="tg ok">On it</span>` : `<button class="btn xs" data-a="pladd" data-v="${esc(id)}" aria-label="Add ${esc(nm)} to the layout">${ic('plus', 12)}Add</button>`}</div>`; };
+  return `<div class="tbx" role="navigation" aria-label="Customise page layout">${tbx('layouts')}</div>
+    <div class="ph"><div><div class="eyebrow"><i></i>Contacts · Customise page layout</div><h2>Retail customer</h2><p>Drag a card from the library onto the page, or use Add. Cards are made in Setup › Cards; here you only choose which ones this layout shows, in what order and how wide.</p></div>
+    <div class="acts"><button class="btn" data-a="go" data-v="record">${ic('eye', 15)}See it on a contact</button><button class="btn pri" data-a="plpub">${ic('check', 15)}Publish layout</button></div></div>
+    <div class="pl"><aside class="card plib" aria-label="Card library"><h4>Card library</h4>
+      <label class="find">${ic('search', 15)}<input id="pq" value="${esc(S.pq)}" placeholder="Find a card" aria-label="Find a card"></label>
+      <div class="lab">The CRM’s own cards</div><div class="plg">${built.map(([k, v]) => item('b:' + k, v[0], v[1], '#5a6272', 'Comes with every bank')).join('') || '<p class="hint">None match.</p>'}</div>
+      <div class="lab" style="margin-top:4px">Cards from Setup</div><div class="plg">${bank.map((c) => item(c.id, c.name, c.icon, c.color, TYPES[c.type].n)).join('') || '<p class="hint">None match.</p>'}</div>
+      <button class="btn ghost xs" data-a="newc" data-v="record" style="justify-self:start">${ic('plus', 12)}Make a new card in Setup › Cards</button>
+      <p class="hint">Only published Contacts cards show here. Dashboard cards are added on the Dashboard.</p></aside>
+    <section class="canvas" id="canvas" aria-label="The layout"><div class="cgrid">${S.pl.map(tileHTML).join('')}</div>${S.pl.length ? '' : '<p class="muted" style="text-align:center;padding:30px">Drag cards here.</p>'}</section></div>`;
+}
+
+/* ---------- the Dashboard ---------- */
+function builtDash(k, view) {
+  const rec = DREC[view];
+  const open = rec.dTickets.filter((t) => t.status !== 'Resolved').length;
+  const won = rec.dDeals.filter((d) => d.stage === 'Won');
+  const pipe = rec.dDeals.filter((d) => !['Won', 'Lost'].includes(d.stage));
+  const body = {
+    needs: `<div class="bib">${rec.dTasks.filter((t) => !t.done).slice(0, 3).map((t) => `<div class="r"><span>${esc(t.title)}</span><span class="tg ${days(t.due) <= 0 ? 'bad' : 'warn'}">${esc(ago(t.due))}</span></div>`).join('') || '<div class="cempty">Nothing needs you.</div>'}</div>`,
+    month: `<div class="bib"><div class="big">${short(won.filter((d) => days(d.closed) > -31).reduce((a, d) => a + d.amount, 0))}</div><span class="muted" style="font-size:12.5px">won in the last 30 days</span><div class="spark" aria-hidden="true">${[30, 45, 38, 60, 52, 75, 68, 90].map((h) => `<i style="height:${h}%"></i>`).join('')}</div></div>`,
+    pulse: `<div class="figs"><div class="fig"><b>${rec.dLeads.length}</b><span>Leads</span></div><div class="fig"><b>${pipe.length}</b><span>Open deals</span></div><div class="fig"><b>${open}</b><span>Open tickets</span></div></div>`,
+    day: `<div class="bib"><div class="r"><span>10:30 · Call Priya Kapoor</span></div><div class="r"><span>14:00 · Branch review</span></div><div class="r"><span>16:15 · Visit Meera Iyer</span></div></div>`,
+    pipe: `<div class="bars">${['Prospect', 'Credit check', 'Sanctioned'].map((s, i) => { const v = pipe.filter((d) => d.stage === s).reduce((a, d) => a + d.amount, 0); return `<div class="bar"><span>${s}</span><span class="tr"><i style="width:${Math.max(4, Math.min(100, v / 30000))}%;background:${PAL[i]}"></i></span><b>${short(v)}</b></div>`; }).join('')}</div>`,
+    team: `<div class="bib">${['Rohan Mehta', 'Kiran Patil', 'Anita Rao'].map((p) => `<div class="r"><span>${p}</span><b>${won.filter((d) => d.owner === p).length} won</b></div>`).join('')}</div>`,
+    leads: `<div class="bib"><div class="big">${rec.dLeads.length}</div><span class="muted" style="font-size:12.5px">open leads in view</span></div>`,
+    feed: `<ol class="tl">${[['call', 'Rohan logged a call with Priya Kapoor', '2026-12-08'], ['deal', 'Meera Iyer took a gold loan', '2026-12-01'], ['ticket', 'Sunil Rao opened a ticket', '2026-12-02']].map(([i, t, d]) => `<li><span class="tli">${ic(i, 13)}</span><div><b>${t}</b><small>${ago(d)}</small></div></li>`).join('')}</ol>`,
+    studio: '<div class="cempty">Charts pinned from Data Studio reports show here.</div>',
+  }[k];
+  const [nm, icn] = BUILT_DASH[k];
+  return `<section class="cc bi" style="--c:#5a6272" aria-label="${esc(nm)}"><div class="cc-h"><span class="ci">${ic(icn, 15)}</span><b>${esc(nm)}</b></div><div class="cc-b">${body}</div></section>`;
+}
+const dashSpan = (id) => plSpan['d|' + id] || (id.startsWith('b:') ? BUILT_DASH[id.slice(2)][2] : (LIB.find((c) => c.id === id) || { size: 6 }).size);
+/* Dashboard cards this person may add: published, for their role, not already on. */
+const addable = () => LIB.filter((c) => isDash(c) && c.state === 'live' && c.who.roles.includes(S.db.role) && !S.db.cards.includes(c.id));
+function dashPage() {
+  const D = S.db; const role = D.role;
+  const slots = D.cards.map((id) => {
+    const sp = dashSpan(id);
+    let inner;
+    if (id.startsWith('b:')) inner = builtDash(id.slice(2), D.view);
+    else { const c = LIB.find((x) => x.id === id); if (!c || c.state !== 'live') return ''; inner = cardHTML(c, DREC[D.view], role, { key: 'd', ghost: D.edit }); if (!inner) return ''; }
+    const nm = id.startsWith('b:') ? BUILT_DASH[id.slice(2)][0] : LIB.find((x) => x.id === id).name;
+    return `<div class="dslot${D.edit ? ' edit' : ''}" style="grid-column:span ${sp}">${D.edit ? `<div class="dctl"><button class="btn sq xs" data-a="dbsz" data-v="${esc(id)}" data-d="-1" aria-label="Make ${esc(nm)} narrower"${sp > 3 ? '' : ' disabled'}>−</button><button class="btn sq xs" data-a="dbsz" data-v="${esc(id)}" data-d="1" aria-label="Make ${esc(nm)} wider"${sp < 12 ? '' : ' disabled'}>+</button><button class="btn sq xs" data-a="dbhide" data-v="${esc(id)}" aria-label="Take ${esc(nm)} off your Dashboard">${ic('eyeoff', 13)}</button></div>` : ''}${inner}</div>`;
+  }).join('');
+  const n = addable().length;
+  const tray = D.edit ? `<div class="etray"><span class="lab">Customising</span><button class="btn pri xs" data-a="dbadd">${ic('plus', 13)}Add card${n ? ` · ${n}` : ''}</button>${D.hidden.map((id) => `<button class="chip add" data-a="dbshow" data-v="${esc(id)}">${ic('plus', 12)}${esc(BUILT_DASH[id.slice(2)][0])}</button>`).join('')}<span class="sp"></span>${role === 'admin' ? `<button class="btn xs" data-a="dbbank">${ic('building', 13)}Save as the bank’s layout</button>` : ''}<button class="btn xs" data-a="dbreset">Reset</button><button class="btn pri xs" data-a="dbdone">${ic('check', 13)}Done</button></div>` : '';
+  return `<div class="ph"><div><div class="eyebrow"><i></i>Dashboard</div><h2>Good morning, ${esc(ME[role][1].split(' ')[0])}</h2><p>The Dashboard’s own cards and the bank’s Dashboard cards sit side by side. In Customise, + Add card lists the Dashboard cards from Setup that your role may see.</p></div>
+    <div class="acts">${D.edit ? '' : `<button class="btn" data-a="dbedit">${ic('pen', 15)}Customise</button>`}</div></div>
+    <div class="dbh"><div class="seg" role="group" aria-label="View">${VIEWS.map(([k, nm]) => `<button aria-pressed="${D.view === k}" data-a="dbview" data-v="${k}">${nm}</button>`).join('')}</div>
+      <span class="sp"></span><label class="muted" style="font-size:12.5px;display:flex;gap:8px;align-items:center">See as <select id="dbrole" style="width:auto;height:32px">${ROLES.map(([k, nm]) => `<option value="${k}"${role === k ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select></label></div>
+    ${tray}<div class="dgrid">${slots}</div>`;
+}
+function addDialog() {
+  const list = addable(); const D = S.db;
+  $('ovl').innerHTML = `<div class="scrim" data-a="close"><div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="adh"><div class="dlg-head"><h3 id="adh">Add a card</h3><p class="muted" style="font-size:13px;margin-top:2px">Dashboard cards from Setup › Cards that ${esc(roleName(D.role))}s may see. They count the records in your view.</p></div>
+    <div class="dlg-body"><div class="addl">${list.length ? list.map((c) => `<div class="addi"><div><div class="mt" style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="ci" style="--c:${c.color}">${ic(c.icon, 14)}</span><div><b>${esc(c.name)}</b><p>${esc(c.desc)}</p></div></div><div class="lprev" aria-hidden="true">${cardHTML(c, DREC[D.view], D.role, { ghost: true, key: 'a' }).replace(/data-a="[^"]*"/g, 'tabindex="-1"')}</div></div><button class="btn pri xs" data-a="dbaddone" data-v="${esc(c.id)}">${ic('plus', 13)}Add</button></div>`).join('') : '<div class="cempty">You have every Dashboard card your role may see. An admin makes new ones in Setup › Cards.</div>'}</div></div>
+    <div class="dlg-foot"><span class="sp"></span><button class="btn" data-a="close">Close</button></div></div></div>`;
+  const f = $('ovl').querySelector('[data-a="dbaddone"]') || $('ovl').querySelector('.dlg-foot .btn'); f.focus();
+}
+
 /* ---------- how cards work ---------- */
 function overview() {
   const ex = (type) => LIB.find((c) => c.type === type) || EXTRA.find((c) => c.type === type);
   const PERS = [
-    ['shield', 'Bank admin', 'Makes the cards and places them on layouts.', ['Builds a card in six short steps, with a live preview', 'Sees how every role will see it before publishing', 'Rolls back a card that went wrong']],
-    ['user', 'Relationship manager', 'Wants the whole customer on one screen.', ['What the customer holds, and for how much', 'What they may take next', 'One tap to log a call or offer a product']],
+    ['shield', 'Bank admin', 'Makes every card in Setup › Cards.', ['Builds a card in six short steps, with a live preview', 'Places record cards on layouts; sets the bank’s starting Dashboard', 'Rolls back a card that went wrong']],
+    ['user', 'Relationship manager', 'Wants the whole customer on one screen, and their day on the Dashboard.', ['What the customer holds, and for how much', 'Adds “Due this month” to their own Dashboard', 'One tap to log a call or offer a product']],
     ['building', 'Branch manager', 'Wants risks to stand out.', ['KYC running out, complaints overdue', 'Do-not-contact customers flagged in red', 'The same cards in every branch, or only some']],
     ['ticket', 'Teller and service desk', 'Needs to serve quickly, not see everything.', ['Open complaints and quick service buttons', 'Amounts and income simply not there for them', 'PAN masked to the last four characters']],
     ['file', 'Credit officer', 'Checks a customer before a loan.', ['Loan terms and collateral fields together', 'A KYC checklist that ticks itself', 'The company’s deals for business owners']],
     ['star', 'You, the platform owner', 'Run many banks.', ['Ready-made cards every new bank starts with', 'Later: copy a bank’s cards to another bank', 'Cards are small settings, so the database stays small']],
   ];
   const SIX = [
-    ['Basics', 'What is it called and what kind of card?', ['Name', 'What it is for', 'Kind', 'Icon', 'Colour', 'Home module'], 'A name staff recognise. The kind sets what the card can do.'],
-    ['Data', 'What does it read?', ['Linked records', 'Conditions', 'Sort', 'Row limit', 'Figures'], 'Only records linked to the record on the page, one or two steps away. Cards read; they never copy or change data.'],
+    ['Basics', 'What is it called, where does it go, what kind?', ['Name', 'What it is for', 'Record pages or Dashboard', 'Module', 'Kind', 'Icon', 'Colour'], 'A name staff recognise. Where it goes sets what it reads; the kind sets what it can do.'],
+    ['Data', 'What does it read?', ['Linked records', 'Records in view', 'Conditions', 'Sort', 'Row limit', 'Figures'], 'On a record page: records linked to it, one or two steps away. On the Dashboard: the records in the person’s view. Cards never copy or change data.'],
     ['Show', 'What do people see?', ['Columns', 'Message and values', 'Tone', 'Chart type', 'Empty text'], 'Plain values formatted the bank’s way: ₹45 L, 22 Dec 2026, “3 days ago”.'],
     ['Buttons', 'What can people do from it?', ['Label', 'New record form', 'Log activity', 'Link', 'Filled-in values'], 'Buttons only open forms already filled in. Nothing is saved until the person saves.'],
     ['Who and when', 'Who sees it, and on which records?', ['Roles', 'Branches', 'Only when…', 'Hide when empty'], 'A card can be for credit officers only, or only on business owners, or vanish when it has nothing to say.'],
@@ -1173,23 +1394,31 @@ function overview() {
     ['history', 'Draft, publish, roll back', 'Changes stay in draft until published. The last 20 versions are kept.'],
     ['warn', 'Safe to delete', 'Deleting a card used on layouts lists them first; a field used by a card can’t be deleted without a warning.'],
     ['phone', 'Every screen', 'Light and dark, bank colours, phone and screen readers are handled for every card.'],
-    ['lock', 'Admins only', 'Only bank admins make and publish cards. Everyone else only sees them.'],
+    ['lock', 'Admins make, everyone arranges', 'Only bank admins make and publish cards, in Setup. Everyone adds the Dashboard cards their role may see to their own Dashboard.'],
   ];
   const DEC = [
     ['Counts follow permissions', 'Should a figure like “Total with us” count only the records the viewer may open, or every record?', 'Only what the viewer may open. A teller should not learn a loan total by counting.'],
     ['Who may build cards', 'Bank admins only, or also branch managers for their branch?', 'Admins only for now; a “Build cards” permission can come with branch overrides (Group D).'],
-    ['One home module per card', 'A card belongs to one module (Contacts, Accounts…) and is duplicated to reuse elsewhere. Or one card works on any module?', 'One home module. Related records differ per module, so a shared card would need many special cases.'],
+    ['One place per card', 'A card is for one module’s record pages (Contacts, Accounts…) or for the Dashboard, and is duplicated to reuse elsewhere. Or one card works everywhere?', 'One place. What a card can read differs per module and on the Dashboard, so a shared card would need many special cases.'],
     ['Buttons that run an AutoFlow', 'Should a button also be able to start an AutoFlow (for example “Send for credit review”)?', 'Later, with the no-code workflow actions in Group D. Today’s buttons only open forms.'],
     ['Limits', 'Are 10 rows, 4 figures, 4 buttons, two steps and 500 records the right limits?', 'Yes to start; they keep pages fast on the free plan and can be raised later.'],
     ['Customer 360 is dropped', 'Products held, Interested in and Relationship value become ready-made cards every bank starts with.', 'Yes; record this in PLAN.md and in Group A.'],
+    ['Who adds Dashboard cards', 'Can everyone add Dashboard cards to their own Dashboard, or only admins for the whole bank?', 'Everyone, to their own Dashboard, only cards their role may see. Admins also save the bank’s starting Dashboard, as they can today.'],
+    ['Dashboard card kinds', 'Field group, Checklist and Timeline read one record, so they stay off the Dashboard. The other five work there. Right?', 'Yes. The Dashboard already has its own Feed card for recent activity.'],
   ];
   return `<div class="ov">
-    <section class="card hero"><div><div class="eyebrow"><i></i>Phase 4 · Group A · replaces Customer 360</div><h2>Banks build their own record-page cards</h2><p>A card is a small, reusable piece of a record page: a list of products held, a KYC warning, a row of numbers, a checklist. Bank admins make cards in a few guided steps, see exactly how each role will see them, and place them on layouts in Customise page layout. No code, no new tables for customer data, and nothing a person may not see.</p>
+    <section class="card hero"><div><div class="eyebrow"><i></i>Phase 4 · Group A · replaces Customer 360</div><h2>Banks build their own cards, for record pages and the Dashboard</h2><p>A card is a small, reusable piece of a page: a list of products held, a KYC warning, a row of numbers, a checklist. Bank admins make cards in Setup › Cards in a few guided steps and see exactly how each role will see them. Record-page cards are placed on layouts in Customise page layout; Dashboard cards are added by each person from + Add card. No code, no new tables for customer data, and nothing a person may not see.</p>
       <div class="stats"><div><b>8</b><span>kinds of card</span></div><div><b>6</b><span>steps, then review</span></div><div><b>0</b><span>customer data copied</span></div></div></div>
       <div class="hero-cards">${['kyc', 'value', 'products'].map((id) => cardHTML(LIB.find((c) => c.id === id), REC.priya, 'rm', { key: 'h' })).join('')}</div></section>
+    <div class="decided">${ic('check', 18)}<div><b>Decided 14 Dec 2026</b><p>Card Builder lives in Setup › Cards. Customise page layout only places cards (drag from its card library). Cards can also go on the Dashboard, where everyone can add them to their own.</p></div></div>
+    <section><div class="sech"><h3>Where cards are made and used</h3><p>One place to make them, two places to use them.</p></div><div class="rules">${[
+      ['gear', 'Setup › Cards', 'Admins make, edit, publish and delete every card here, for any module or the Dashboard.', 'library'],
+      ['layout', 'Customise page layout', 'Each module’s layout editor has a card library: drag a card onto a layout, size it, order it.', 'place'],
+      ['dashboard', 'Dashboard › Customise', '+ Add card lists the Dashboard cards your role may see. Admins can save the bank’s starting Dashboard.', 'dash'],
+    ].map(([i, b, p, s]) => `<button class="card rl" style="text-align:left" data-a="go" data-v="${s}"><span class="ri" style="background:var(--bank-soft);color:var(--bank-ink)">${ic(i, 16)}</span><div><b>${b}</b><p>${p}</p></div></button>`).join('')}</div></section>
     <section><div class="sech"><h3>Who it helps</h3><p>Everyone who opens a customer, each in their own way.</p></div><div class="pers">${PERS.map(([i, n, d, l]) => `<article class="card per"><div class="row"><span class="pi">${ic(i, 17)}</span><b>${n}</b></div><p>${d}</p><ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul></article>`).join('')}</div></section>
     <section><div class="sech"><h3>Making a card</h3><p>Six steps and a review. Each step answers one question.</p></div><div class="six">${SIX.map(([n, q, ch, p], i) => `<article class="card sx"><div class="row"><span class="n">${i + 1}</span><b>${n}</b></div><q>${q}</q><div class="chips">${ch.map((x) => `<span>${x}</span>`).join('')}</div><p>${p}</p></article>`).join('')}</div></section>
-    <section><div class="sech"><h3>Eight kinds of card</h3><p>Real examples, as a relationship manager sees them.</p></div><div class="kinds">${Object.entries(TYPES).map(([k, t]) => { const c = ex(k); return `<article class="card kd"><div class="lprev" aria-hidden="true">${cardHTML(c, bestRec(c, 'rm'), 'rm', { ghost: true, key: 'k' }).replace(/data-a="[^"]*"/g, 'tabindex="-1"')}</div><div class="kt"><b>${ic(t.icon, 16)}${t.n}</b><p>${t.d}</p><small>${t.eg}</small></div></article>`; }).join('')}</div></section>
+    <section><div class="sech"><h3>Eight kinds of card</h3><p>Real examples, as a relationship manager sees them.</p></div><div class="kinds">${Object.entries(TYPES).map(([k, t]) => { const c = ex(k); return `<article class="card kd"><div class="lprev" aria-hidden="true">${cardHTML(c, bestRec(c, 'rm'), 'rm', { ghost: true, key: 'k' }).replace(/data-a="[^"]*"/g, 'tabindex="-1"')}</div><div class="kt"><b>${ic(t.icon, 16)}${t.n}</b><p>${t.d}</p><small>${t.eg}</small><span class="muted" style="font-size:11.5px">${DASH_TYPES.includes(k) ? 'Record pages and Dashboard' : 'Record pages only'}</span></div></article>`; }).join('')}</div></section>
     <section><div class="sech"><h3>Rules every card keeps</h3><p>Built in, so no bank has to think about them.</p></div><div class="rules">${RULES.map(([i, b, p]) => `<div class="card rl"><span class="ri">${ic(i, 16)}</span><div><b>${b}</b><p>${p}</p></div></div>`).join('')}</div></section>
     <section class="card c360"><div><h3 style="font-size:18px">Customer 360 becomes cards</h3><p>Instead of one fixed customer page, every bank starts with ready-made cards: Products held, Interested in and Relationship value, plus KYC due, Do not contact and Quick actions. Each bank keeps, changes or removes them like any other card.</p><button class="btn" style="margin-top:12px" data-a="go" data-v="record">${ic('eye', 15)}See them on a contact</button></div>
       <div style="display:grid;gap:10px">${['interest'].map((id) => cardHTML(LIB.find((c) => c.id === id), REC.priya, 'rm', { key: 'c' })).join('')}</div></section>
@@ -1199,14 +1428,17 @@ function overview() {
 
 /* ---------- render ---------- */
 function crumb() {
-  const m = { overview: ['Card Builder', 'How cards work'], library: ['Contacts', 'Customise page layout', 'Cards'], new: ['Contacts', 'Cards', 'New card'], builder: ['Contacts', 'Cards', S.card.name || 'Untitled card'], record: ['Contacts', REC[S.rs].name] }[S.screen];
+  const m = { overview: ['Card Builder', 'How cards work'], library: ['Setup', 'Customisation', 'Cards'], new: ['Setup', 'Cards', 'New card'], builder: ['Setup', 'Cards', S.card.name || 'Untitled card'], place: ['Contacts', 'Customise page layout', 'Retail customer'], record: ['Contacts', REC[S.rs].name], dash: ['Dashboard'] }[S.screen];
   return m.map((x, i) => (i === m.length - 1 ? `<b>${esc(x)}</b>` : `<span>${esc(x)}</span><span>›</span>`)).join('');
 }
 function render() {
   $('screens').innerHTML = SCREENS.map(([k, n]) => `<button aria-pressed="${S.screen === k}" data-s="${k}">${n}</button>`).join('');
-  $('rail').innerHTML = `<span class="logo">H</span>${['dashboard', 'users', 'building', 'deal', 'ticket', 'chart', 'gear'].map((n) => `<span class="${n === 'users' ? 'on' : ''}">${ic(n, 18)}</span>`).join('')}`;
+  const on = ['library', 'new', 'builder'].includes(S.screen) ? 'gear' : S.screen === 'dash' ? 'dashboard' : 'users';
+  $('rail').innerHTML = `<span class="logo">H</span>${['dashboard', 'users', 'building', 'deal', 'ticket', 'chart', 'gear'].map((n) => `<span class="${n === on ? 'on' : ''}">${ic(n, 18)}</span>`).join('')}`;
+  const me = ME[S.screen === 'dash' ? S.db.role : 'admin'];
+  document.querySelector('.chip-me').innerHTML = `<span class="av" style="width:26px;height:26px;font-size:10px">${me[0]}</span><span>${esc(me[1])}</span>`;
   $('crumb').innerHTML = crumb();
-  $('page').innerHTML = { overview, library, new: newCard, builder, record: recordPage }[S.screen]();
+  $('page').innerHTML = { overview, library, new: newCard, builder, place: placePage, record: recordPage, dash: dashPage }[S.screen]();
   $('themeBtn').setAttribute('aria-pressed', String(isDark()));
 }
 function partial() { $('btop').innerHTML = bTop(); $('bsteps').innerHTML = bSteps(); $('bprev').innerHTML = bPrev(); $('crumb').innerHTML = crumb(); }
@@ -1240,7 +1472,7 @@ function change(k, v) {
   if (/^metrics\.\d+\.source$/.test(k)) { t.conds = []; t.field = t.measure === 'count' ? '' : ((measFields(v, t.measure)[0] || [''])[0]); }
   if (/^metrics\.\d+\.measure$/.test(k)) t.field = v === 'count' ? '' : ((measFields(t.source, v)[0] || [''])[0]);
   if (/^actions\.\d+\.kind$/.test(k)) { t.prefill = v === 'log' ? 'Type = Call' : ''; t.mod = v === 'new' ? 'Tickets' : v === 'log' ? 'Activity' : ''; }
-  if (k === 'module' && v !== 'Contacts') { setP(c, k, 'Contacts'); toast(`This design runs on Contacts; ${v} works the same way with its own related records.`); }
+  if (k === 'module' && v !== 'Contacts') { setP(c, k, 'Contacts'); toast(`This design runs on Contacts; ${v} works the same way with its own linked records.`); }
   S.dirty = true;
 }
 
@@ -1253,15 +1485,24 @@ document.addEventListener('click', (e) => {
   const re = () => { S.dirty = true; if (S.screen === 'builder') { $('bform').innerHTML = bForm(); partial(); } };
   switch (a) {
     case 'go': go(v); break;
-    case 'elsewhere': toast('Layouts and Categories are in the page layout design (module 12). This design adds the Cards tab.'); break;
+    case 'elsewhere': toast('Categories are in the page layout design (module 12). The Cards tab that was here moved to Setup › Cards.'); break;
     case 'step': S.step = v; $('bform').innerHTML = bForm(); partial(); $('bform').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); break;
     case 'set': {
       let val = b.dataset.n ? Number(v) : v === 'true' ? true : v === 'false' ? false : v;
       if (b.dataset.k === 'br') { c.who.branches = v === 'all' ? 'all' : [...BRANCHES]; re(); break; }
       if (b.dataset.k === 'whenmode') { c.when = v === 'always' ? null : { f: 'segment', op: 'is', v: 'Premium' }; re(); break; }
+      if (b.dataset.k === 'place') {
+        if (v === c.place) break;
+        if (c.used.length) { toast(`“${c.name}” is in use. Duplicate it in Setup › Cards to make a ${v === 'dashboard' ? 'Dashboard' : 'record-page'} version.`); break; }
+        const type = v === 'dashboard' && !DASH_TYPES.includes(c.type) ? 'list' : c.type;
+        const keep = { id: c.id, name: c.name, desc: c.desc, icon: c.icon, color: c.color, who: c.who, v: c.v, used: c.used, state: c.state, phone: c.phone, size: c.size };
+        S.card = Object.assign(base(type, v), keep);
+        toast(v === 'dashboard' ? `Now a Dashboard card${type !== c.type ? `, and a list: a ${TYPES[c.type].n.toLowerCase()} needs one record` : ''}. It reads the records in each person’s view.` : 'Now a Contacts record-page card. It reads the contact on the page and what is linked to it.');
+        re(); break;
+      }
       change(b.dataset.k, val); re(); break;
     }
-    case 'settype': if (v !== c.type) { const keep = { id: c.id, name: c.name, desc: c.desc, icon: c.icon, color: c.color, who: c.who, when: c.when, v: c.v, used: c.used, state: c.state, phone: c.phone }; S.card = Object.assign(base(v), keep); if (v === 'alert') S.card.size = 12; toast(`Now a ${TYPES[v].n.toLowerCase()}. Data and display start again; name, look and who sees it are kept.`); re(); } break;
+    case 'settype': if (v !== c.type) { const keep = { id: c.id, name: c.name, desc: c.desc, icon: c.icon, color: c.color, who: c.who, when: c.when, v: c.v, used: c.used, state: c.state, phone: c.phone, module: c.module }; S.card = Object.assign(base(v, c.place), keep); if (v === 'alert') S.card.size = 12; toast(`Now a ${TYPES[v].n.toLowerCase()}. Data and display start again; name, look and who sees it are kept.`); re(); } break;
     case 'pick': {
       const arr = getP(c, b.dataset.k); const i = arr.indexOf(v);
       if (i >= 0) arr.splice(i, 1); else if (b.dataset.max && arr.length >= +b.dataset.max) { toast(`Up to ${b.dataset.max}. Take one off first.`); break; } else arr.push(v);
@@ -1281,17 +1522,37 @@ document.addEventListener('click', (e) => {
     case 'rp': S.rp = v === '1'; render(); break;
     case 'toggle': S.open[v] = !S.open[v]; if (S.screen === 'builder') $('bprev').innerHTML = bPrev(); else render(); break;
     case 'lt': S.lt = v; render(); break;
-    case 'edit': S.card = clone(LIB.find((x) => x.id === v)); S.step = 'basics'; S.dirty = false; S.ps = bestKey(S.card, S.pr); go('builder'); break;
-    case 'dup': { const o = LIB.find((x) => x.id === v); const d = Object.assign(clone(o), { id: 'c' + Date.now(), name: copyName(o.name), v: 0, used: [], state: 'draft' }); LIB.splice(LIB.indexOf(o) + 1, 0, d); render(); toast(`Made “${d.name}” as a draft. It is on no layout yet.`); break; }
+    case 'lw': S.lw = v; S.lt = 'all'; render(); break;
+    case 'edit': case 'editid': S.card = clone(LIB.find((x) => x.id === v)); S.step = 'basics'; S.dirty = false; S.ps = bestKey(S.card, S.pr); go('builder'); break;
+    case 'newc': S.nw = { place: v || (S.lw === 'dashboard' ? 'dashboard' : 'record'), type: 'list', tpl: 'blank', name: '' }; go('new'); break;
+    case 'nw': if (v !== S.nw.place) { S.nw.place = v; S.nw.tpl = 'blank'; if (v === 'dashboard' && !DASH_TYPES.includes(S.nw.type)) S.nw.type = 'list'; render(); } break;
+    /* Customise page layout */
+    case 'pladd': placeAdd(v); break;
+    case 'plrm': { S.pl = S.pl.filter((x) => x !== v); const pc = LIB.find((x) => x.id === v); if (pc) pc.used = pc.used.filter((u) => u !== 'Retail customer'); S.pnew = null; render(); toast(`${pc ? pc.name : BUILT_REC[v.slice(2)][0]} is off the layout. Publish the layout to finish.`); break; }
+    case 'plmv': { const i = S.pl.indexOf(v), j = i + +b.dataset.d; if (j < 0 || j >= S.pl.length) break; [S.pl[i], S.pl[j]] = [S.pl[j], S.pl[i]]; S.pnew = v; render(); break; }
+    case 'plsz': plSpan[v] = Math.max(3, Math.min(12, spanOf(v) + 3 * +b.dataset.d)); S.pnew = v; render(); break;
+    case 'plpub': S.pnew = null; render(); toast('Retail customer layout published. Contact pages show it on the next page load.'); break;
+    /* Dashboard */
+    case 'dbedit': S.db.edit = true; render(); break;
+    case 'dbdone': S.db.edit = false; S.db.fresh = null; render(); toast('Layout saved. It follows you to every device.'); break;
+    case 'dbview': S.db.view = v; render(); break;
+    case 'dbhide': S.db.cards = S.db.cards.filter((x) => x !== v); if (v.startsWith('b:')) S.db.hidden.push(v); render(); toast(v.startsWith('b:') ? `${BUILT_DASH[v.slice(2)][0]} is hidden. Bring it back from the bar above.` : 'Taken off your Dashboard. Add it again from + Add card.'); break;
+    case 'dbshow': S.db.hidden = S.db.hidden.filter((x) => x !== v); S.db.cards.push(v); render(); break;
+    case 'dbadd': addDialog(); break;
+    case 'dbaddone': { S.db.cards.unshift(v); S.db.fresh = v; closeDlg(); render(); toast(`Added “${LIB.find((x) => x.id === v).name}” to the top of your Dashboard. Drag its edges to size it.`); break; }
+    case 'dbsz': plSpan['d|' + v] = Math.max(3, Math.min(12, dashSpan(v) + 3 * +b.dataset.d)); render(); break;
+    case 'dbbank': S.db.cards.filter((x) => !x.startsWith('b:')).forEach((id) => { const dc = LIB.find((x) => x.id === id); if (dc && !dc.used.length) dc.used = ['Bank layout']; }); toast('Saved as the layout everyone starts with. People who arranged their own keep theirs.'); break;
+    case 'dbreset': S.db.cards = ['d-overdue', 'b:needs', 'b:month', 'd-service', 'b:pipe', 'b:day', 'b:feed']; S.db.hidden = ['b:pulse', 'b:team', 'b:leads', 'b:studio']; render(); toast('Back to the bank’s layout.'); break;
+    case 'dup': { const o = LIB.find((x) => x.id === v); const d = Object.assign(clone(o), { id: 'c' + Date.now(), name: copyName(o.name), v: 0, used: [], state: 'draft' }); LIB.splice(LIB.indexOf(o) + 1, 0, d); render(); toast(`Made “${d.name}” as a draft. ${isDash(d) ? 'Nobody can add it until it is published.' : 'It is on no layout yet.'}`); break; }
     case 'del': delDialog(v); break;
-    case 'dodel': { const i = LIB.findIndex((x) => x.id === v); S.last = [i, LIB[i]]; LIB.splice(i, 1); closeDlg(); render(); toast(`Deleted “${S.last[1].name}”.`, true); break; }
-    case 'undo': if (S.last) { LIB.splice(S.last[0], 0, S.last[1]); toast(`“${S.last[1].name}” is back.`); S.last = null; render(); } break;
+    case 'dodel': { const i = LIB.findIndex((x) => x.id === v); S.last = [i, LIB[i], S.pl.slice(), S.db.cards.slice()]; LIB.splice(i, 1); S.pl = S.pl.filter((x) => x !== v); S.db.cards = S.db.cards.filter((x) => x !== v); closeDlg(); render(); toast(`Deleted “${S.last[1].name}”.`, true); break; }
+    case 'undo': if (S.last) { LIB.splice(S.last[0], 0, S.last[1]); S.pl = S.last[2]; S.db.cards = S.last[3]; toast(`“${S.last[1].name}” is back.`); S.last = null; render(); } break;
     case 'close': if (b.classList.contains('scrim') && e.target !== b) break; closeDlg(); break;
     case 'nt': S.nw.type = v; S.nw.tpl = 'blank'; render(); break;
     case 'ntp': S.nw.tpl = v; render(); break;
     case 'ngo': {
       const n = S.nw; const t = [...LIB, ...EXTRA].find((x) => x.id === n.tpl);
-      const card = t ? Object.assign(clone(t), { id: 'new', v: 0, used: [], state: 'draft' }) : base(n.type);
+      const card = t ? Object.assign(clone(t), { id: 'new', v: 0, used: [], state: 'draft' }) : base(n.type, n.place);
       const nm = n.name.trim(); card.name = nm || (t ? (LIB.includes(t) ? copyName(t.name) : t.name) : '');
       if (!t && n.type === 'list') card.filters = [];
       S.card = card; S.step = t ? 'data' : 'basics'; S.dirty = true; S.ps = bestKey(card, S.pr); go('builder');
@@ -1304,7 +1565,7 @@ document.addEventListener('click', (e) => {
       if (c.id === 'new') c.id = 'c' + Date.now();
       const i = LIB.findIndex((x) => x.id === c.id); if (i >= 0) LIB[i] = clone(c); else LIB.unshift(clone(c));
       closeDlg(); partial(); $('bform').innerHTML = bForm();
-      toast(`Published ${c.name} v${c.v}${note ? `: ${note}` : ''}.${c.used.length ? ' Its layouts show it on the next page load.' : ' Place it on a layout from the card library.'}`); break;
+      toast(`Published ${c.name} v${c.v}${note ? `: ${note}` : ''}.${isDash(c) ? (c.used.length ? ' Dashboards show it on the next page load.' : ' People can now add it from + Add card on their Dashboard.') : c.used.length ? ' Its layouts show it on the next page load.' : ' Place it on a layout in Customise page layout.'}`); break;
     }
     case 'runact': case 'viewall': toast(b.dataset.t || 'Opens the form.'); break;
   }
@@ -1317,24 +1578,44 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.id === 'lq') { S.lq = el.value; const pos = el.selectionStart; render(); const n = $('lq'); n.focus(); n.setSelectionRange(pos, pos); return; }
   if (el.id === 'nwname') { S.nw.name = el.value; return; }
+  if (el.id === 'pq') { S.pq = el.value; const pos = el.selectionStart; render(); const n = $('pq'); n.focus(); n.setSelectionRange(pos, pos); return; }
   if (el.dataset.k && el.tagName !== 'SELECT') { change(el.dataset.k, el.type === 'number' ? el.value : el.value); partial(); }
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.p) { S[el.dataset.p] = el.value; $('bprev').innerHTML = bPrev(); return; }
   if (el.id === 'rs' || el.id === 'rr') { S[el.id] = el.value; render(); return; }
+  if (el.id === 'dbrole') { S.db.role = el.value; render(); return; }
   if (el.tagName === 'SELECT' && el.dataset.k) { change(el.dataset.k, el.dataset.n ? Number(el.value) : el.value); $('bform').innerHTML = bForm(); partial(); }
 });
-const copyName = (n) => { let x = `${n} copy`, i = 2; while (LIB.some((c) => c.name === x)) x = `${n} copy ${i++}`; return x; };
+/* Placing a card on the Retail customer layout: Add button, or drag from the library (drop on a tile to go before it). */
+function placeAdd(id, before) {
+  if (S.pl.includes(id)) { if (before && before !== id) { S.pl = S.pl.filter((x) => x !== id); S.pl.splice(S.pl.indexOf(before), 0, id); S.pnew = id; render(); } return; }
+  const i = before ? S.pl.indexOf(before) : -1;
+  if (i >= 0) S.pl.splice(i, 0, id); else S.pl.push(id);
+  const c = LIB.find((x) => x.id === id); if (c && !c.used.includes('Retail customer')) c.used.push('Retail customer');
+  S.pnew = id; render();
+  toast(`${c ? c.name : BUILT_REC[id.slice(2)][0]} is on the layout. Publish the layout to show it on contact pages.`);
+  const t = document.querySelector('.tile.new'); if (t) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+document.addEventListener('dragstart', (e) => { const d = e.target.closest && e.target.closest('[data-drag]'); if (!d) return; e.dataTransfer.setData('text/plain', d.dataset.drag); e.dataTransfer.effectAllowed = 'move'; });
+document.addEventListener('dragover', (e) => { const cv = e.target.closest && e.target.closest('#canvas'); if (!cv) return; e.preventDefault(); cv.classList.add('over'); });
+document.addEventListener('dragleave', (e) => { const cv = e.target.closest && e.target.closest('#canvas'); if (cv && !cv.contains(e.relatedTarget)) cv.classList.remove('over'); });
+document.addEventListener('drop', (e) => {
+  const cv = e.target.closest && e.target.closest('#canvas'); if (!cv) return; e.preventDefault(); cv.classList.remove('over');
+  const id = e.dataTransfer.getData('text/plain'); if (!id) return;
+  const t = e.target.closest('.tile'); placeAdd(id, t ? t.dataset.drag : null);
+});
+const copyName = (n) =>{ let x = `${n} copy`, i = 2; while (LIB.some((c) => c.name === x)) x = `${n} copy ${i++}`; return x; };
 function closeDlg() { $('ovl').innerHTML = ''; }
 function delDialog(id) {
   const c = LIB.find((x) => x.id === id);
-  $('ovl').innerHTML = `<div class="scrim" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dh"><div class="dlg-head"><h3 id="dh">Delete “${esc(c.name)}”?</h3></div><div class="dlg-body">${c.used.length ? `It comes off ${plural(c.used.length, 'layout')}; each gets a new draft without it, which you publish to finish:<ul>${c.used.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : 'It is on no layout, so no page changes.'}<br>No customer data is touched: cards only read it.</div><div class="dlg-foot"><button class="btn ghost" data-a="close">Keep it</button><span class="sp"></span><button class="btn danger" data-a="dodel" data-v="${c.id}">${ic('trash', 15)}Delete</button></div></div></div>`;
+  $('ovl').innerHTML = `<div class="scrim" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dh"><div class="dlg-head"><h3 id="dh">Delete “${esc(c.name)}”?</h3></div><div class="dlg-body">${isDash(c) ? `It comes off ${c.used.length ? 'the bank’s starting Dashboard and ' : ''}every Dashboard that added it, and leaves + Add card.` : c.used.length ? `It comes off ${plural(c.used.length, 'layout')}; each gets a new draft without it, which you publish to finish:<ul>${c.used.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : 'It is on no layout, so no page changes.'}<br>No customer data is touched: cards only read it.</div><div class="dlg-foot"><button class="btn ghost" data-a="close">Keep it</button><span class="sp"></span><button class="btn danger" data-a="dodel" data-v="${c.id}">${ic('trash', 15)}Delete</button></div></div></div>`;
   $('ovl').querySelector('.btn.ghost').focus();
 }
 function pubDialog() {
   const c = S.card; const ck = checks(c); const w = ck.filter((x) => x[0] === 'warn');
-  $('ovl').innerHTML = `<div class="scrim" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ph"><div class="dlg-head"><h3 id="ph">Publish ${esc(c.name)} v${c.v + 1}</h3></div><div class="dlg-body">${c.used.length ? `It is on ${c.used.map(esc).join(' and ')}. People see the new version on their next page load.` : 'First version. Then place it on a layout from the card library.'}${c.v ? ` You can roll back to v${c.v}.` : ''}${w.length ? `<br><br>${plural(w.length, 'warning')}, none blocking:<ul>${w.map((x) => `<li>${esc(x[1])}</li>`).join('')}</ul>` : ''}<label class="f" style="margin-top:12px"><span class="fl">What changed <small>optional</small></span><textarea id="pnote" placeholder="For example: added the car loan column"></textarea></label></div><div class="dlg-foot"><button class="btn ghost" data-a="close">Keep editing</button><span class="sp"></span><button class="btn pri" data-a="dopub">${ic('check', 15)}Publish</button></div></div></div>`;
+  $('ovl').innerHTML = `<div class="scrim" data-a="close"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ph"><div class="dlg-head"><h3 id="ph">Publish ${esc(c.name)} v${c.v + 1}</h3></div><div class="dlg-body">${isDash(c) ? (c.v ? 'Every Dashboard that has it shows the new version on the next page load.' : 'First version. Once published, people whose role may see it can add it from + Add card on their Dashboard.') : c.used.length ? `It is on ${c.used.map(esc).join(' and ')}. People see the new version on their next page load.` : 'First version. Then place it on a layout in Customise page layout.'}${c.v ? ` You can roll back to v${c.v}.` : ''}${w.length ? `<br><br>${plural(w.length, 'warning')}, none blocking:<ul>${w.map((x) => `<li>${esc(x[1])}</li>`).join('')}</ul>` : ''}<label class="f" style="margin-top:12px"><span class="fl">What changed <small>optional</small></span><textarea id="pnote" placeholder="For example: added the car loan column"></textarea></label></div><div class="dlg-foot"><button class="btn ghost" data-a="close">Keep editing</button><span class="sp"></span><button class="btn pri" data-a="dopub">${ic('check', 15)}Publish</button></div></div></div>`;
   $('pnote').focus();
 }
 $('themeBtn').addEventListener('click', () => { document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; render(); });
