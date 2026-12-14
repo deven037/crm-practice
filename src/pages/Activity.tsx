@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from 'react';
+import { CSSProperties, ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Plus, Search, X } from 'lucide-react';
 import { getAll } from '../data/store';
@@ -10,6 +10,7 @@ import { TagPicker } from './contacts/contactBits';
 import { ACTIVITY_TOOLBOX_LINKS, canManageTasks } from './Tasks';
 import { activityType, addDays, countBy, dayLabel, dayOffset, heatCells, heatLevel, relativeDay, startOfDay, weekStart } from './activity/activityLogic';
 import { Face, FeedEntry, hue, typeStyle } from './activity/activityBits';
+import { useSavedView } from './views/useSavedView';
 
 const LOAD_TIMEOUT_MS = 10_000;
 const PAGE = 40;
@@ -32,10 +33,13 @@ interface ActivityViewProps {
   canLog?: boolean;
   onRetry: () => void;
   now?: Date;
+  /** The saved views bar, and the view's own table or board when it replaces the feed. */
+  viewBar?: ReactNode;
+  viewBody?: ReactNode | null;
 }
 
 /** The Activity page without its data loading, so it can be tested on its own. */
-export function ActivityView({ loading, failed, activities, users = [], canLog = false, onRetry, now = new Date() }: ActivityViewProps) {
+export function ActivityView({ loading, failed, activities, users = [], canLog = false, onRetry, now = new Date(), viewBar = null, viewBody = null }: ActivityViewProps) {
   const [query, setQuery] = useState('');
   const [types, setTypes] = useState<string[]>([]);
   const [people, setPeople] = useState<string[]>([]);
@@ -89,7 +93,8 @@ export function ActivityView({ loading, failed, activities, users = [], canLog =
         </div>
       </div>
 
-      {loading ? (
+      {viewBar}
+      {viewBody ?? (loading ? (
         <div className="activity-loading" role="status" aria-busy="true">
           <span className="sr-only">Loading recent activity</span>
           <SkeletonRows rows={6} />
@@ -177,7 +182,7 @@ export function ActivityView({ loading, failed, activities, users = [], canLog =
             )}
           </section>
         </>
-      )}
+      ))}
     </div>
   );
 }
@@ -207,5 +212,7 @@ export function ActivityPage() {
     void load();
   }, []);
 
-  return <ActivityView loading={loading} failed={failed} activities={activities} users={users} canLog={canManageTasks(user?.role)} onRetry={() => void load()} />;
+  // The saved view comes after the page's own useState and useEffect calls.
+  const sv = useSavedView('activities', activities);
+  return <ActivityView loading={loading} failed={failed} activities={sv.rows} users={users} canLog={canManageTasks(user?.role)} onRetry={() => void load()} viewBar={sv.bar} viewBody={sv.body} />;
 }

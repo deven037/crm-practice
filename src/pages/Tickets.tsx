@@ -18,6 +18,7 @@ import {
 } from './tickets/ticketLogic';
 import { ChannelMark, FirstReplyChip, Fuse, PriorityMark, SlaDial, StatusPill, TeamBoard, UserFace } from './tickets/ticketBits';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 export const TICKET_TOOLBOX_LINKS = toolboxLinks('tickets', [{ label: 'SLA policies', to: '/setup/sla' }]);
 
@@ -82,15 +83,17 @@ export function Tickets() {
   const ctx: ViewContext = { now, me: user?.id, warnPercent };
   const staff = staffOf(users);
   const userById = (id: string | null | undefined) => users.find((u) => u.id === id);
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('tickets', tickets);
   const visible = useMemo(
     () => sortQueue(
-      tickets.filter((t) => viewById(view).test(t, ctx)).filter((t) => !priorities.length || priorities.includes(t.priority)).filter((t) => matchesSearch(t, query, userById(t.ownerId)?.name ?? '')),
+      sv.rows.filter((t) => viewById(view).test(t, ctx)).filter((t) => !priorities.length || priorities.includes(t.priority)).filter((t) => matchesSearch(t, query, userById(t.ownerId)?.name ?? '')),
       now,
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tickets, view, priorities, query, now, users],
+    [sv.rows, view, priorities, query, now, users],
   );
-  const count = (id: string) => tickets.filter((t) => viewById(id).test(t, ctx)).length;
+  const count = (id: string) => sv.rows.filter((t) => viewById(id).test(t, ctx)).length;
   const openCount = tickets.filter(isOpenTicket).length;
   const met = metThisWeek(tickets, now);
 
@@ -127,7 +130,7 @@ export function Tickets() {
           <ToolBoxMenu links={TICKET_TOOLBOX_LINKS} />
           <ExportButton module="tickets" ids={visible.map((r) => r.id)} />
           {canWrite && (
-            <button className="btn btn-primary contacts-primary" data-testid="new-ticket" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary contacts-primary" data-testid="new-ticket" onClick={() => (sv.newLayout ? navigate(`/tickets/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} aria-hidden="true" /> New ticket
             </button>
           )}
@@ -136,6 +139,8 @@ export function Tickets() {
 
       {failed && <div className="banner banner-error" role="alert">Tickets couldn’t load. Check your connection and reload the page.</div>}
 
+      {sv.bar}
+      {sv.body ?? (<>
       {!loading && !failed && (
         <div className="tk-desk">
           <SlaDial tickets={tickets} now={now} warnPercent={warnPercent} onOpen={(id) => navigate(`/tickets/${id}`)} />
@@ -265,6 +270,7 @@ export function Tickets() {
           </div>
         </div>
       )}
+      </>)}
 
       {layoutPickerOpen && <LayoutPickerPanel module="tickets" basePath="/tickets" onClose={() => setLayoutPickerOpen(false)} />}
     </div>

@@ -20,6 +20,7 @@ import {
   bankStages, celebrate, ChanceRing, DealRow, ForecastCards, hueStyle, LostReasonDialog, MiniCrest, movedDeal, PhoneBoard, Runway, RunwayList, StageBoard,
 } from './deals/dealBits';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const DEAL_TOOLBOX_LINKS = toolboxLinks('deals');
@@ -107,9 +108,11 @@ export function Deals() {
     setParams(p);
   };
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('deals', deals);
   const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? 'No account';
   const ownerName = (id: string) => users.find((u) => u.id === id)?.name ?? '—';
-  const shown = filterPipeline(deals, { query, owners, close }, accountName).filter((d) => !openOnly || isOpenStage(d.stage));
+  const shown = filterPipeline(sv.rows, { query, owners, close }, accountName).filter((d) => !openOnly || isOpenStage(d.stage));
   const open = shown.filter((d) => isOpenStage(d.stage));
   const late = open.filter((d) => daysUntil(d.closeDate) < 0);
   const won90 = shown.filter((d) => stageOf(stages, d.stage).kind === 'won' && daysUntil(d.closeDate) >= -90);
@@ -179,13 +182,15 @@ export function Deals() {
           <ToolBoxMenu links={DEAL_TOOLBOX_LINKS} />
           <ExportButton module="deals" ids={shown.map((r) => r.id)} />
           {canWrite && (
-            <button className="btn btn-primary contacts-primary" data-testid="new-deal" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary contacts-primary" data-testid="new-deal" onClick={() => (sv.newLayout ? navigate(`/deals/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} /> New deal
             </button>
           )}
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       {!loading && !failed && (
         <div className="deal-sum" role="status">
           <span><b>{shortMoney(total(open))}</b>open pipeline</span>
@@ -330,6 +335,7 @@ export function Deals() {
       ) : (
         <StageBoard {...boardProps} canWrite={canWrite} landedId={landedId} onMove={onMove} />
       )}
+      </>)}
 
       {losing && <LostReasonDialog deal={losing} onCancel={() => setLosing(null)} onConfirm={confirmLost} />}
       {layoutPickerOpen && <LayoutPickerPanel module="deals" basePath="/deals" onClose={() => setLayoutPickerOpen(false)} />}

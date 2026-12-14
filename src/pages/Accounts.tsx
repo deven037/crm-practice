@@ -15,6 +15,7 @@ import { TagPicker } from './contacts/contactBits';
 import { AccountCrest, AccountSort, filterByIndustry, industryStyle, isOpenDeal, openPipeline, PortfolioMap, shortMoney, sortAccounts, useNarrow } from './accounts/accountBits';
 import { bankLocale } from '../bankFormat';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const ACCOUNT_TOOLBOX_LINKS = toolboxLinks('accounts');
@@ -112,9 +113,11 @@ export function Accounts() {
     load();
   }, []);
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('accounts', accounts);
   const filtered = useMemo(
-    () => sortAccounts(filterByIndustry(filterAccounts(accounts, query, user?.role), industries), sort),
-    [accounts, query, user?.role, industries, sort],
+    () => sortAccounts(filterByIndustry(filterAccounts(sv.rows, query, user?.role), industries), sort),
+    [sv.rows, query, user?.role, industries, sort],
   );
   const ready = !loading && !loadError;
   const showMap = view === 'map' && !narrow;
@@ -136,13 +139,15 @@ export function Accounts() {
           <ToolBoxMenu links={ACCOUNT_TOOLBOX_LINKS} />
           <ExportButton module="accounts" ids={filtered.map((r) => r.id)} />
           {canWrite && (
-            <button className="btn btn-primary contacts-primary" data-testid="new-account" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary contacts-primary" data-testid="new-account" onClick={() => (sv.newLayout ? navigate(`/accounts/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} /> New account
             </button>
           )}
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       {ready && (
         <div className="acct-sum" role="status">
           <span><b>{filtered.length}</b>{filtered.length === 1 ? 'account' : 'accounts'}</span>
@@ -291,6 +296,7 @@ export function Accounts() {
             </button>
           </div>
         ))}
+      </>)}
 
       {layoutPickerOpen && (
         <LayoutPickerPanel module="accounts" basePath="/accounts" onClose={() => setLayoutPickerOpen(false)} />

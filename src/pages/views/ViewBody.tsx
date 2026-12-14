@@ -28,7 +28,7 @@ export function ViewTable({ view, fields, rows, onSort, limit: fixed }: {
   return (
     <>
       <div className="sv-tw">
-        <table className="sv-table sv-stack" data-testid="view-table">
+        <table className="sv-table sv-stack" data-testid="saved-view-table">
           <thead>
             <tr>
               {cols.map((k) => {
@@ -75,7 +75,7 @@ export function ViewBoard({ view, fields, rows, perColumn = 30 }: { view: ViewBo
   const extra = (view.cols.length ? view.cols : m.cols).filter((k) => k !== m.title && k !== view.group).slice(0, 2);
   const totals = view.totals.filter((k) => numeric(fieldIn(fields, k)));
   return (
-    <div className="sv-board" data-testid="view-board">
+    <div className="sv-board" data-testid="saved-view-board">
       {groups.map((g) => (
         <section className="sv-col" key={g.key} aria-label={`${g.label}, ${g.rows.length}`}>
           <h4><span>{g.label}</span><span>{g.rows.length}{totals.map((k) => ` · ${sumText(fieldIn(fields, k), g.sums[k] ?? 0)}`).join('')}</span></h4>
