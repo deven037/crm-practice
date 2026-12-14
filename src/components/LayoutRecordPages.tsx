@@ -19,6 +19,9 @@ import { classNames, formatCurrency, formatDate } from '../utils';
 import { bankStages } from '../pages/deals/dealBits';
 import { customText, lookupLink } from './customFieldValue';
 import { FieldHistory } from './FieldHistory';
+import { useAuth } from '../auth/AuthContext';
+import { CardView } from '../pages/cards/CardView';
+import { evaluate, isCardKind, liveCard } from '../pages/cards/cardLogic';
 
 type Rec = Record<string, unknown> & { id: string };
 /** The page's own body, shown as the first page when a layout adds record pages. */
@@ -156,6 +159,7 @@ export function LayoutRecordPages({
   const designed = recordPages(layout, user);
   const [pageId, setPageId] = useState('');
   const [tabId, setTabId] = useState('');
+  const { user: me } = useAuth();
   if (!designed.length || off) return <>{children}</>;
   const hasOwn = children !== undefined && children !== null && children !== false;
   const pages: LPage[] = hasOwn ? [{ id: OWN_PAGE, name: 'Overview', kind: 'record', tabs: [{ id: OWN_PAGE, name: 'Overview', roles: [] }] }, ...designed] : designed;
@@ -219,6 +223,15 @@ export function LayoutRecordPages({
   const cell = (c: LCard) => {
     const own = slots[c.kind]?.(c);
     const style = { ['--w' as string]: c.w, ['--h' as string]: c.h } as CSSProperties;
+    if (isCardKind(c.kind)) {
+      // A card made in Setup › Cards: worked out for this record and this person; it steps aside when it has nothing to show.
+      const bc = liveCard(c.kind);
+      const ctx = { record, module, me };
+      const phone = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches;
+      const r = bc ? evaluate(bc, ctx, { phone }) : null;
+      if (!bc || !r || r.hidden !== undefined) return null;
+      return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card={c.kind}><CardView card={bc} ctx={ctx} phone={phone} result={r} testId={`record-card-${bc.id}`} /></div>;
+    }
     if (own) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card={c.kind}>{own}</div>;
     return (
       <section key={c.id} className="card lrp-cell lrp-card" style={style} data-card={c.kind} data-testid={`record-card-${c.kind}`} aria-label={cardName(module, c.kind)}>

@@ -1,4 +1,5 @@
 import { Campaign, DashboardCard, Deal, Lead, Meeting, Quote, QuoteSettings, TaskItem, Ticket, User } from '../../types';
+import { isCardKind, liveCard } from '../cards/cardLogic';
 import { stageKind, StageInfo } from '../deals/dealLogic';
 import { isOpenTicket, leftMs, slaState, ticketRef, usedShare } from '../tickets/ticketLogic';
 import { needsApproval } from '../quotes/quoteMath';
@@ -393,6 +394,18 @@ export const GAP = 14;
 export const rowsForHeight = (px: number) => Math.max(1, Math.ceil((px + GAP) / ROW));
 
 const isCard = (id: string): id is CardId => id in CARD_TITLES;
+/** A card made in Setup › Cards for the Dashboard (card:<id>), while it is published. */
+export const bankCardOf = (id: string) => { const c = isCardKind(id) ? liveCard(id) : undefined; return c?.place === 'dashboard' ? c : undefined; };
+/** Smallest size of any Dashboard card. */
+export const minOf = (id: string): [number, number] => (isCard(id) ? CARD_MIN[id] : [3, 3]);
+export const titleOf = (id: string) => (isCard(id) ? CARD_TITLES[id] : bankCardOf(id)?.name ?? 'Card');
+/** May this person see a bank card at all (its roles and branches)? */
+export function cardAllowed(id: string, me: { role?: string; roleId?: string; branchId?: string | null } | null | undefined): boolean {
+  const c = bankCardOf(id);
+  if (!c || !me) return false;
+  if (!c.who.roles.includes(me.roleId ?? `role-${me.role}`)) return false;
+  return c.who.branches === 'all' || (!!me.branchId && c.who.branches.includes(me.branchId));
+}
 
 /** A saved layout made safe: unknown cards dropped, sizes kept inside the grid and above each card's minimum, missing cards added at the end. */
 export function cleanLayout(saved: DashboardCard[] | null | undefined): DashboardCard[] {
@@ -400,9 +413,9 @@ export function cleanLayout(saved: DashboardCard[] | null | undefined): Dashboar
   const seen = new Set<string>();
   const out: DashboardCard[] = [];
   for (const c of saved) {
-    if (!isCard(c.id) || seen.has(c.id)) continue;
+    if ((!isCard(c.id) && !bankCardOf(c.id)) || seen.has(c.id)) continue;
     seen.add(c.id);
-    const [minC, minR] = CARD_MIN[c.id];
+    const [minC, minR] = minOf(c.id);
     out.push({ id: c.id, span: Math.max(minC, Math.min(12, Math.round(c.span) || 12)), rows: c.rows == null ? null : Math.max(minR, Math.min(80, Math.round(c.rows))), hidden: !!c.hidden });
   }
   for (const c of DEFAULT_CARDS) if (!seen.has(c.id)) out.push({ ...c });
@@ -423,7 +436,7 @@ export function moveCard(cards: DashboardCard[], id: string, targetId: string, a
 
 /** New span and rows while a corner or edge is dragged by dx, dy pixels. */
 export function resized(card: DashboardCard, dir: 'e' | 's' | 'se', dx: number, dy: number, colStep: number, startSpan: number, startRows: number): DashboardCard {
-  const [minC, minR] = isCard(card.id) ? CARD_MIN[card.id] : [1, 1];
+  const [minC, minR] = minOf(card.id);
   const span = dir === 's' ? card.span : Math.max(minC, Math.min(12, startSpan + Math.round(dx / colStep)));
   if (dir === 'e') return { ...card, span };
   return { ...card, span, rows: Math.max(minR, Math.min(80, startRows + Math.round(dy / ROW))) };
@@ -436,7 +449,7 @@ export function resized(card: DashboardCard, dir: 'e' | 's' | 'se', dx: number, 
  */
 export function bandRows(cards: DashboardCard[], natural: Record<string, number>, narrow: boolean): Record<string, number> {
   const visible = cards.filter((c) => !c.hidden);
-  const own = (c: DashboardCard) => c.rows ?? Math.max(isCard(c.id) ? CARD_MIN[c.id][1] : 1, natural[c.id] ?? 1);
+  const own = (c: DashboardCard) => c.rows ?? Math.max(minOf(c.id)[1], natural[c.id] ?? 1);
   const out: Record<string, number> = {};
   let band: DashboardCard[] = [];
   let used = 0;

@@ -259,7 +259,7 @@ Grouped by priority. Group A is part of 3.0; B and C follow in order unless you 
 
 **A. Core (in 3.0)**
 
-- Customer 360: one page per customer with products held, deals, tickets, activity timeline and documents.
+- ~~Customer 360~~ replaced by the **Card Builder** (owner decision 2026-12-14, design `design/v3/card-builder.html`): admins make cards in **Setup › Cards** (list, figures, alert, field group, checklist, quick actions, timeline, small chart) from the record and the records linked to it, publish them with versions and roll-back, and place them on record pages in each module's Customise page layout. Cards can also be made for the **Dashboard**, where each person adds them from + Add card. Four ready-made cards: Products held, Relationship value, Open complaints, Closing this month.
 - Branches and teams: bank branches, regions, team hierarchy; record visibility by branch.
 - Roles and permissions per module and action (view, create, edit, delete, export).
 - Maker-checker approvals: a second person approves sensitive changes (large deals, quote discounts, deletions).

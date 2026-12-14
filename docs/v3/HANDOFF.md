@@ -10,6 +10,7 @@ Written for whoever picks up CRM 3.0 next. Read this first, then `docs/v3/PLAN.m
 | 3.1–3.11 | Shell, Leads, Contacts, Accounts, Deals, Activity, Tickets, Products and Quotes, Campaigns, Dashboard, Search | Merged (PRs #139–#149) |
 | 3.12 | Setup, Customise page layout, Rules | Merged (PR #150) |
 | 3.13 | Data Studio, chart types | Merged (PRs #151, #152) |
+| 4 | **Card Builder** (Setup › Cards; cards on record pages and the Dashboard) | Branch `v3-card-builder`, PR into `v3`. Design `design/v3/card-builder.html` approved 2026-12-14. Replaces the planned Customer 360 page. |
 | 3c | **PostgreSQL tables** (replacing the single `records` JSON table) | Plan #153, design #154, tables + migrations #155, storage switch + Neon move #156, lists in SQL + Setup side menu #157 — all merged. Step 5 (resets, tests, sizes per table) merged in #158. |
 
 **Last step of 3c:** migration `003_drop_records.sql` (PR `v3-drop-records`) drops the old `records` table and the `data_in_tables` switch, with the move code. It refuses, changing nothing, if any bank still has rows in `records` that were never moved. **Merge it only after the owner has checked the Neon data in pgAdmin.**
@@ -59,6 +60,7 @@ Page layouts (decided 2026-11-19, see PLAN.md, section "Customise page layout"):
 - `server/src/lists.ts`: list routes filter, search, sort (ICU collation `und-x-icu`), scope and page in SQL; settings collections and JSON-field filters fall back to memory.
 - **Resets:** deleting a bank (and the console's Reset data) relies on the cascade from `banks`; the demo reset (`POST /api/reset`) reseeds the store and flushes, which deletes every row that is not in the sample data. `server/test/tenancy.isolation.ts` counts every table with a `bank_id` to prove nothing is left behind.
 - **New table checklist:** a migration (never edit a merged one), a `TABLE_MAPS` entry or a `SETTINGS_COLLECTIONS` kind, the collection in `server/src/db.ts` (`COLLECTION_NAMES`, `Store`, `reset()`) and `seed.ts`, and the parity tests in `server/test/lists.db.ts`.
+- **Cards** (Card Builder) are the settings kind `cardDefs` in `bank_settings`: each holds a `draft`, the `published` body (or null) and the last 20 `versions`. New banks get four ready-made cards from `starterCards()` (`server/src/cardSchema.ts`); `007_starter_cards.sql` gave them once to banks that already existed.
 - The platform console's **Storage** chip opens *Space per table* (`GET /api/platform/database` returns `tables: [{ name, bytes, rows }]`).
 
 ## 5. How the code is organised (patterns to keep)
@@ -67,6 +69,7 @@ Page layouts (decided 2026-11-19, see PLAN.md, section "Customise page layout"):
 - **Seed** (`server/src/seed.ts`): keep the existing `rand()` call order. External Playwright suites depend on the seeded data.
 - **Front end** (`src/`): React + Vite. Styles per module in `src/styles/<module>.css`; v3 tokens in `src/styles/v3.css`. Module logic in `src/pages/<module>/`. On Setup pages the side menu shows Setup's own menu (`src/components/shell/SetupMenu.tsx`); the bank logo goes to the Dashboard.
 - **Front-end tests** (vitest) often call page components as plain functions with mocked `useState`/`useEffect`, relying on hook order. Add new `useState` calls at the end, avoid lazy initialisers and functional `setState` in forms.
+- **Card Builder**: the server (`server/src/routes/cards.ts`, checks in `cardModel.ts`) only stores cards and sends the published ones in `/bootstrap` as `cardDefs`. Cards are worked out in the browser (`src/pages/cards/cardLogic.ts`) from the records the person already has, so they never show more than the role may see. A card sits on a layout as kind `card:<id>` and on a Dashboard as id `card:<id>`. Keep the source and field rules in `cardLogic.ts` and `cardModel.ts` in step.
 - Money is shown in the bank's currency via `money`/`moneyShort` in `src/pages/quotes/quoteLogic.ts`.
 - Gotchas found so far:
   - Never name a class `.ghost` (it clashes with `.btn.ghost`).
