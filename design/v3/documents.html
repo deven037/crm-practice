@@ -972,7 +972,7 @@ function act(a, ds, el) {
     case 'dmore': S.open = S.open === ds.id ? '' : ds.id; render(); return;
     case 'prev': { const d = docById(ds.id); logOpen(d); openModal({ k: 'prev', id: ds.id }, 'pv-close'); return; }
     case 'pvgo': { const d = docById(S.modal.id); const list = (S.cat === 'all' ? S.docs : S.docs.filter((x) => x.cat === S.cat)).filter((x) => canOpen(x) && !x.old); const n = list[list.indexOf(d) + +ds.d]; if (n) { logOpen(n); S.modal.id = n.id; render(); } return; }
-    case 'dl': { const d = docById(ds.id); S.open = ''; logOpen(d); render(); if (d.url) { const l = document.createElement('a'); l.href = d.url; l.download = d.name; l.click(); } else toast(`Downloading “${d.name}”`); return; }
+    case 'dl': { const d = docById(ds.id); S.open = ''; logOpen(d); render(); toast(`In the app this downloads “${d.name}”`); return; }
     case 'rename': { const d = docById(ds.id); openModal({ k: 'rename', id: d.id, name: stemOf(d.name), cat: d.cat }, 'rn-name'); return; }
     case 'dorename': {
       const m = S.modal; const d = docById(m.id); const nm = $('rn-name').value.trim();
