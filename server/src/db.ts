@@ -22,6 +22,8 @@ import {
   Quote,
   QuoteSettings,
   CardDef,
+  SavedView,
+  ViewPrefs,
   DashboardLayout,
   SearchHistory,
   RoleDef,
@@ -180,6 +182,7 @@ export const COLLECTION_NAMES = [
   'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
   'dsDatasets', 'dsRuns', 'dsPins',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory', 'cardDefs',
+  'savedViews', 'viewPrefs',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
 
@@ -227,6 +230,8 @@ export class Store {
   audit = new Collection<AuditEntry>('audit', []);
   fieldHistory = new Collection<FieldHistoryEntry>('fieldHistory', []);
   cardDefs = new Collection<CardDef>('cardDefs', []);
+  savedViews = new Collection<SavedView>('savedViews', ['name']);
+  viewPrefs = new Collection<ViewPrefs>('viewPrefs', []);
 
   private auditCounter = 0;
 
@@ -275,6 +280,8 @@ export class Store {
     this.audit.seed(data.audit);
     this.fieldHistory.seed([]);
     this.cardDefs.seed(data.cardDefs);
+    this.savedViews.seed([]);
+    this.viewPrefs.seed([]);
     this.auditCounter = 0;
   }
 

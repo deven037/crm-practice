@@ -23,6 +23,7 @@ import { LeadsPagination } from './leads/LeadsPagination';
 import { LeadsTable, SortKey } from './leads/LeadsTable';
 import { beginOnce, canCreateLeads, canExportLeads, clearSelection } from './leads/leadsGuards';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 type SortDir = 'asc' | 'desc';
 
@@ -115,8 +116,10 @@ export function Leads() {
 
   const ownerName = (id: string) => users.find((u) => u.id === id)?.name ?? '—';
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('leads', leads);
   const filtered = useMemo(() => {
-    let rows = [...filterLeads(leads, debouncedQuery, user?.role)];
+    let rows = [...filterLeads(sv.rows, debouncedQuery, user?.role)];
     if (createdDays) {
       const since = Date.now() - createdDays * 24 * 60 * 60 * 1000;
       rows = rows.filter((l) => new Date(l.createdAt).getTime() >= since);
@@ -131,7 +134,7 @@ export function Leads() {
       return sortDir === 'asc' ? cmp : -cmp;
     });
     return rows;
-  }, [leads, debouncedQuery, user?.role, statusFilter, sourceFilter, ownerFilter, createdDays, sortKey, sortDir]);
+  }, [sv.rows, debouncedQuery, user?.role, statusFilter, sourceFilter, ownerFilter, createdDays, sortKey, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -259,16 +262,18 @@ export function Leads() {
           <ToolBoxMenu links={LEAD_TOOLBOX_LINKS} />
           {canExportLeads(user?.role) && <ExportButton module="leads" ids={filtered.map((l) => l.id)} label="Export CSV" />}
           {canCreateLeads(user?.role) && (
-            <button className="btn btn-primary leads-primary" data-testid="new-lead-btn" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary leads-primary" data-testid="new-lead-btn" onClick={() => (sv.newLayout ? navigate(`/leads/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} /> New lead
             </button>
           )}
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       {!loading && !loadError && (
         <div className="card lead-flow" role="group" aria-label="Leads by status" data-testid="lead-flow">
-          {leadFlow(leads).map(({ status, count }, i) => (
+          {leadFlow(sv.rows).map(({ status, count }, i) => (
             <button
               type="button"
               key={status}
@@ -430,6 +435,7 @@ export function Leads() {
           />
         </>
       )}
+      </>)}
 
       {mode === 'table' && selected.length > 0 && (
         <div className="bulk-bar lead-bulk" data-testid="bulk-bar" role="status" aria-live="polite">

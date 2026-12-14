@@ -1047,6 +1047,61 @@ paths:
       responses:
         '200': { description: The card, now published. }
         '422': { description: 'card_problems: details.problems lists { step, message } that block publishing.' }
+  /views:
+    get:
+      tags: [Views]
+      summary: The saved views this person may pick, their default per module and the standard views hidden from their role
+      responses:
+        '200': { description: '{ views[], prefs { defaults, used }, stdHidden { viewId: roleIds[] }, canShare, canShareAll }. Admins get every view.' }
+    post:
+      tags: [Views]
+      summary: Save a new view. Everyone may keep private views; managers and admins share with roles and branches; admins with the whole bank.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [mod, name], description: 'mod, name, desc, layouts[], show (page, table or board), group, logic (all, any or custom), custom, conds[{ f, op, v }], cols[], sort, then, totals[], share { mode (me, some, all), roles[], branches[], isDefault }.' }
+      responses:
+        '201': { description: The view. }
+        '422': { description: 'view_problems (details.problems) or view_limit: 30 personal views per person and 50 shared views per module.' }
+  /views/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Views]
+      summary: One view this person may pick
+      responses:
+        '200': { description: The view. }
+        '404': { description: No such view, or not shared with this person. }
+    put:
+      tags: [Views]
+      summary: Change a view (its owner or an admin). It stays in its module.
+      responses:
+        '200': { description: The view. }
+        '403': { description: 'not_your_view: copy it instead.' }
+    delete:
+      tags: [Views]
+      summary: Delete a view (its owner or an admin). People who had it as their default go back to the standard one.
+      responses:
+        '204': { description: Deleted. }
+  /views/prefs:
+    put:
+      tags: [Views]
+      summary: Set this person's default view for a module (defaultId null clears it)
+      responses:
+        '200': { description: The person's choices. }
+  /views/used:
+    post:
+      tags: [Views]
+      summary: Note that this person opened a view (for Last used)
+      responses:
+        '204': { description: Noted. }
+  /views/standard/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    put:
+      tags: [Views]
+      summary: Hide a standard view from roles (admin). Every role keeps at least one standard view per module.
+      responses:
+        '200': { description: '{ stdHidden }' }
   /cards/{id}/rollback:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     post:

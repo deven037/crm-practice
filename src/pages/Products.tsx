@@ -14,6 +14,7 @@ import { familiesIn, familyHue, matchesProduct, productStats, CHARGE_SUFFIX, cha
 import { MiniCard, ProductCard } from './products/productBits';
 import { canWriteQuotes, money, moneyShort } from './quotes/quoteLogic';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 export const PRODUCT_TOOLBOX_LINKS = toolboxLinks('products');
 
@@ -55,13 +56,15 @@ export function Products() {
     return () => { alive = false; };
   }, []);
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('products', products);
   const visible = useMemo(
-    () => products
+    () => sv.rows
       .filter((p) => matchesProduct(p, query))
       .filter((p) => !families.length || families.includes(p.category))
       .filter((p) => sale === 'all' || (sale === 'on') === p.active)
       .sort((a, b) => a.name.localeCompare(b.name)),
-    [products, query, families, sale],
+    [sv.rows, query, families, sale],
   );
   const stats = useMemo(() => new Map(products.map((p) => [p.id, productStats(p, quotes)])), [products, quotes]);
   const allFamilies = familiesIn(products);
@@ -95,13 +98,15 @@ export function Products() {
           <ToolBoxMenu links={PRODUCT_TOOLBOX_LINKS} />
           <ExportButton module="products" ids={visible.map((r) => r.id)} />
           {canWrite && (
-            <button className="btn btn-primary contacts-primary" data-testid="new-product" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary contacts-primary" data-testid="new-product" onClick={() => (sv.newLayout ? navigate(`/products/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} aria-hidden="true" /> New product
             </button>
           )}
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       <div className="pq-tools">
         <div className="contact-find pq-search">
           <Search size={17} aria-hidden="true" />
@@ -194,6 +199,7 @@ export function Products() {
           })}
         </div>
       )}
+      </>)}
 
       {layoutPickerOpen && <LayoutPickerPanel module="products" basePath="/products" onClose={() => setLayoutPickerOpen(false)} />}
     </div>

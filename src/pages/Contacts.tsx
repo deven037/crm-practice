@@ -14,6 +14,7 @@ import { removeRecentViews } from '../hooks/useRecentlyViewed';
 import { classNames, formatDate } from '../utils';
 import { allContactTags, ContactFace, filterByTags, groupContacts, hueStyle, TagPicker } from './contacts/contactBits';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
 export const CONTACT_TOOLBOX_LINKS = toolboxLinks('contacts');
@@ -132,9 +133,11 @@ export function Contacts() {
   const accounts = getAllSync<Account>('accounts');
   const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? '—';
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('contacts', contacts);
   const filtered = useMemo(
-    () => [...filterByTags(filterContacts(contacts, query, user?.role, accounts), tagFilter)].sort((a, b) => a.name.localeCompare(b.name)),
-    [contacts, query, user?.role, accounts, tagFilter],
+    () => [...filterByTags(filterContacts(sv.rows, query, user?.role, accounts), tagFilter)].sort((a, b) => a.name.localeCompare(b.name)),
+    [sv.rows, query, user?.role, accounts, tagFilter],
   );
   const groups = groupContacts(filtered, groupBy, accountName);
   const letters = new Set(groupBy === 'letter' ? groups.map((g) => g.key) : []);
@@ -166,13 +169,15 @@ export function Contacts() {
           <ToolBoxMenu links={CONTACT_TOOLBOX_LINKS} />
           <ExportButton module="contacts" ids={filtered.map((r) => r.id)} />
           {canWrite && (
-            <button className="btn btn-primary contacts-primary" data-testid="new-contact" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary contacts-primary" data-testid="new-contact" onClick={() => (sv.newLayout ? navigate(`/contacts/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} /> New contact
             </button>
           )}
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       <div className="toolbar contact-tools">
         <div className="contact-find">
           <Search size={17} aria-hidden="true" />
@@ -381,6 +386,7 @@ export function Contacts() {
             {query.trim() ? `No contacts match “${query}”.` : 'No contacts have these tags.'}
           </div>
         ))}
+      </>)}
 
       {layoutPickerOpen && (
         <LayoutPickerPanel module="contacts" basePath="/contacts" onClose={() => setLayoutPickerOpen(false)} />

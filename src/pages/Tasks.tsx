@@ -19,6 +19,7 @@ import {
 } from './activity/activityLogic';
 import { findTarget, hue, linkTargets, RecordChip, typeStyle, Face } from './activity/activityBits';
 import { bankLocale } from '../bankFormat';
+import { useSavedView } from './views/useSavedView';
 
 export const canManageTasks = (role: Role | undefined): boolean => role === 'admin' || role === 'rep';
 
@@ -160,8 +161,10 @@ export function Tasks() {
     load();
   }, []);
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('tasks', tasks);
   const q = query.trim().toLowerCase();
-  const shown = tasks.filter((t) =>
+  const shown = sv.rows.filter((t) =>
     ownedBy(t, owners) &&
     (!priorities.length || priorities.includes(t.priority)) &&
     (!onlyToday || dayOffset(t.dueDate, now) === 0) &&
@@ -307,6 +310,8 @@ export function Tasks() {
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       {!loading && !failed && <DayBand tasks={tasks.filter((t) => ownedBy(t, owners))} meetings={myMeetings} now={now} />}
 
       {canManage ? (
@@ -437,6 +442,7 @@ export function Tasks() {
           )}
         </section>
       )}
+      </>)}
 
       {deleting && (
         <Modal

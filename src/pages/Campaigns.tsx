@@ -20,6 +20,7 @@ import {
 import { CampaignStatusPill, ChannelChip } from './campaigns/campaignBits';
 import { bankLocale } from '../bankFormat';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 export const CAMPAIGN_TOOLBOX_LINKS = toolboxLinks('campaigns');
 
@@ -74,7 +75,9 @@ export function Campaigns() {
 
   const stats = useMemo(() => new Map<string, CampaignStats>(campaigns.map((c) => [c.id, statsFor(c, leads, deals)])), [campaigns, leads, deals]);
   const sum = totals(campaigns, stats);
-  const visible = campaigns
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('campaigns', campaigns);
+  const visible = sv.rows
     .filter((c) => matchesCampaign(c, query, userName(users, c.ownerId)))
     .filter((c) => !channels.length || channels.includes(c.channel))
     .filter((c) => !statuses.length || statuses.includes(c.status));
@@ -107,13 +110,15 @@ export function Campaigns() {
           <ToolBoxMenu links={CAMPAIGN_TOOLBOX_LINKS} />
           <ExportButton module="campaigns" ids={visible.map((r) => r.id)} />
           {canWrite && (
-            <button className="btn btn-primary contacts-primary" data-testid="new-campaign" onClick={() => setLayoutPickerOpen(true)}>
+            <button className="btn btn-primary contacts-primary" data-testid="new-campaign" onClick={() => (sv.newLayout ? navigate(`/campaigns/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
               <Plus size={16} aria-hidden="true" /> New campaign
             </button>
           )}
         </div>
       </div>
 
+      {sv.bar}
+      {sv.body ?? (<>
       {!loading && !failed && (
         <section className="cp-hero" data-testid="campaign-return">
           <div className="cp-hero-t">
@@ -169,6 +174,7 @@ export function Campaigns() {
 
       {!loading && !failed && campaigns.length > 0 && view === 'runway' && <Runway list={visible} stats={stats} onOpen={open} onKey={onKey} onTip={showTip} onUntip={() => setTip(null)} />}
       {!loading && !failed && campaigns.length > 0 && view === 'score' && <Scoreboard list={visible} stats={stats} onOpen={open} onKey={onKey} />}
+      </>)}
 
       {tip && tipped && tipStats && createPortal(
         <div className="cp-tip" style={{ left: tip.left, top: tip.top }} role="tooltip">

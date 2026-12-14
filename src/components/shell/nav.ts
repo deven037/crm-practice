@@ -61,6 +61,7 @@ const OTHER_PAGES: Record<string, string> = {
   settings: 'Profile settings',
   testcases: 'Test cases',
   forbidden: 'No access',
+  views: 'Views',
 };
 
 export interface PagePlace {

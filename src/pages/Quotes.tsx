@@ -16,6 +16,7 @@ import {
 } from './quotes/quoteLogic';
 import { QuoteFan, QuoteStatusPill, QuoteThumb, ValidityRing } from './quotes/quoteBits';
 import { ExportButton } from '../components/ExportButton';
+import { useSavedView } from './views/useSavedView';
 
 export const QUOTE_TOOLBOX_LINKS = toolboxLinks('quotes', [{ label: 'Quote settings', to: '/setup/quote-settings' }]);
 
@@ -59,10 +60,12 @@ export function Quotes() {
   const dealName = (id?: string | null) => (id ? deals.find((d) => d.id === id)?.name ?? '' : '');
   const now = Date.now();
 
+  // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
+  const sv = useSavedView('quotes', quotes);
   const searched = useMemo(
-    () => quotes.filter((q) => matchesQuote(q, query, accountName(q.accountId), dealName(q.dealId))),
+    () => sv.rows.filter((q) => matchesQuote(q, query, accountName(q.accountId), dealName(q.dealId))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [quotes, query],
+    [sv.rows, query],
   );
   const shown = filter === 'all' ? searched : searched.filter(filterTest(filter, now, settings.discountLimit));
   const waiting = quotes.filter((q) => waitingApproval(q, settings.discountLimit));
@@ -149,6 +152,8 @@ export function Quotes() {
 
       {failed && <div className="banner banner-error" role="alert">Quotes couldn’t load. Check your connection and reload the page.</div>}
 
+      {sv.bar}
+      {sv.body ?? (<>
       {!loading && !failed && quotes.length > 0 && (
         <div className="pq-qtop">
           <section className="pq-card-box pq-fanc">
@@ -208,6 +213,7 @@ export function Quotes() {
           {shown.length === 0 && <div className="pq-card-box pq-empty"><b>No quote matches “{query}”</b></div>}
         </>
       )}
+      </>)}
 
       {selected.length > 0 && (
         <div className="pq-selbar" role="region" aria-label="Selected quotes">
