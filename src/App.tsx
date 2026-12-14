@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { AuthProvider } from './auth/AuthContext';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { AuthProvider, useAuth } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { ToastProvider } from './components/Toast';
 import { Layout } from './components/Layout';
@@ -64,6 +64,10 @@ import { Layouts } from './pages/setup/Layouts';
 import { Approvals } from './pages/Approvals';
 import { LayoutEditor } from './pages/setup/LayoutEditor';
 import { SetupCards } from './pages/cards/SetupCards';
+import { ViewsPage } from './pages/views/ViewsPage';
+import { ViewForm } from './pages/views/ViewForm';
+import { leaveModulesBut, resetViews } from './pages/views/viewStore';
+import { moduleOfPath } from './pages/views/viewLogic';
 import { CardEditor } from './pages/cards/CardEditor';
 import { AutoFlowDesigner } from './pages/AutoFlowDesigner';
 import { AutoFlowList } from './pages/AutoFlowList';
@@ -103,6 +107,16 @@ function DynamicIdDecorator() {
   return null;
 }
 
+/** Saved views: unsaved list changes end when the person leaves the module; nothing carries over to the next person. */
+function ViewSessionKeeper() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  // The Views pages are part of the trip: Save as new view and Cancel come back to the same changes.
+  useEffect(() => { if (!pathname.startsWith('/views')) leaveModulesBut(moduleOfPath(pathname)); }, [pathname]);
+  useEffect(() => { if (user === null) resetViews(); }, [user]);
+  return null;
+}
+
 /** /admin/objects/:module (2.x) now lives in Setup › Modules & fields. */
 function ModuleFieldsRedirect() {
   const { module } = useParams();
@@ -123,6 +137,7 @@ export function App() {
       <DynamicIdDecorator />
       <ToastProvider>
         <AuthProvider>
+          <ViewSessionKeeper />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/invite" element={<AcceptInvite />} />
@@ -134,6 +149,9 @@ export function App() {
             <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
             <Route path="/activity" element={<Protected><ActivityPage /></Protected>} />
             <Route path="/activity/new" element={<Protected roles={['admin', 'rep']}><LogActivity /></Protected>} />
+            <Route path="/views" element={<Protected><ViewsPage /></Protected>} />
+            <Route path="/views/new" element={<Protected><ViewForm /></Protected>} />
+            <Route path="/views/:id/edit" element={<Protected><ViewForm /></Protected>} />
             <Route path="/leads" element={<Protected><Leads /></Protected>} />
             <Route path="/leads/new" element={<Protected><LeadForm /></Protected>} />
             <Route path="/leads/:id" element={<Protected><LeadDetail /></Protected>} />
