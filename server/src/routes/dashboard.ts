@@ -14,7 +14,8 @@ export const dashboardLayoutSchema = z.object({
   cards: z
     .array(
       z.object({
-        id: z.string().min(1).max(40),
+        // A built-in card's name, or card:<id> for a Dashboard card made in Setup › Cards.
+        id: z.string().min(1).max(80),
         span: z.number().int().min(1).max(12),
         rows: z.number().int().min(1).max(80).nullable(),
         hidden: z.boolean(),

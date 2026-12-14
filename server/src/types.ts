@@ -971,6 +971,72 @@ export interface DashboardLayout {
   updatedAt: string;
 }
 
+/* ---------- Card Builder (Phase 4, design/v3/card-builder.html) ---------- */
+
+export const CARD_TYPES = ['list', 'figures', 'alert', 'fields', 'checklist', 'actions', 'timeline', 'chart'] as const;
+export type CardType = (typeof CARD_TYPES)[number];
+/** Kinds that need one record on the page, so they are for record pages only. */
+export const RECORD_ONLY_CARD_TYPES: CardType[] = ['fields', 'checklist', 'timeline'];
+export const CARD_OPS = ['is', 'not', 'in', 'notin', 'empty', 'filled', 'gt', 'lt', 'next', 'last', 'past', 'future', 'yes', 'no'] as const;
+export type CardOp = (typeof CARD_OPS)[number];
+
+/** A condition on one field. Field keys: a record's own key, or cf.<key> for a field made in Setup. */
+export interface CardCond { field: string; op: CardOp; value: string }
+
+export interface CardMetric { label: string; source: string; conds: CardCond[]; measure: 'count' | 'sum' | 'avg' | 'max' | 'min' | 'latest'; field: string }
+export interface CardAction { label: string; kind: 'new' | 'log' | 'link'; module: string; prefill: string; url: string }
+
+/**
+ * What a card is: everything an admin sets in the builder. A source names the records a card reads:
+ * on a record page `self`, `<collection>.<link>` (rows whose <link> is the record) or
+ * `<collection>.<link>@<own>` (rows whose <link> is the record's <own> lookup, two steps away);
+ * on the Dashboard just `<collection>`, counted in the person's view.
+ */
+export interface CardBody {
+  name: string;
+  description: string;
+  place: 'record' | 'dashboard';
+  module: CustomFieldModule | null;
+  type: CardType;
+  icon: string;
+  color: string;
+  source: string;
+  filters: CardCond[];
+  columns: string[];
+  sort: { field: string; dir: 'asc' | 'desc' } | null;
+  limit: number;
+  viewAll: boolean;
+  empty: string;
+  metrics: CardMetric[];
+  alert: { scope: string; conds: CardCond[]; message: string; tone: 'info' | 'ok' | 'warn' | 'danger'; button: string };
+  fields: { keys: string[]; columns: number; hideEmpty: boolean };
+  items: (CardCond & { label: string })[];
+  progress: boolean;
+  timeline: { sources: string[]; limit: number; who: boolean };
+  chart: { group: string; measure: 'count' | 'sum'; field: string; kind: 'bar' | 'donut' };
+  actions: CardAction[];
+  /** Setup role ids; branches is 'all' or org unit ids. */
+  who: { roles: string[]; branches: 'all' | string[] };
+  when: CardCond | null;
+  hideEmpty: boolean;
+  size: number;
+  phone: 'show' | 'collapse' | 'hide';
+}
+
+export interface CardVersion { version: number; at: string; by: string; note: string; body: CardBody }
+
+/** A card made in Setup › Cards. Draft until published; the last 20 published versions are kept. */
+export interface CardDef {
+  id: string;
+  draft: CardBody;
+  published: CardBody | null;
+  version: number;
+  versions: CardVersion[];
+  createdAt: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
 /** A person's recent searches, newest first (id user-<userId>). */
 export interface SearchHistory {
   id: string;

@@ -7,6 +7,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { DEMO_BANK_ID, publicBank } from '../banks.js';
 import { apiBase } from './auth.js';
 import { publicUser } from '../userView.js';
+import { publishedCards } from './cards.js';
 
 export const bootstrapRouter = Router();
 
@@ -65,5 +66,7 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
     pageLayouts: store.pageLayouts.all(),
     autoFlowProcesses: store.autoFlowProcesses.all(),
     audit: store.audit.all(),
+    // Published cards only (Card Builder); each person's view of them is worked out in the browser.
+    cardDefs: publishedCards(),
   });
 });

@@ -21,6 +21,7 @@ import {
   Product,
   Quote,
   QuoteSettings,
+  CardDef,
   DashboardLayout,
   SearchHistory,
   RoleDef,
@@ -178,7 +179,7 @@ export const COLLECTION_NAMES = [
   'activities', 'notifications', 'customFieldDefs', 'layouts', 'pageLayouts', 'roleDefs', 'assignmentRules',
   'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
   'dsDatasets', 'dsRuns', 'dsPins',
-  'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory',
+  'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory', 'cardDefs',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
 
@@ -225,6 +226,7 @@ export class Store {
   autoFlowProcesses = new Collection<AutoFlowProcess>('autoFlowProcesses', ['name']);
   audit = new Collection<AuditEntry>('audit', []);
   fieldHistory = new Collection<FieldHistoryEntry>('fieldHistory', []);
+  cardDefs = new Collection<CardDef>('cardDefs', []);
 
   private auditCounter = 0;
 
@@ -272,6 +274,7 @@ export class Store {
     this.autoFlowProcesses.seed(data.autoFlowProcesses);
     this.audit.seed(data.audit);
     this.fieldHistory.seed([]);
+    this.cardDefs.seed(data.cardDefs);
     this.auditCounter = 0;
   }
 
