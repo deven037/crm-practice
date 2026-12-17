@@ -1,6 +1,7 @@
 import { ChangeEvent, CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronLeft, Clock, MessageCircle, Paperclip, Plus, X } from 'lucide-react';
+import { addPendingFiles } from './documents/addPending';
 import { getAllSync, newId, upsert } from '../data/store';
 import { Account, Contact, CustomFieldDef, PageLayout, Ticket, TicketPriority, User } from '../types';
 import { CustomFieldsSection, validateCustomFields } from '../components/CustomFieldsSection';
@@ -67,6 +68,8 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
   // a ticket that names no customer or owner cannot be routed.
   const R = useFormRules('tickets', layout, draft, user, ['requester', 'subject', ...TICKET_ROUTING]);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Files picked here go to the ticket's Documents once it is saved (documents, decision 7).
+  const [pending, setPending] = useState<File[]>([]);
 
   // A contact passed in the address (from a contact page) fills the name.
   useEffect(() => {
@@ -98,7 +101,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
 
   const addFiles = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    set({ attachments: [...draft.attachments, ...files.map((f) => ({ id: newId('file'), name: f.name, size: f.size }))] });
+    setPending((p) => [...p, ...files]);
     e.target.value = '';
   };
 
@@ -122,6 +125,10 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
     const ok = await runRecoverable(async () => { result.saved = await upsert('tickets', ready); }, { setBusy, setError: setSaveError });
     if (!ok || !result.saved) return;
     const done = result.saved;
+    if (pending.length) {
+      const failed = await addPendingFiles('tickets', done.id, pending);
+      if (failed.length) toast.push('error', failed[0]);
+    }
     if (existing) {
       toast.push('success', done.slaDue !== existing.slaDue ? `Saved. Resolve by ${whenText(done.slaDue)}.` : 'Changes saved.');
       navigate(`/tickets/${done.id}`);
@@ -228,15 +235,16 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
     <>
       <button type="button" className="tk-drop" onClick={() => fileInput.current?.click()}><Paperclip size={15} aria-hidden="true" /> Add a statement, screenshot or form</button>
       <input ref={fileInput} type="file" multiple hidden onChange={addFiles} data-testid="ticket-file-input" />
-      {draft.attachments.length > 0 && (
+      {pending.length > 0 && (
         <div className="tk-files">
-          {draft.attachments.map((f) => (
-            <span key={f.id} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}
-              <button type="button" aria-label={`Remove ${f.name}`} onClick={() => set({ attachments: draft.attachments.filter((x) => x.id !== f.id) })}><X size={12} /></button>
+          {pending.map((f, i) => (
+            <span key={`${f.name}-${i}`} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}
+              <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setPending((p) => p.filter((_, j) => j !== i))}><X size={12} /></button>
             </span>
           ))}
         </div>
       )}
+      {pending.length > 0 && <p className="muted tk-files-note">They are added to the ticket’s Documents when you save.</p>}
     </>
   );
 

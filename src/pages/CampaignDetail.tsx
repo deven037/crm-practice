@@ -18,6 +18,7 @@ import {
 } from './campaigns/campaignLogic';
 import { CampaignStatusPill, ChannelBadge, ChannelChip, GoalRing, hue } from './campaigns/campaignBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DocumentsCard } from './documents/DocumentsCard';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 type Stage = 'Leads' | 'Reached' | 'Deals' | 'Won';
@@ -326,6 +327,7 @@ export function CampaignDetail() {
             {historyCard}
           </div>
         </div>
+        <div className="dk-wrap"><DocumentsCard module="campaigns" recordId={c.id} /></div>
       </LayoutRecordPages>
 
       {cancelling && (

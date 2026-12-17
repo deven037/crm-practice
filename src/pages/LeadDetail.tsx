@@ -19,6 +19,7 @@ import { applyAssignmentRule, getStatusOptions } from '../utils/rules';
 import { beginOnce, canChangeLeads, LeadEditErrors, validateLeadEdit } from './leads/leadsGuards';
 import { StatusPicker } from './leads/StatusPicker';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DocumentsCard } from './documents/DocumentsCard';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 /** The four standard points on a lead's progress line. */
@@ -427,6 +428,7 @@ export function LeadDetail() {
               </div>
             </div>
           </div>
+          <div className="dk-wrap"><DocumentsCard module="leads" recordId={lead.id} /></div>
         </LayoutRecordPages>
       </div>
 

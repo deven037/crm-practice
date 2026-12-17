@@ -40,7 +40,6 @@ export function ContactForm() {
     tags: [],
     avatar: null,
     notes: [],
-    files: [],
     layoutName: layout?.name ?? null,
     createdAt: new Date().toISOString(),
   });

@@ -130,7 +130,7 @@ export function Importer() {
         } else {
           const base: Record<string, unknown> = {
             leads: { status: leadStatus, source: 'Import', company: '', phone: '', value: 0, ownerId: user?.id },
-            contacts: { phone: '', title: '', accountId: null, tags: ['imported'], avatar: null, notes: [], files: [] },
+            contacts: { phone: '', title: '', accountId: null, tags: ['imported'], avatar: null, notes: [] },
             accounts: { industry: '', employees: 0, revenue: 0, website: '', phone: '', ownerId: user?.id },
             products: { sku: '', category: '', price: 0, description: '', active: true },
             deals: { amount: 0, stage: dealStage, probability: 20, closeDate: inAMonth, accountId: null, ownerId: user?.id, nextStep: '', lostReason: '' },

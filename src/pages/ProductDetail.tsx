@@ -15,6 +15,7 @@ import { PriceChart, ProductCard } from './products/productBits';
 import { canWriteQuotes, dayText, money, moneyShort, plural, quoteSettingsNow, shortDay } from './quotes/quoteLogic';
 import { QuoteStatusPill } from './quotes/quoteBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DocumentsCard } from './documents/DocumentsCard';
 
 /**
  * A product's page: the card, the figures that matter when quoting it (price, quoted value, how often it wins,
@@ -270,6 +271,7 @@ export function ProductDetail() {
             {dealsCard}
           </div>
         </div>
+        <div className="dk-wrap"><DocumentsCard module="products" recordId={product.id} /></div>
       </LayoutRecordPages>
 
       {deleting && (

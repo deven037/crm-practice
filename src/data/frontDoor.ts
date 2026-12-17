@@ -165,6 +165,10 @@ export interface ConsoleBank {
   assets: Partial<Record<'logo' | 'login', string>>;
   users: number;
   records: number;
+  /** Documents: bytes of files the bank keeps, and the space it may use (decision 2). */
+  fileBytes?: number;
+  fileAllowanceMb?: number;
+  fileAllowanceSet?: boolean;
 }
 
 async function platformRequest(path: string, options: RequestInit = {}): Promise<Response> {
@@ -207,6 +211,10 @@ export const decideBank = (id: string, action: BankAction, reason?: string, keep
   });
 export const setBankKeep = (id: string, keep: boolean) =>
   platformFetch<ConsoleBank>(`/banks/${id}/keep`, { method: 'PUT', body: JSON.stringify({ keep }) });
+/** File space a bank may use. The server refuses a value below what the bank already keeps. */
+export const FILE_ALLOWANCES = [10, 25, 50, 100, 200];
+export const setBankFiles = (id: string, allowanceMb: number) =>
+  platformFetch<ConsoleBank>(`/banks/${id}/files`, { method: 'PUT', body: JSON.stringify({ allowanceMb }) });
 
 /** What the platform owner types to confirm "Reset data". The server checks the same phrase. */
 export const RESET_PHRASE = 'RESET DATA';

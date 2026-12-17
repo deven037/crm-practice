@@ -44,6 +44,7 @@ export const SETUP_MENU: { label: string; items: SetupItem[] }[] = [
     label: 'Data',
     items: [
       { to: '/setup/import', label: 'Import', icon: Upload },
+      { to: '/setup/documents', label: 'Documents', icon: FileText },
       { to: '/setup/history', label: 'History & audit', icon: History },
       { to: '/setup/bin', label: 'Recycle bin', icon: Trash2 },
     ],

@@ -12,6 +12,7 @@ import { Spinner } from '../components/Spinner';
 import { useToast } from '../components/Toast';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { formatDate, formatDateTime } from '../utils';
+import { DocumentsCard } from './documents/DocumentsCard';
 import { allContactTags, ContactFace, hueStyle, TagInput, TagPicker } from './contacts/contactBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { FromLeadLink } from './leads/ConvertLinks';
@@ -132,16 +133,6 @@ export function ContactDetail() {
     const reader = new FileReader();
     reader.onload = () => persist({ ...contact, avatar: String(reader.result) }, 'Avatar updated.');
     reader.readAsDataURL(file);
-  };
-
-  const onFileAttach = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    persist(
-      { ...contact, files: [...contact.files, { id: newId('file'), name: file.name, size: file.size }] },
-      `File "${file.name}" attached.`
-    );
-    e.target.value = '';
   };
 
   const addNote = async () => {
@@ -380,34 +371,7 @@ export function ContactDetail() {
                   </ul>
                 </section>
 
-                <section className="card contact-box">
-                  <div className="contact-box-head">
-                    <h2>Files</h2>
-                    {canWrite && <button disabled={busy} className="btn" data-testid="attach-file-btn" onClick={() => fileInput.current?.click()}>
-                      <Paperclip size={14} /> Attach file
-                    </button>}
-                    <input ref={fileInput} type="file" hidden data-testid="file-input" onChange={onFileAttach} />
-                  </div>
-                  {contact.files.length === 0 && <p className="muted contact-none">No files attached yet.</p>}
-                  <ul className="contact-files">
-                    {contact.files.map((file) => (
-                      <li key={file.id}>
-                        <span className="contact-file-ext">{(file.name.includes('.') ? file.name.split('.').pop() ?? '' : 'file').slice(0, 4).toUpperCase()}</span>
-                        <div><b>{file.name}</b><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>
-                        {canWrite && <button
-                          disabled={busy}
-                          className="contact-file-remove"
-                          aria-label={`Remove ${file.name}`}
-                          onClick={() =>
-                            persist({ ...contact, files: contact.files.filter((f) => f.id !== file.id) }, 'File removed.')
-                          }
-                        >
-                          <X size={14} />
-                        </button>}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                <DocumentsCard module="contacts" recordId={contact.id} />
               </div>
 
               <div className="contact-side">

@@ -106,7 +106,6 @@ export interface Contact {
   tags: string[];
   avatar: string | null;
   notes: ContactNote[];
-  files: FileRef[];
   createdAt: string;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null | string[]>;
@@ -301,7 +300,6 @@ export interface Ticket {
   slaDue: string;
   createdAt: string;
   comments: TicketComment[];
-  attachments: FileRef[];
   customFields?: Record<string, string | number | boolean | null | string[]>;
   // 3.0 fields, all optional so older tickets keep working.
   contactId?: string | null;

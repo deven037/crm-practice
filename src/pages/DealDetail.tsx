@@ -11,6 +11,7 @@ import { Spinner } from '../components/Spinner';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { LayoutRecordPages } from '../components/LayoutRecordPages';
+import { DocumentsCard } from './documents/DocumentsCard';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { classNames, formatCurrency, formatDate } from '../utils';
 import { ContactFace } from './contacts/contactBits';
@@ -290,6 +291,7 @@ export function DealDetail() {
         {figs}
 
         <div className="deal-grid">{cards.map(card)}</div>
+        <div className="dk-wrap"><DocumentsCard module="deals" recordId={deal.id} /></div>
       </LayoutRecordPages>
 
       {losing && <LostReasonDialog deal={deal} onCancel={() => setLosing(false)} onConfirm={confirmLost} />}
