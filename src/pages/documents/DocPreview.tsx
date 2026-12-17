@@ -10,9 +10,11 @@ import { CatPill, DocThumb } from './docBits';
  * A file's preview (design/v3/documents.html): the picture, the PDF or the text on the left; what
  * it is, who can open it and its history on the right. Arrow keys move between the record's files.
  */
-export function DocPreview({ docs, id, categories, kind, onMove, onClose, onDownload, onReplace, onDelete }: {
+export function DocPreview({ docs, id, categories, kind, onMove, onClose, onDownload, onReplace, onDelete, onOpened }: {
   docs: OpenDoc[]; id: string; categories: DocCategory[]; kind: string;
   onMove: (id: string) => void; onClose: () => void; onDownload: (d: OpenDoc) => void; onReplace: (d: OpenDoc) => void; onDelete: (d: OpenDoc) => void;
+  /** A restricted file was opened: its history gained a line. */
+  onOpened?: () => void;
 }) {
   const at = Math.max(0, docs.findIndex((d) => d.id === id));
   const d = docs[at];
@@ -27,6 +29,7 @@ export function DocPreview({ docs, id, categories, kind, onMove, onClose, onDown
     fetchContent(d.id).then(
       async (blob) => {
         if (!live) return;
+        if (categoryOf(categories, d.categoryId)?.restricted) onOpened?.();
         if (shows === 'text') {
           const text = await blob.text();
           if (live) setContent({ id: d.id, text: text.length > 20000 ? `${text.slice(0, 20000)}\n…` : text });

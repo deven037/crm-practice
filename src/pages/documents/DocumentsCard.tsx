@@ -319,7 +319,7 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
       onDrop={canAdd ? onDrop : undefined}
     >
       <div className="dk-h">
-        <h2>{title} <small>{docs.length} {docs.length === 1 ? 'file' : 'files'}{bytes ? ` · ${sizeText(bytes)}` : ''}</small></h2>
+        <h2>{title} <small>{docs.length} {docs.length === 1 ? 'file' : 'files'}{bytes && !docs.some((d) => 'locked' in d) ? ` · ${sizeText(bytes)}` : ''}</small></h2>
         {canAdd && (
           <>
             <button type="button" className="btn dk-phone" onClick={() => camera.current?.click()} data-testid="doc-camera"><Camera size={16} aria-hidden="true" /> Take photo</button>
@@ -385,6 +385,7 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
           onDownload={download}
           onReplace={replaceDoc}
           onDelete={remove}
+          onOpened={load}
         />
       )}
 

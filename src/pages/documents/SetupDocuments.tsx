@@ -138,7 +138,7 @@ export function SetupDocuments() {
           <button type="button" className="btn btn-primary" onClick={() => setEditing('new')} data-testid="ds-add-category"><Plus size={15} aria-hidden="true" /> Add category</button>
         </div>
         <div className="ds-scroll">
-          <table className="ds-table stack">
+          <table className="ds-table ds-stack">
             <thead><tr><th>Category</th><th>Who can open</th><th>Files</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {s.categories.map((c) => (
@@ -166,7 +166,7 @@ export function SetupDocuments() {
           <h2 id="ds-big">Largest files</h2>
           <p>Removing a few large files frees the most space.</p>
           {space.largest.length ? (
-            <table className="ds-table stack"><tbody>
+            <table className="ds-table ds-stack"><tbody>
               {space.largest.map((d) => (
                 <tr key={d.id}>
                   <td className="wide"><div className="ds-tt">{d.name}<small>{d.recordGone ? d.recordLabel : <Link className="link" to={`/${d.recordModule}/${d.recordId}`}>{d.recordLabel}</Link>} · {d.recordKind} · {d.addedByName}, {formatDate(d.createdAt)}</small></div></td>
@@ -181,7 +181,7 @@ export function SetupDocuments() {
           <h2 id="ds-del">Recently deleted</h2>
           <p>Deleted files wait here for 30 days, still taking space, then go for good.</p>
           {space.deleted.length ? (
-            <table className="ds-table stack"><tbody>
+            <table className="ds-table ds-stack"><tbody>
               {space.deleted.map((d) => (
                 <tr key={d.id}>
                   <td className="wide"><div className="ds-tt">{d.name}<small>{d.recordLabel} · {d.recordKind} · deleted by {d.deletedByName ?? 'someone'} · {d.daysLeft} {d.daysLeft === 1 ? 'day' : 'days'} left · {sizeText(d.size)}</small></div></td>

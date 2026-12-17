@@ -133,7 +133,7 @@ function SignIn({ onDone }: { onDone: (email: string) => void }) {
 /** Everything a bank registered with, its pictures, and the decisions the owner can take. */
 /** What fills the database, from the space per table: records, files, logs and the platform's own tables. */
 const FILE_TABLES = ['documents', 'document_contents'];
-const LOG_TABLES = ['audit_log', 'field_history', 'notifications', 'activities', 'search_history', 'ds_runs', 'approvals', 'recycle_bin'];
+const LOG_TABLES = ['audit_log', 'field_history', 'notifications', 'search_history', 'ds_runs', 'approvals', 'recycle_bin'];
 const SYSTEM_TABLES = ['schema_migrations', 'banks', 'bank_domains', 'bank_assets', 'platform_admins', 'bank_settings'];
 export function spaceParts(tables: { name: string; bytes: number }[]): { records: number; files: number; logs: number; system: number } {
   const out = { records: 0, files: 0, logs: 0, system: 0 };
