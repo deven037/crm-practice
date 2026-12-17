@@ -1,4 +1,5 @@
-import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, DragEvent, MouseEvent as ReactMouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Camera, Download, Eye, FileText, FolderOpen, Image as ImageIcon, Lock, MoreHorizontal, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
@@ -12,6 +13,9 @@ import { RecordDocs, deleteDoc, downloadDoc, listDocs, patchDoc, restoreDoc, upl
 import { shrinkPhoto } from './shrink';
 import { DocPreview } from './DocPreview';
 import { CatPill, DocThumb } from './docBits';
+
+/** How many files show before the list scrolls. */
+const LIST_ROWS = 5;
 
 /**
  * The Documents card on a record page (design/v3/documents.html, decisions 1-8): add files by
@@ -37,11 +41,14 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
   const [rename, setRename] = useState<{ id: string; name: string; categoryId: string; error: string; busy: boolean } | null>(null);
   const [undo, setUndo] = useState<{ doc: OpenDoc } | null>(null);
   const [over, setOver] = useState(false);
+  /** Where the open ⋯ menu floats: it is fixed to the window so the scrolling list cannot cut it off. */
+  const [menuAt, setMenuAt] = useState<{ top: number; right: number; up: boolean } | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const replaceFor = useRef('');
   const undoTimer = useRef<number>();
+  const listRef = useRef<HTMLUListElement>(null);
   const kind = SINGULAR[module];
 
   const load = useCallback(() => {
@@ -49,6 +56,22 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
   }, [module, recordId]);
   useEffect(() => { setData(null); load(); }, [load]);
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+
+  // More than 5 files: the list shows 5 rows and scrolls. Rows differ in height, so the 5th row is measured.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const ul = listRef.current;
+      if (!ul) return;
+      const rows = ul.children as HTMLCollectionOf<HTMLElement>;
+      if (rows.length <= LIST_ROWS) { ul.style.maxHeight = ''; ul.classList.remove('scrolls'); return; }
+      const fifth = rows[LIST_ROWS - 1];
+      ul.style.maxHeight = `${fifth.offsetTop + fifth.offsetHeight - rows[0].offsetTop + 2}px`;
+      ul.classList.add('scrolls');
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  });
 
   // Close the ⋯ menu on a click elsewhere or Escape.
   useEffect(() => {
@@ -59,9 +82,16 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
         setMenu('');
       }
     };
+    // The menu floats, so it closes when the list or the page scrolls under it.
+    const drop = (e: Event) => { if (!(e.target instanceof Element && e.target.closest('.dk-menu'))) setMenu(''); };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+    window.addEventListener('scroll', drop, true);
+    window.addEventListener('resize', drop);
+    return () => {
+      document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close);
+      window.removeEventListener('scroll', drop, true); window.removeEventListener('resize', drop);
+    };
   }, [menu]);
 
   if (loadError && !data) return (
@@ -219,20 +249,31 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
     </button>
   );
 
-  const menuFor = (d: OpenDoc) => (
-    <div className="dk-menu" role="menu" aria-label={`Actions for ${d.name}`}>
+  const openMenu = (e: ReactMouseEvent<HTMLButtonElement>, id: string) => {
+    if (menu === id) { setMenu(''); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    const up = r.bottom + 290 > window.innerHeight && r.top > 290;
+    setMenuAt({ top: up ? r.top - 4 : r.bottom + 4, right: Math.max(8, window.innerWidth - r.right), up });
+    setMenu(id);
+  };
+
+  // Rendered on the page body: the card's blur makes it the frame for fixed positions, which would misplace the menu.
+  const menuFor = (d: OpenDoc) => createPortal(
+    <div className={classNames('dk-menu dk-float', menuAt?.up && 'up')} role="menu" aria-label={`Actions for ${d.name}`}
+      style={menuAt ? { top: menuAt.top, right: menuAt.right } : undefined}>
       {!d.nameOnly && item('Preview', Eye, () => { setMenu(''); setPreview(d.id); })}
       {!d.nameOnly && item('Download', Download, () => download(d))}
       {item('Rename or change category', Pencil, () => { setMenu(''); setRename({ id: d.id, name: d.name, categoryId: d.categoryId, error: '', busy: false }); }, d.canChange ? '' : why('change it'))}
       {!d.nameOnly && item('Replace with a new file', RefreshCw, () => replaceDoc(d), d.canChange ? '' : why('replace it'))}
       <hr />
       {item('Delete', Trash2, () => remove(d), d.canChange ? '' : why('delete it'), true)}
-    </div>
+    </div>,
+    document.body,
   );
 
   const moreBtn = (d: OpenDoc) => (
     <button type="button" id={`dk-more-${d.id}`} className="icon-btn dk-more" aria-haspopup="menu" aria-expanded={menu === d.id} aria-label={`More for ${d.name}`}
-      onClick={() => setMenu(menu === d.id ? '' : d.id)} data-testid="doc-more">
+      onClick={(e) => openMenu(e, d.id)} data-testid="doc-more">
       <MoreHorizontal size={16} />
     </button>
   );
@@ -369,7 +410,7 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
       )}
 
       {uploads.length || shown.length ? (
-        <ul className="dk-list" aria-label={title}>{uploads.map(upRow)}{shown.map(row)}</ul>
+        <ul ref={listRef} className="dk-list" aria-label={title} data-testid="doc-list">{uploads.map(upRow)}{shown.map(row)}</ul>
       ) : (
         <div className="dk-empty"><FolderOpen size={28} aria-hidden="true" /><b>No documents yet</b><span>{canAdd ? 'Drop files above or choose them.' : `Nobody has added a file to this ${kind} yet.`}</span></div>
       )}

@@ -26,11 +26,14 @@
 .dk-cats .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; cursor: pointer; border: 1px solid var(--border); font-size: 12.5px; }
 .dk-cats .chip:not(.active), .ds-kinds .chip:not(.active) { background: var(--surface); color: var(--text); }
 .dk-cats .chip small { color: inherit; opacity: .7; font-weight: 500; }
-.dk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.dk-list { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+/* More than 5 files: the list scrolls (its height is set from the 5th row). */
+.dk-list.scrolls { overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.dk-list.scrolls::-webkit-scrollbar { width: 8px; }
+.dk-list.scrolls::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
+.dk-list.scrolls::-webkit-scrollbar-track { background: transparent; }
 .dk-row { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); transition: border-color var(--duration-fast), background var(--duration-fast); animation: v3-rise var(--duration-base) var(--ease-out); }
 .dk-row:hover { border-color: var(--bank-soft-line); }
-/* The open menu sits above the rows after it (each row animates in, so each is its own layer). */
-.dk-row:has(.dk-menu) { z-index: 20; }
 .dk-row.fresh { border-color: var(--bank-soft-line); background: color-mix(in srgb, var(--bank-soft) 55%, var(--surface)); }
 .dk-row.locked { background: var(--surface-2); border-style: dashed; }
 .dk-row.old .nm { color: var(--text-muted); }
@@ -51,6 +54,8 @@ button.dk-th:hover { border-color: var(--bank-ink); }
 .dk-da { position: relative; display: flex; gap: 2px; align-items: center; }
 .dk-more[aria-expanded="true"] { background: var(--bank-soft); }
 .dk-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: 270px; max-width: calc(100vw - 40px); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 6px; animation: v3-menu-in var(--duration-base) var(--ease-out); transform-origin: top right; }
+.dk-menu.dk-float { position: fixed; z-index: 60; }
+.dk-menu.up { transform: translateY(-100%); transform-origin: bottom right; animation: none; }
 .dk-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px; }
 .dk-it { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 40px; padding: 9px 10px; border-radius: 9px; background: none; border: 0; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .dk-it svg { flex: none; margin-top: 1px; }
