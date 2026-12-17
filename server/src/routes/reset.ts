@@ -4,6 +4,7 @@ import { notFound } from '../errors.js';
 import { DEMO_BANK_ID } from '../banks.js';
 import { getBankStore } from '../tenancy.js';
 import { resetLimiter } from '../middleware/rateLimiter.js';
+import { resetDocumentContents } from '../documents.js';
 
 export const resetRouter = Router();
 
@@ -16,6 +17,7 @@ resetRouter.post('/', resetLimiter, async (_req, res, next) => {
     const bankStore = await getBankStore(DEMO_BANK_ID);
     bankStore.store.reset();
     await bankStore.flush();
+    await resetDocumentContents(DEMO_BANK_ID);
     res.json({ ok: true, seededAt: new Date().toISOString() });
   } catch (error) {
     next(error);

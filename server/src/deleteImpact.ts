@@ -66,7 +66,7 @@ export function deleteImpact(module: string, id: string): DeleteImpact {
     const contact = store.contacts.get(id);
     if (contact) {
       const notes = contact.notes?.length ?? 0;
-      const files = contact.files?.length ?? 0;
+      const files = store.documents.all().filter((d) => d.recordModule === 'contacts' && d.recordId === id && !d.deletedAt).length;
       if (notes || files) {
         groups.push({ module: 'contacts', label: [notes ? plural(notes, 'note') : '', files ? plural(files, 'file') : ''].filter(Boolean).join(' and '), count: notes + files, effect: 'go to the recycle bin with the contact', changes: false });
       }

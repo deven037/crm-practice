@@ -42,6 +42,8 @@ export interface Bank {
   decidedAt: string | null;
   /** Kept banks survive the console's "Reset data" and cannot be deleted. The demo bank is always kept. */
   keep: boolean;
+  /** File space the platform owner set, in MB; null = the default (documents.ts). */
+  fileAllowanceMb: number | null;
   /** Which images the bank has uploaded, with a version for cache busting. */
   assets: Partial<Record<AssetKind, string>>;
 }
@@ -97,6 +99,7 @@ async function readBanks(where: string, params: unknown[]): Promise<Bank[]> {
       updatedAt: toIso(row.updated_at),
       decidedAt: row.decided_at ? toIso(row.decided_at) : null,
       keep: row.id === DEMO_BANK_ID || row.keep === true,
+      fileAllowanceMb: row.file_allowance_mb == null ? null : Number(row.file_allowance_mb),
       assets,
     };
     cache.set(bank.id, bank);
@@ -257,6 +260,22 @@ export async function removeUnkeptBanks(): Promise<{ removed: Bank[]; kept: Bank
   return { removed, kept: banks.filter((bank) => bank.keep) };
 }
 
+/** The platform owner sets a bank's file space (documents, decision 2). */
+export async function setFileAllowance(id: string, mb: number): Promise<Bank | undefined> {
+  const db = await getDb();
+  await db.query('UPDATE banks SET file_allowance_mb = $2, updated_at = now() WHERE id = $1', [id, mb]);
+  return getBank(id, true);
+}
+
+/** Bytes of files each bank keeps (deleted ones included until they are removed for good). */
+export async function fileBytesByBank(): Promise<Map<string, number>> {
+  const db = await getDb();
+  const { rows } = await db.query<{ bank_id: string; bytes: number | string }>(
+    'SELECT bank_id, COALESCE(sum(size), 0) AS bytes FROM documents WHERE NOT name_only GROUP BY bank_id',
+  );
+  return new Map(rows.map((r) => [r.bank_id, Number(r.bytes)]));
+}
+
 /** Bytes the database holds now, or null when the engine cannot say. */
 export async function databaseSize(): Promise<number | null> {
   try {
@@ -414,6 +433,9 @@ export async function ensureDemoBank(): Promise<void> {
   const bankStore = await getBankStore(DEMO_BANK_ID);
   bankStore.store.reset();
   await bankStore.flush();
+  // The sample files' bytes (documents.ts imports this file, so it is loaded when needed).
+  const { resetDocumentContents } = await import('./documents.js');
+  await resetDocumentContents(DEMO_BANK_ID);
 }
 
 export async function ensurePlatformAdmin(): Promise<void> {

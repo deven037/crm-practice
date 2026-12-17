@@ -131,7 +131,6 @@ leadsRouter.post(
       tags: [],
       avatar: null,
       notes: [],
-      files: [],
       createdAt: now,
       customFields: contactCf,
     } as Contact & Record<string, unknown>;

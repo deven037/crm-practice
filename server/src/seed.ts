@@ -208,7 +208,6 @@ function seedContacts(accounts: Account[]): Contact[] {
         i % 3 === 0
           ? [{ id: `note-${i}-1`, text: 'Met at the annual trade show. Interested in the enterprise plan.', createdAt: daysAgo(between(5, 60)) }]
           : [],
-      files: [],
       createdAt: daysAgo(between(0, 300)),
     });
   }
@@ -290,7 +289,6 @@ function seedTickets(): Ticket[] {
         i % 2 === 0
           ? [{ id: `tcomment-${i}-1`, author: 'Riya Rep', text: 'Acknowledged, looking into this now.', createdAt: daysAgo(between(0, 5)) }]
           : [],
-      attachments: [],
     };
   });
 }
