@@ -27,7 +27,7 @@ interface Child {
   table: string;
   /** The column naming the parent record. */
   parent: string;
-  /** Fixed columns, e.g. record_module for record_files. */
+  /** Fixed columns all child rows share (none use this since record_files went in migration 008). */
   fixed?: Record<string, string>;
   /** A list of plain ids (meeting attendees): the value goes in this column. */
   scalar?: string;
@@ -61,14 +61,6 @@ function fields(...specs: string[]): Field[] {
   });
 }
 
-const files = (module: string): Child => ({
-  field: module === 'contacts' ? 'files' : 'attachments',
-  table: 'record_files',
-  parent: 'record_id',
-  fixed: { record_module: module },
-  fields: fields('id', 'name', 'size'),
-});
-
 const STAMP = 'createdAt';
 
 export const TABLE_MAPS: TableMap[] = [
@@ -94,7 +86,6 @@ export const TABLE_MAPS: TableMap[] = [
     fields: fields('name', 'email', 'phone', 'accountId?', 'title', 'tags', 'avatar?', 'layoutName?', 'recordTypeId?', STAMP),
     children: [
       { field: 'notes', table: 'contact_notes', parent: 'contact_id', fields: fields('id', 'text', STAMP) },
-      files('contacts'),
     ],
   },
   {
@@ -135,7 +126,6 @@ export const TABLE_MAPS: TableMap[] = [
     ),
     children: [
       { field: 'comments', table: 'ticket_comments', parent: 'ticket_id', fields: fields('id', 'author', 'authorId?', 'kind', 'text', STAMP) },
-      files('tickets'),
     ],
   },
   {
@@ -181,6 +171,11 @@ export const TABLE_MAPS: TableMap[] = [
     ),
   },
   { collection: 'dsPins', table: 'ds_pins', custom: false, children: [], fields: fields('userId', 'runId', 'datasetName', 'chart', 'pinnedAt') },
+  {
+    // What each file is; its bytes are in document_contents, read only when it is opened (documents.ts).
+    collection: 'documents', table: 'documents', custom: false, children: [],
+    fields: fields('recordModule', 'recordId', 'name', 'size', 'mime', 'categoryId', 'addedById?', 'addedByName', 'nameOnly', 'deletedAt?', 'deletedByName?', 'history', STAMP, 'updatedAt'),
+  },
 ];
 
 /** Setup collections: whole documents in bank_settings, one row each (kind = collection). */

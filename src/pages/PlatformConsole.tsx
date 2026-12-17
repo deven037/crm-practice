@@ -4,7 +4,7 @@ import { Building2, Check, Database, Eraser, Hourglass, Lock, LogOut, Moon, Paus
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   BANK_TYPES, BankAction, BankStatus, clearPlatformToken, ConsoleBank, decideBank, deleteBank, DEMO_BANK_ID, getPlatformToken, platformBankImage,
-  DatabaseUse, platformBanks, platformDatabase, platformLogin, RESET_PHRASE, resetPlatformData, setBankKeep,
+  DatabaseUse, platformBanks, platformDatabase, platformLogin, RESET_PHRASE, resetPlatformData, setBankKeep, FILE_ALLOWANCES, setBankFiles,
 } from '../data/frontDoor';
 import { getValue, setValue } from '../data/store';
 import { Modal } from '../components/Modal';
@@ -131,8 +131,23 @@ function SignIn({ onDone }: { onDone: (email: string) => void }) {
 }
 
 /** Everything a bank registered with, its pictures, and the decisions the owner can take. */
-function BankPanel({ bank, onClose, onAction, onDelete, onKeep, busy }: {
-  bank: ConsoleBank; onClose: () => void; onAction: (action: BankAction) => void; onDelete: () => void; onKeep: (keep: boolean) => void; busy: boolean;
+/** What fills the database, from the space per table: records, files, logs and the platform's own tables. */
+const FILE_TABLES = ['documents', 'document_contents'];
+const LOG_TABLES = ['audit_log', 'field_history', 'notifications', 'search_history', 'ds_runs', 'approvals', 'recycle_bin'];
+const SYSTEM_TABLES = ['schema_migrations', 'banks', 'bank_domains', 'bank_assets', 'platform_admins', 'bank_settings'];
+export function spaceParts(tables: { name: string; bytes: number }[]): { records: number; files: number; logs: number; system: number } {
+  const out = { records: 0, files: 0, logs: 0, system: 0 };
+  for (const t of tables) {
+    const part = FILE_TABLES.includes(t.name) ? 'files' : LOG_TABLES.includes(t.name) ? 'logs' : SYSTEM_TABLES.includes(t.name) ? 'system' : 'records';
+    out[part] += t.bytes;
+  }
+  return out;
+}
+const PART_COLOR = { records: '#3e6fd8', files: '#1d9a6c', logs: '#d9822b', system: '#9aa3b2' };
+const MB_BYTES = 1024 * 1024;
+
+function BankPanel({ bank, onClose, onAction, onDelete, onKeep, onFiles, busy }: {
+  bank: ConsoleBank; onClose: () => void; onAction: (action: BankAction) => void; onDelete: () => void; onKeep: (keep: boolean) => void; onFiles: (mb: number) => void; busy: boolean;
 }) {
   const [images, setImages] = useState<Partial<Record<'logo' | 'login', string>>>({});
 
@@ -210,6 +225,18 @@ function BankPanel({ bank, onClose, onAction, onDelete, onKeep, busy }: {
           <span className="switch-slider" />
         </span>
       </label>
+      {bank.fileAllowanceMb !== undefined && (
+        <div className="pc-files" data-testid="platform-files">
+          <span className="pc-files-text">
+            <strong>File space for documents</strong>
+            <small>{formatBytes(bank.fileBytes ?? 0)} of {bank.fileAllowanceMb} MB used{bank.fileAllowanceSet ? '' : isKept(bank) ? ' · the default for a kept bank' : ' · the default for a test bank'}</small>
+            <span className={`cbar${(bank.fileBytes ?? 0) > bank.fileAllowanceMb * MB_BYTES * 0.8 ? ' warn' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(1, ((bank.fileBytes ?? 0) / (bank.fileAllowanceMb * MB_BYTES)) * 100))}%` }} /></span>
+          </span>
+          <select aria-label="File space for documents" value={bank.fileAllowanceMb} disabled={busy} onChange={(e) => onFiles(Number(e.target.value))} data-testid="platform-files-select">
+            {FILE_ALLOWANCES.map((n) => <option key={n} value={n} disabled={n * MB_BYTES < (bank.fileBytes ?? 0)}>{n} MB{n * MB_BYTES < (bank.fileBytes ?? 0) ? ' (less than it keeps)' : ''}</option>)}
+          </select>
+        </div>
+      )}
       {images.login && <img className="pc-panel-image" src={images.login} alt={`${bank.displayName} sign-in picture`} />}
       <dl className="pc-facts">
         {facts.filter(([, value]) => value !== undefined && value !== '').map(([label, value]) => (
@@ -322,6 +349,19 @@ export function PlatformConsole() {
       toast.push('success', `${deleting.displayName} deleted.`);
       setDeleting(null);
       setOpenId(null);
+      await load();
+    } catch (error) {
+      toast.push('error', (error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeFiles = async (bank: ConsoleBank, mb: number) => {
+    setBusy(true);
+    try {
+      await setBankFiles(bank.id, mb);
+      toast.push('success', `${bank.displayName} can now keep ${mb} MB of files.`);
       await load();
     } catch (error) {
       toast.push('error', (error as Error).message);
@@ -506,7 +546,7 @@ export function PlatformConsole() {
         </main>
 
         {open && (
-          <BankPanel bank={open} busy={busy} onClose={() => setOpenId(null)} onAction={(action) => startAction(open, action)} onKeep={(keep) => changeKeep(open, keep)} onDelete={() => { setTypedName(''); setDeleting(open); }} />
+          <BankPanel bank={open} busy={busy} onClose={() => setOpenId(null)} onAction={(action) => startAction(open, action)} onKeep={(keep) => changeKeep(open, keep)} onFiles={(mb) => changeFiles(open, mb)} onDelete={() => { setTypedName(''); setDeleting(open); }} />
         )}
 
         {asking && (
@@ -558,6 +598,24 @@ export function PlatformConsole() {
             <p className="page-subtitle" style={{ marginTop: 0 }}>
               {formatBytes(storage.usedBytes ?? 0)} of {formatBytes(storage.limitBytes)} used. Largest first; sizes include each table's indexes.
             </p>
+            {(() => {
+              const parts = spaceParts(storage.tables);
+              const total = Math.max(1, storage.limitBytes);
+              const promised = (banks ?? []).reduce((sum, b) => sum + (b.fileAllowanceMb ?? 0) * MB_BYTES, 0);
+              return (
+                <div className="pc-parts" data-testid="platform-space-parts">
+                  <div className="ds-meter" role="img" aria-label="What fills the database">
+                    {(Object.keys(parts) as (keyof typeof parts)[]).map((k) => <i key={k} style={{ width: `${(parts[k] / total) * 100}%`, ['--c' as string]: PART_COLOR[k] }} />)}
+                  </div>
+                  <div className="ds-legend">
+                    {(Object.keys(parts) as (keyof typeof parts)[]).map((k) => <span key={k}><i style={{ ['--c' as string]: PART_COLOR[k] }} />{k === 'records' ? 'Records' : k === 'files' ? 'Files' : k === 'logs' ? 'Logs' : 'System'} {formatBytes(parts[k])}</span>)}
+                  </div>
+                  {promised > total * 0.8 && (
+                    <p className="ds-warn" role="status" data-testid="platform-files-warning">If every bank filled its file space ({formatBytes(promised)} together), files alone would take {Math.round((promised / total) * 100)}% of the database. Lower an allowance or clear test banks.</p>
+                  )}
+                </div>
+              );
+            })()}
             <div className="pc-tables" data-testid="platform-table-sizes">
               <table>
                 <thead><tr><th>Table</th><th className="num">Rows</th><th className="num">Space</th></tr></thead>

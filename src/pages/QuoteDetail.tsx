@@ -15,6 +15,7 @@ import { needsApproval, overLimit } from './quotes/quoteMath';
 import { canWriteQuotes, dayText, firstYearOf, isDecided, mayApprove, moneyShort, quoteHue, quoteSettingsNow, shortDay } from './quotes/quoteLogic';
 import { QuotePaper, QuoteStatusPill, RejectDialog } from './quotes/quoteBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DocumentsCard } from './documents/DocumentsCard';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
@@ -256,6 +257,7 @@ export function QuoteDetail() {
             </section>
           </aside>
         </div>
+        <div className="dk-wrap"><DocumentsCard module="quotes" recordId={quote.id} /></div>
       </LayoutRecordPages>
 
       {rejecting && <RejectDialog who={customer} onCancel={() => setRejecting(false)} onConfirm={(reason, note) => transition('Rejected', reason, note || undefined)} />}

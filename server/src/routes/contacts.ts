@@ -18,7 +18,6 @@ function buildContact(body: any): Contact {
     tags: body.tags ?? [],
     avatar: body.avatar ?? null,
     notes: body.notes ?? [],
-    files: body.files ?? [],
     layoutName: body.layoutName ?? null,
     createdAt: new Date().toISOString(),
     customFields: body.customFields,
@@ -45,7 +44,7 @@ contactsRouter.delete('/:id', requireAuth, requireRole('admin', 'rep'), (req, re
   store.logAudit(
     req.user!.name,
     'contact.delete',
-    `Deleted contact ${contact.name} (${contact.notes.length} note(s), ${contact.files.length} file(s))`
+    `Deleted contact ${contact.name} (${contact.notes.length} note(s))`
   );
   res.status(204).end();
 });

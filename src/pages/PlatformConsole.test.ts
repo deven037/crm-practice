@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BankStatus, ConsoleBank } from '../data/frontDoor';
-import { ACTIONS, filterBanks } from './PlatformConsole';
+import { ACTIONS, filterBanks, spaceParts } from './PlatformConsole';
 import { newPasswordProblems } from './SetPassword';
 
 function bank(displayName: string, status: BankStatus, over: { legalName?: string; adminEmail?: string; emailDomains?: string[] } = {}): ConsoleBank {
@@ -95,5 +95,15 @@ describe('newPasswordProblems', () => {
 
   it('asks for the same new password twice', () => {
     expect(newPasswordProblems('Temp-pass-1', 'Harbor-2026', 'Harbor-2027')).toEqual({ confirm: 'The two passwords do not match.' });
+  });
+});
+
+describe('spaceParts', () => {
+  it('splits the database into records, files, logs and system tables', () => {
+    expect(spaceParts([
+      { name: 'contacts', bytes: 100 }, { name: 'deals', bytes: 50 },
+      { name: 'documents', bytes: 10 }, { name: 'document_contents', bytes: 900 },
+      { name: 'audit_log', bytes: 40 }, { name: 'banks', bytes: 5 }, { name: 'schema_migrations', bytes: 1 },
+    ])).toEqual({ records: 150, files: 910, logs: 40, system: 6 });
   });
 });

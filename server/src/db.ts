@@ -1,4 +1,5 @@
 import { buildSeedData } from './seed.js';
+import { sampleDocuments } from './docSamples.js';
 import { currentBankStore } from './context.js';
 import { demoPasswordHash } from './passwords.js';
 import {
@@ -24,6 +25,8 @@ import {
   CardDef,
   SavedView,
   ViewPrefs,
+  DocumentItem,
+  DocSettings,
   DashboardLayout,
   SearchHistory,
   RoleDef,
@@ -182,7 +185,7 @@ export const COLLECTION_NAMES = [
   'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
   'dsDatasets', 'dsRuns', 'dsPins',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory', 'cardDefs',
-  'savedViews', 'viewPrefs',
+  'savedViews', 'viewPrefs', 'documents', 'docSettings',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
 
@@ -232,6 +235,8 @@ export class Store {
   cardDefs = new Collection<CardDef>('cardDefs', []);
   savedViews = new Collection<SavedView>('savedViews', ['name']);
   viewPrefs = new Collection<ViewPrefs>('viewPrefs', []);
+  documents = new Collection<DocumentItem>('documents', ['name']);
+  docSettings = new Collection<DocSettings>('docSettings', []);
 
   private auditCounter = 0;
 
@@ -282,6 +287,9 @@ export class Store {
     this.cardDefs.seed(data.cardDefs);
     this.savedViews.seed([]);
     this.viewPrefs.seed([]);
+    // Tiny sample files on a few demo records (decision 8). Made after the seed, so its rand() order is unchanged.
+    this.documents.seed(sampleDocuments(data));
+    this.docSettings.seed([]);
     this.auditCounter = 0;
   }
 

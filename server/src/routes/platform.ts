@@ -9,9 +9,10 @@ import { validateBody } from '../middleware/validate.js';
 import { bankRegistrationSchema, decisionSchema, keepSchema, platformLoginSchema, resetDataSchema } from '../schemas/bank.js';
 import {
   AssetKind, Bank, BankStatus, DEMO_BANK_ID, bankByName, createBank, databaseSize, tableSizes, deleteBank, findPlatformAdmin, getBank,
-  latestRegistrationFor, listBanks, parseImage, readAsset, recordCounts, removeUnkeptBanks, saveAsset, setBankKeep, setBankStatus,
+  latestRegistrationFor, listBanks, fileBytesByBank, setFileAllowance, parseImage, readAsset, recordCounts, removeUnkeptBanks, saveAsset, setBankKeep, setBankStatus,
 } from '../banks.js';
 import { hashPassword, verifyPassword } from '../passwords.js';
+import { ALLOWANCE_CHOICES, DEFAULT_ALLOWANCE_MB, TEST_BANK_ALLOWANCE_MB, sizeText } from '../documents.js';
 
 export const platformRouter = Router();
 
@@ -96,18 +97,20 @@ platformRouter.post(
 
 // ---------- platform owner only ----------
 
-function consoleBank(bank: Bank, counts: Record<string, number> = {}) {
-  const records = Object.entries(counts).reduce((sum, [name, n]) => (name === 'users' || name === 'audit' ? sum : sum + n), 0);
-  return { ...bank, users: counts.users ?? 0, records };
+function consoleBank(bank: Bank, counts: Record<string, number> = {}, fileBytes = 0) {
+  const records = Object.entries(counts).reduce((sum, [name, n]) => (['users', 'audit', 'documents'].includes(name) ? sum : sum + n), 0);
+  // Documents, decision 2: the space the bank may use for files, and what it uses now.
+  const fileAllowanceMb = bank.fileAllowanceMb ?? (bank.keep ? DEFAULT_ALLOWANCE_MB : TEST_BANK_ALLOWANCE_MB);
+  return { ...bank, users: counts.users ?? 0, records, fileBytes, fileAllowanceMb, fileAllowanceSet: bank.fileAllowanceMb !== null };
 }
 
 platformRouter.get(
   '/banks',
   requirePlatform,
   wrap(async (req, res) => {
-    const [banks, counts] = await Promise.all([listBanks(), recordCounts()]);
+    const [banks, counts, files] = await Promise.all([listBanks(), recordCounts(), fileBytesByBank()]);
     const status = req.query.status as BankStatus | undefined;
-    res.json({ data: banks.filter((bank) => !status || bank.status === status).map((bank) => consoleBank(bank, counts.get(bank.id))) });
+    res.json({ data: banks.filter((bank) => !status || bank.status === status).map((bank) => consoleBank(bank, counts.get(bank.id), files.get(bank.id))) });
   })
 );
 
@@ -117,7 +120,7 @@ platformRouter.get(
   wrap(async (req, res) => {
     const bank = await getBank(req.params.id, true);
     if (!bank) throw notFound('Bank');
-    res.json(consoleBank(bank, (await recordCounts()).get(bank.id)));
+    res.json(consoleBank(bank, (await recordCounts()).get(bank.id), (await fileBytesByBank()).get(bank.id)));
   })
 );
 
@@ -175,7 +178,30 @@ platformRouter.put(
     if (req.params.id === DEMO_BANK_ID) throw conflict('demo_bank', 'The demo bank is always kept.');
     const bank = await setBankKeep(req.params.id, req.body.keep);
     if (!bank) throw notFound('Bank');
-    res.json(consoleBank(bank, (await recordCounts()).get(bank.id)));
+    res.json(consoleBank(bank, (await recordCounts()).get(bank.id), (await fileBytesByBank()).get(bank.id)));
+  })
+);
+
+/**
+ * The file space a bank may use (documents, decision 2). It can never be set below what the
+ * bank already keeps: the bank would be stuck over its limit.
+ */
+platformRouter.put(
+  '/banks/:id/files',
+  requirePlatform,
+  smallJson,
+  validateBody(z.object({ allowanceMb: z.number().int() })),
+  wrap(async (req, res) => {
+    const mb = req.body.allowanceMb as number;
+    if (!ALLOWANCE_CHOICES.includes(mb)) throw new ApiError(422, 'validation_error', `Pick one of ${ALLOWANCE_CHOICES.join(', ')} MB.`);
+    const bank = await getBank(req.params.id, true);
+    if (!bank) throw notFound('Bank');
+    const used = (await fileBytesByBank()).get(bank.id) ?? 0;
+    if (used > mb * 1024 * 1024) {
+      throw conflict('allowance_below_use', `${bank.displayName} already keeps ${sizeText(used)} of files, more than ${mb} MB. Its admins must free space first.`);
+    }
+    const saved = await setFileAllowance(bank.id, mb);
+    res.json(consoleBank(saved!, (await recordCounts()).get(bank.id), used));
   })
 );
 

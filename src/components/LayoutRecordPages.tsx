@@ -22,6 +22,8 @@ import { FieldHistory } from './FieldHistory';
 import { useAuth } from '../auth/AuthContext';
 import { CardView } from '../pages/cards/CardView';
 import { evaluate, isCardKind, liveCard } from '../pages/cards/cardLogic';
+import { DocumentsCard } from '../pages/documents/DocumentsCard';
+import { isDocModule } from '../pages/documents/docLogic';
 
 type Rec = Record<string, unknown> & { id: string };
 /** The page's own body, shown as the first page when a layout adds record pages. */
@@ -212,10 +214,6 @@ export function LayoutRecordPages({
       const notes = (record.notes as { text: string; createdAt?: string }[] | undefined) ?? [];
       return lines(notes.map((n) => ({ text: n.text, at: n.createdAt })), 'No notes yet.');
     }
-    if (c.kind === 'files') {
-      const files = ((record.files ?? record.attachments) as { name: string; size?: number }[] | undefined) ?? [];
-      return lines(files.map((f) => ({ text: f.name, sub: f.size ? `${Math.max(1, Math.round(f.size / 1024))} KB` : undefined })), 'No documents yet.');
-    }
     if (c.kind.startsWith('related:')) return lines(relatedLines(module, c.kind.slice(8), record), 'Nothing here yet.');
     return null;
   };
@@ -233,6 +231,8 @@ export function LayoutRecordPages({
       return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card={c.kind}><CardView card={bc} ctx={ctx} phone={phone} result={r} testId={`record-card-${bc.id}`} /></div>;
     }
     if (own) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card={c.kind}>{own}</div>;
+    // The Documents card: the record's real files (design/v3/documents.html).
+    if (c.kind === 'files' && isDocModule(module)) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card="files"><DocumentsCard module={module} recordId={String(record.id)} /></div>;
     return (
       <section key={c.id} className="card lrp-cell lrp-card" style={style} data-card={c.kind} data-testid={`record-card-${c.kind}`} aria-label={cardName(module, c.kind)}>
         <h2 className="lrp-h">{cardName(module, c.kind)}</h2>

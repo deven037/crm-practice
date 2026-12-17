@@ -26,7 +26,6 @@ export const ticketSchema = z.object({
       })
     )
     .optional(),
-  attachments: z.array(z.object({ id: z.string(), name: z.string(), size: z.number() })).default([]),
   customFields: customFieldsSchema,
   contactId: z.string().nullable().optional(),
   accountId: z.string().nullable().optional(),

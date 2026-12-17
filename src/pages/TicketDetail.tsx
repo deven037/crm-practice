@@ -19,6 +19,7 @@ import {
 import { policyFor } from './tickets/slaMath';
 import { ChannelMark, LiveTimer, PriorityMark, StatusPill, TimeTrack, UserFace } from './tickets/ticketBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
+import { DocumentsCard } from './documents/DocumentsCard';
 
 const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
@@ -297,13 +298,11 @@ export function TicketDetail() {
                 <div><dt>SLA</dt><dd>{ticket.priority} · {policy.clock === '24x7' ? 'round the clock' : 'working hours'}</dd></div>
                 {ticket.layoutName && <div><dt>Layout</dt><dd>{ticket.layoutName}</dd></div>}
               </dl>
-              {ticket.attachments.length > 0 && (
-                <div className="tk-files">{ticket.attachments.map((f) => <span key={f.id} className="tk-att"><Paperclip size={13} aria-hidden="true" />{f.name}</span>)}</div>
-              )}
               <CustomFieldsSection module="tickets" target="detail" mode="view" values={ticket.customFields ?? {}} onChange={() => {}} />
             </section>
           </div>
         </div>
+        <div className="dk-wrap"><DocumentsCard module="tickets" recordId={ticket.id} /></div>
       </LayoutRecordPages>
 
       {resolving && (

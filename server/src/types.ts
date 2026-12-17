@@ -93,12 +93,6 @@ export interface ContactNote {
   createdAt: string;
 }
 
-export interface FileRef {
-  id: string;
-  name: string;
-  size: number;
-}
-
 export interface Contact {
   id: string;
   name: string;
@@ -109,7 +103,6 @@ export interface Contact {
   tags: string[];
   avatar: string | null;
   notes: ContactNote[];
-  files: FileRef[];
   createdAt: string;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null>;
@@ -304,7 +297,6 @@ export interface Ticket {
   slaDue: string;
   createdAt: string;
   comments: TicketComment[];
-  attachments: FileRef[];
   customFields?: Record<string, string | number | boolean | null>;
   // 3.0 fields, all optional so older tickets keep working.
   contactId?: string | null;
@@ -1157,6 +1149,54 @@ export interface SavedView extends SavedViewBody {
   createdAt: string;
   updatedAt: string;
 }
+// ---------- documents (Phase 4, design/v3/documents.html) ----------
+
+/** A line in a file's history: added, renamed, replaced, opened (restricted files) ... */
+export interface DocHistory {
+  at: string;
+  by: string;
+  text: string;
+}
+/** What a file on a record is. Its bytes live in document_contents. */
+export interface DocumentItem {
+  id: string;
+  recordModule: string;
+  recordId: string;
+  name: string;
+  size: number;
+  mime: string;
+  categoryId: string;
+  addedById?: string | null;
+  addedByName: string;
+  /** An older attachment that kept only its name and size: nothing to open (decision 8). */
+  nameOnly: boolean;
+  /** In Recently deleted until 30 days after this. */
+  deletedAt?: string | null;
+  deletedByName?: string | null;
+  history: DocHistory[];
+  createdAt: string;
+  updatedAt: string;
+}
+export interface DocCategory {
+  id: string;
+  name: string;
+  /** Modules whose records offer this category. */
+  modules: string[];
+  /** Only the roles below (and admins, and whoever added the file) can open these files. */
+  restricted: boolean;
+  roleIds: string[];
+}
+/** The bank's document settings (one document, id bank). */
+export interface DocSettings {
+  id: string;
+  /** Largest file in MB the bank's admins allow (never above the platform's 10). */
+  maxFileMb: number;
+  shrinkPhotos: boolean;
+  /** File kinds allowed: pdf, jpg, png, webp, docx, xlsx, csv, txt. */
+  types: string[];
+  categories: DocCategory[];
+}
+
 /** One person's choices (id user-<userId>), or the bank's (id bank: standard views hidden from roles). */
 export interface ViewPrefs {
   id: string;

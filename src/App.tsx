@@ -60,6 +60,7 @@ import { Branches } from './pages/setup/Branches';
 import { Importer } from './pages/setup/Importer';
 import { History } from './pages/setup/History';
 import { RecycleBin } from './pages/setup/RecycleBin';
+import { SetupDocuments } from './pages/documents/SetupDocuments';
 import { Layouts } from './pages/setup/Layouts';
 import { Approvals } from './pages/Approvals';
 import { LayoutEditor } from './pages/setup/LayoutEditor';
@@ -215,6 +216,7 @@ export function App() {
               <Route path="import" element={<Importer />} />
               <Route path="history" element={<History />} />
               <Route path="bin" element={<RecycleBin />} />
+              <Route path="documents" element={<SetupDocuments />} />
             </Route>
             {/* Setup 2.x paths still in bookmarks and old links */}
             <Route path="/setup/users" element={<Navigate to="/setup/access?tab=people" replace />} />

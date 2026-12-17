@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor Documents 3.0</title>
+<meta name="claude:search" content="An interactive design for attaching documents to records in a bank CRM. A Documents card on record pages takes files by drag and drop, a file chooser or the phone camera, shrinks phone photos, files each document in a category such as identity or income proof that can be limited to chosen roles, and offers preview with history, rename, replace and delete. A Setup page sets file size, types, categories and shows space used, the largest files and recently deleted ones; a platform console page shows file space per bank.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Documents (Phase 4, group A "Documents: attach files to any record" and the storage guardrails). A Documents card on
+   record pages, Setup › Documents and the platform console's file space. Base tokens and controls are copied from
+   saved-views.html, which mirrors src/styles/v3.css. */
+:root {
+  --bank-primary: #1d3a6e; --bank-on: #ffffff; --bank-ink-light: #1d3a6e; --bank-ink-dark: #9db8ee;
+  --bank-ink: var(--bank-ink-light);
+  --bg: color-mix(in srgb, var(--bank-primary) 4%, #f5f6f8);
+  --surface: #ffffff;
+  --surface-2: color-mix(in srgb, var(--bank-primary) 4%, #f3f4f6);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 7%, #e8eaee);
+  --border: color-mix(in srgb, var(--bank-primary) 8%, #e2e5ea);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 10%, #cfd4dc);
+  --text: #171b26; --text-muted: #5a6272;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 10%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 26%, var(--surface));
+  --chrome-bg: color-mix(in srgb, var(--bank-primary) 26%, #0a0d15);
+  --chrome-line: color-mix(in srgb, var(--bank-primary) 30%, #1c2331);
+  --chrome-active: color-mix(in srgb, var(--bank-primary) 55%, #1a2030);
+  --chrome-muted: #98a1b6; --chrome-strong: #ffffff;
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 9%, transparent);
+  --scrim: color-mix(in srgb, var(--bank-primary) 18%, rgba(9, 12, 20, 0.5));
+  --warn-bg: #fdf0d5; --warn-text: #8a5300; --danger-bg: #fde7e7; --danger-text: #a12626; --ok-bg: #dcf5ea; --ok-text: #0c6b47;
+  --shadow: 0 1px 2px rgba(16, 22, 38, 0.05), 0 4px 12px -2px rgba(16, 22, 38, 0.07);
+  --shadow-lg: 0 4px 8px rgba(16, 22, 38, 0.05), 0 24px 48px -12px rgba(16, 22, 38, 0.24);
+  --shadow-dock: 0 18px 40px -16px color-mix(in srgb, var(--bank-primary) 70%, rgba(0, 0, 0, 0.6));
+  --shadow-bank: 0 6px 18px -6px color-mix(in srgb, var(--bank-primary) 60%, transparent);
+  --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --fast: 150ms; --base: 220ms; --slow: 350ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.45;
+  padding-block: 16px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--bank-ink); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+h2, h3, h4 { font-family: var(--font-display); margin: 0; letter-spacing: -0.01em; }
+i { font-style: normal; }
+p { margin: 0; }
+
+.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: 1320px; margin: 0 auto 14px; }
+.deck h1 { font-family: var(--font-display); font-size: 20px; font-weight: 650; margin: 0; flex: 1 1 260px; }
+.deck h1 small { display: block; font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; background: var(--surface-3); border-radius: 999px; }
+.seg button { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; transition: background var(--fast), color var(--fast); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+.stage { container-type: inline-size; max-width: 1320px; margin: 0 auto; }
+.app { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 760px; border-radius: 20px; border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+  background: radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--bank-primary) 13%, transparent), transparent 70%), radial-gradient(50% 50% at 0% 100%, color-mix(in srgb, var(--bank-primary) 8%, transparent), transparent 70%), var(--bg); }
+.rail { width: 60px; margin: 10px 0 10px 10px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; color: var(--chrome-muted); border: 1px solid var(--chrome-line); box-shadow: var(--shadow-dock);
+  background: radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--bank-primary) 62%, transparent), transparent 72%), var(--chrome-bg); position: sticky; top: 10px; height: calc(100vh - 40px); max-height: 740px; }
+.rail .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 8px; background: var(--bank-primary); color: var(--bank-on); font-family: var(--font-display); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.rail span { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.rail span.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.main { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.tb { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; margin: 10px 12px 0; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.crumb { display: flex; gap: 7px; color: var(--text-muted); font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; }
+.crumb b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.chip-me { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--bank-primary); color: var(--bank-on); }
+.av.big { width: 52px; height: 52px; font-size: 18px; font-family: var(--font-display); }
+.page { flex: 1; padding: 22px 24px 60px; animation: enter var(--slow) var(--ease-out); min-width: 0; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 12px; font-weight: 550; white-space: nowrap; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
+  transition: transform var(--fast) var(--ease-spring), border-color var(--fast), filter var(--fast), background var(--fast), color var(--fast); }
+.btn:hover { transform: translateY(-1px); border-color: var(--bank-soft-line); }
+.btn:active { transform: scale(.97); }
+.btn.pri { color: var(--bank-on); border-color: transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--bank-primary) 90%, #fff), var(--bank-primary)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--shadow-bank); }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--text-muted); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn.danger { color: var(--danger-text); }
+.btn.sq { width: 38px; padding: 0; }
+.btn.xs { height: 28px; padding: 0 9px; font-size: 12.5px; border-radius: 9px; gap: 5px; }
+.btn.sq.xs { width: 28px; padding: 0; }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, var(--c, var(--bank-primary)) 14%, var(--surface)); color: color-mix(in srgb, var(--c, var(--bank-primary)) 62%, var(--text)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--bank-primary)) 26%, transparent); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--bank-primary)); }
+.eyebrow { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--bank-ink); margin-bottom: 4px; }
+.eyebrow i { width: 18px; height: 2px; border-radius: 2px; background: var(--bank-ink); }
+.ph { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 18px; }
+.ph > div:first-child { flex: 1 1 420px; min-width: 0; }
+.ph h2 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.ph p { margin-top: 4px; color: var(--text-muted); max-width: 760px; }
+.ph .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.muted { color: var(--text-muted); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.sp { flex: 1; }
+.lab { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.tbx { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-3); margin-bottom: 16px; }
+.tbx button { height: 32px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 550; color: var(--text-muted); display: inline-flex; align-items: center; gap: 7px; }
+.tbx button[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* form controls */
+.f { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.fl { font-size: 12.5px; font-weight: 600; }
+.fl small { font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+.hint { font-size: 12px; color: var(--text-muted); }
+input:not([type]), input[type="text"], input[type="number"], select, textarea { width: 100%; min-width: 0; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); transition: border-color var(--fast), box-shadow var(--fast); }
+textarea { height: auto; min-height: 76px; padding: 9px 11px; resize: vertical; line-height: 1.45; }
+input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bank-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 12.5px; font-weight: 500; transition: background var(--fast), border-color var(--fast), color var(--fast); }
+.chip:hover { border-color: var(--bank-soft-line); }
+.chip[aria-pressed="true"] { background: var(--bank-soft); border-color: var(--bank-soft-line); color: var(--bank-ink); font-weight: 600; }
+.chip.add { border-style: dashed; color: var(--text-muted); }
+.sub { padding: 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 12px; }
+.sub-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sub-h b { font-size: 13px; }
+.cond { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.cond select, .cond input { height: 34px; font-size: 13px; }
+.unit { display: flex; align-items: center; gap: 6px; }
+.unit i { font-size: 12.5px; color: var(--text-muted); }
+.conds-l { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; }
+.note { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-size: 12.5px; margin-bottom: 14px; }
+.note svg { color: var(--bank-ink); margin-top: 1px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+
+/* ---------- shared with saved-views.html ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+input[type="date"], input[type="search"] { width: 100%; min-width: 0; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); }
+.rail button { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: inherit; }
+.rail button.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.rail button:hover { color: var(--chrome-strong); }
+.rail span.dim { opacity: .45; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; display: flex; gap: 14px; align-items: center; padding: 11px 16px; border-radius: 12px; background: var(--chrome-bg); color: #fff; box-shadow: var(--shadow-lg); transition: opacity var(--base), transform var(--base); z-index: 60; font-size: 13.5px; max-width: calc(100vw - 32px); }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { color: #9db8ee; font-weight: 600; min-height: 32px; }
+
+.vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.vpick { position: relative; min-width: 0; }
+.vbtn { display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 12px 0 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow); font-family: var(--font-display); font-size: 18px; font-weight: 650; max-width: 100%; color: var(--text); }
+.vbtn:hover { border-color: var(--bank-soft-line); }
+.vbtn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vbtn small { font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--bank-ink); background: var(--bank-soft); padding: 2px 9px; border-radius: 999px; }
+.vbtn > svg:first-child { color: var(--bank-ink); }
+.pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(350px, calc(100vw - 40px)); max-height: 480px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 8px; }
+.pop.anim { animation: pop var(--base) var(--ease-out); }
+.pop.r { left: auto; right: 0; width: min(290px, calc(100vw - 40px)); }
+.pop .grp { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 4px; }
+.it { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 10px; text-align: left; }
+.it:hover:not(:disabled), .it:focus-visible { background: var(--surface-2); }
+.it[aria-current="true"] { background: var(--bank-soft); color: var(--bank-ink); font-weight: 600; }
+.it .t { flex: 1; min-width: 0; }
+.it .t small { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.it .n { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.it:disabled { opacity: .5; cursor: not-allowed; }
+.it.lead { color: var(--bank-ink); font-weight: 650; }
+.it .star { color: #c98a06; }
+.pop hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+.vmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--text-muted); font-size: 13px; margin-bottom: 12px; }
+.vmeta span { display: inline-flex; gap: 5px; align-items: center; }
+.vtools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.qs { position: relative; display: block; }
+.qs input { padding-left: 34px; width: 230px; height: 42px; }
+.qs svg { position: absolute; left: 11px; top: 13px; color: var(--text-muted); }
+.cbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.cchip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 4px 2px 11px; border-radius: 999px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-size: 12.5px; color: var(--bank-ink); }
+.cchip.lay { background: var(--surface); border-style: dashed; }
+.cchip .no { font-weight: 700; margin-right: 2px; }
+.cchip button { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.cchip button:hover { background: color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.lg { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 0 4px; }
+.dirty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 14px; background: var(--warn-bg); color: var(--warn-text); margin-bottom: 12px; font-size: 13px; animation: fade var(--base); }
+.dirty > span { flex: 1 1 220px; }
+.dirty .btn { box-shadow: none; }
+.fpanel { padding: 14px; margin-bottom: 12px; animation: pop var(--base) var(--ease-out); }
+.tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface-2); }
+th button { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; min-height: 28px; }
+th button:hover { color: var(--text); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.gh td { background: var(--surface-2); font-weight: 600; font-size: 12.5px; color: var(--bank-ink); }
+tr.tot td { font-weight: 700; background: var(--bank-soft); border-top: 1px solid var(--bank-soft-line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.num button { flex-direction: row-reverse; }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.col { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 8px; min-height: 110px; }
+.col h4 { font-size: 13px; display: flex; justify-content: space-between; gap: 8px; padding: 4px 4px 8px; }
+.col h4 span:last-child { font-family: var(--font-sans); font-weight: 500; color: var(--text-muted); font-size: 12px; }
+.bc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 12.5px; box-shadow: var(--shadow); }
+.bc b { display: block; font-size: 13px; }
+.bc span { color: var(--text-muted); display: block; }
+.empty { padding: 36px 16px; text-align: center; color: var(--text-muted); display: grid; justify-items: center; gap: 8px; }
+
+.vtabs { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; }
+.vtabs .tbx { margin: 0; flex-wrap: wrap; }
+.tbx button small { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+.vname b { display: inline-flex; gap: 6px; align-items: center; }
+.vname small { display: block; color: var(--text-muted); font-size: 12.5px; margin-top: 2px; }
+.vname .star { color: #c98a06; }
+.ra { display: flex; gap: 4px; justify-content: flex-end; }
+.vt td:nth-child(5) { white-space: nowrap; }
+.cl { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12.5px; }
+.cl li { display: flex; gap: 6px; }
+.cl li i { font-weight: 700; color: var(--bank-ink); }
+
+.form { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.sec { padding: 18px; margin-bottom: 14px; scroll-margin-top: 80px; }
+.sec h3 { font-size: 17px; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sec h3 i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--bank-soft); color: var(--bank-ink); font-size: 13px; font-weight: 700; font-family: var(--font-sans); flex: none; }
+.sec > p { color: var(--text-muted); font-size: 13px; margin-bottom: 14px; }
+.g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.prev { position: sticky; top: 74px; padding: 16px; }
+.prev .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.prev td, .prev th { white-space: nowrap; }
+.prev .head select { width: auto; max-width: 100%; height: 34px; font-size: 13px; }
+.big { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; color: var(--bank-ink); }
+.crow { display: grid; grid-template-columns: 26px minmax(0, 1.1fr) minmax(0, .95fr) minmax(0, 1.35fr) 30px; grid-template-areas: "no f o v x"; gap: 6px; align-items: start; padding: 8px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 6px; }
+.crow .no { grid-area: no; height: 34px; display: grid; place-items: center; font-weight: 700; color: var(--bank-ink); font-size: 12.5px; background: var(--bank-soft); border-radius: 8px; }
+.crow .cf { grid-area: f; } .crow .co { grid-area: o; } .crow .cv { grid-area: v; min-width: 0; } .crow .cx { grid-area: x; width: 30px; height: 34px; }
+.crow select, .crow input { height: 34px; font-size: 13px; }
+.crow .chips .chip { height: 28px; font-size: 12px; padding: 0 9px; }
+.crow .hint { line-height: 34px; }
+.lmsg { font-size: 12.5px; margin-top: 4px; }
+.lmsg.bad { color: var(--danger-text); } .lmsg.ok { color: var(--ok-text); }
+.colrow { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 6px; }
+.colrow > span { flex: 1; min-width: 0; font-weight: 500; }
+.colrow > span small { color: var(--text-muted); font-weight: 400; margin-left: 6px; }
+.colrow > span.no { flex: none; width: 22px; color: var(--text-muted); font-size: 12px; }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--border-strong); margin-bottom: 8px; cursor: pointer; background: var(--surface); }
+.opt:has(input:checked) { border-color: var(--bank-ink); background: var(--bank-soft); }
+.opt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.opt input, .chk input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--bank-primary); flex: none; }
+.opt b { display: block; }
+.opt small, .chk small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.chk { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+.chk:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.shr { margin: 4px 0 8px 30px; }
+.probs { padding: 12px 14px; border-radius: 14px; margin-bottom: 10px; font-size: 13px; }
+.probs.bad { background: var(--danger-bg); color: var(--danger-text); }
+.probs.warn { background: var(--warn-bg); color: var(--warn-text); }
+.probs.ok { background: var(--ok-bg); color: var(--ok-text); display: flex; gap: 8px; align-items: center; }
+.probs ul { margin: 4px 0 0; padding-left: 18px; }
+.foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.foot .hint { margin-right: auto; }
+.jump { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; }
+.jump a { flex: none; font-size: 12.5px; font-weight: 550; color: var(--text-muted); text-decoration: none; padding: 6px 11px; border-radius: 999px; background: var(--surface-3); }
+.jump a:hover { color: var(--text); }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 22px; }
+.how .card { padding: 16px; }
+.how h4 { font-size: 15px; margin: 8px 0 4px; display: flex; gap: 8px; align-items: center; }
+.how h4 svg { color: var(--bank-ink); }
+.how p { color: var(--text-muted); font-size: 13px; }
+.dec { display: grid; gap: 10px; }
+.dc { display: flex; gap: 14px; padding: 16px; }
+.dc .n { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: var(--bank-primary); color: var(--bank-on); }
+.dc p { color: var(--text-muted); margin-top: 3px; font-size: 13.5px; }
+.rec { display: flex; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-text); font-size: 13px; }
+.rec svg { margin-top: 2px; }
+.sech { margin: 6px 0 12px; }
+.sech h3 { font-size: 20px; }
+.sech p { color: var(--text-muted); }
+
+@container (max-width: 960px) { .form { grid-template-columns: minmax(0, 1fr); } .prev { position: static; } }
+@container (max-width: 640px) {
+  .crow { grid-template-columns: 26px minmax(0, 1fr) 30px; grid-template-areas: "no f x" ". o ." ". v ."; }
+  .g2 { grid-template-columns: minmax(0, 1fr); }
+  .vtools { margin-left: 0; width: 100%; }
+  .vtools .qs { flex: 1; }
+  .qs input { width: 100%; }
+  .ph h2 { font-size: 24px; line-height: 30px; }
+}
+@media (max-width: 700px) {
+  .rail { display: none; }
+  .app { grid-template-columns: minmax(0, 1fr); border-radius: 16px; }
+  .page { padding: 16px 12px 40px; }
+  .tb { margin: 8px 8px 0; }
+  .chip-me > span:last-child { display: none; }
+  .chip-me { padding: 4px; }
+  input, select, textarea { font-size: 16px !important; }
+}
+@media (max-width: 600px) {
+  table { font-size: 13px; }
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--border); }
+  .stack td { display: flow-root; border: 0; padding: 3px 12px; padding-inline-start: calc(8em + 12px); text-align: start !important; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -8em; white-space: normal; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+  .stack td:empty { display: none; }
+  .stack tr.gh td, .stack tr.tot td:first-child { padding-inline-start: 12px; }
+  .stack tr.gh td::before, .stack tr.tot td:first-child::before { display: none; }
+  .ra { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- documents ---------- */
+.rgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.rcol { display: grid; gap: 14px; min-width: 0; }
+.rcard { padding: 16px; }
+.rcard h3 { font-size: 15px; margin-bottom: 10px; }
+.kv { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px 10px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--text-muted); }
+.kv dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.rhead { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.rhead > div { min-width: 0; }
+.seen { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 14px; background: var(--surface-3); }
+.seen select { width: auto; max-width: 100%; height: 34px; font-size: 13px; }
+.notes p { font-size: 13px; padding: 8px 0; border-top: 1px solid var(--border); }
+.notes p:first-of-type { border-top: 0; padding-top: 0; }
+.notes small { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+
+.dk { padding: 16px; }
+.dk-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; }
+.dk-h h3 { font-size: 17px; display: flex; align-items: baseline; gap: 8px; margin-right: auto; }
+.dk-h h3 small { font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.drop { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1.5px dashed var(--border-strong); background: var(--surface-2); margin-bottom: 10px; cursor: pointer; transition: border-color var(--fast), background var(--fast), transform var(--fast) var(--ease-spring); }
+.drop:hover, .drop.on { border-color: var(--bank-ink); background: var(--bank-soft); }
+.drop.on { transform: scale(1.01); }
+.drop:focus-within { outline: 2px solid var(--bank-ink); outline-offset: 2px; }
+.drop .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--bank-ink); box-shadow: var(--shadow); flex: none; }
+.drop b { display: block; font-size: 13.5px; }
+.drop small { color: var(--text-muted); font-size: 12.5px; }
+.drop u { color: var(--bank-ink); text-underline-offset: 2px; }
+.try { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; font-size: 12px; color: var(--text-muted); }
+.try .chip { height: 28px; font-size: 12px; }
+.errs { display: grid; gap: 6px; margin-bottom: 10px; }
+.err { display: flex; gap: 10px; align-items: flex-start; padding: 8px 6px 8px 12px; border-radius: 12px; background: var(--danger-bg); color: var(--danger-text); font-size: 13px; animation: fade var(--base); }
+.err > svg { margin-top: 2px; }
+.err span { flex: 1; min-width: 0; }
+.err button { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; margin-top: -4px; }
+.err button:hover { background: color-mix(in srgb, var(--danger-text) 14%, transparent); }
+.cats { margin-bottom: 10px; }
+.cats .chip small { color: var(--text-muted); font-weight: 500; }
+.dl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.dr { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); transition: border-color var(--fast), background var(--fast); }
+.dr:hover { border-color: var(--bank-soft-line); }
+.dr.popin { animation: pop var(--base) var(--ease-out); }
+.dr.fresh { border-color: var(--bank-soft-line); background: color-mix(in srgb, var(--bank-soft) 55%, var(--surface)); }
+.dr.locked { background: var(--surface-2); border-style: dashed; }
+.dr.old .nm { color: var(--text-muted); }
+.th { width: 44px; height: 52px; border-radius: 9px; display: grid; place-items: center; overflow: hidden; position: relative; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); }
+.th img, .th svg.art { width: 100%; height: 100%; object-fit: cover; }
+.th .tag { position: absolute; left: 3px; right: 3px; bottom: 3px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-align: center; color: #fff; background: var(--c); padding: 1px 0; }
+button.th:hover { border-color: var(--bank-ink); }
+.dn { min-width: 0; }
+.dn .nm { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; max-width: 100%; }
+button.nm:hover { color: var(--bank-ink); text-decoration: underline; text-underline-offset: 2px; }
+.dn .mt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; color: var(--text-muted); margin-top: 3px; }
+.dn .mt .pill { font-size: 11.5px; padding: 1px 8px 1px 7px; }
+.dn .mt select { height: 30px; width: auto; max-width: 200px; font-size: 12.5px; padding: 0 8px; }
+.pill.lk { --c: #b4561f; }
+.pill svg { margin: 0 -2px 0 -1px; }
+.da { position: relative; display: flex; gap: 2px; align-items: center; }
+.bar { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 7px; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--bank-primary); transition: width 120ms linear; }
+.bar.shrink i { background: #7a4cc2; }
+
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--scrim); animation: fade var(--base); }
+.dlg { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); animation: pop var(--base) var(--ease-out); }
+.dlg.wide { width: min(1000px, 100%); padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.dlg h3 { font-size: 18px; margin-bottom: 6px; }
+.dlg > p { color: var(--text-muted); font-size: 13.5px; margin-bottom: 14px; }
+.dact { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn.red { color: #fff; border-color: transparent; background: #c0392b; }
+.sfx { display: flex; align-items: center; gap: 6px; }
+.sfx span { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-muted); padding: 0 4px; }
+.pv-h { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--border); }
+.pv-h b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 17px; }
+.pv-b { display: grid; grid-template-columns: minmax(0, 1fr) 290px; min-height: 0; flex: 1; overflow: auto; }
+.pv-view { background: var(--surface-3); display: grid; place-items: center; padding: 24px; min-height: 440px; }
+.pv-view img, .pv-view svg.art { max-width: 100%; max-height: 62vh; border-radius: 8px; box-shadow: var(--shadow-lg); }
+.pv-view svg.art { width: min(480px, 100%); height: auto; aspect-ratio: 440 / 520; }
+.page-mock { width: min(340px, 100%); aspect-ratio: 1 / 1.414; background: #fff; color: #1b2030; border-radius: 4px; box-shadow: var(--shadow-lg); padding: 28px 26px; display: grid; align-content: start; gap: 9px; }
+.page-mock b { font-family: var(--font-display); font-size: 15px; margin-bottom: 6px; }
+.page-mock i { display: block; height: 7px; border-radius: 4px; background: #e3e6ec; }
+.page-mock .gap { height: 10px; background: none; }
+.pv-side { padding: 18px; border-left: 1px solid var(--border); display: grid; align-content: start; gap: 16px; min-width: 0; }
+.pv-side .kv { grid-template-columns: 6.6em minmax(0, 1fr); }
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 12.5px; }
+.hist li { display: flex; gap: 8px; }
+.hist li::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--bank-ink); margin-top: 6px; flex: none; }
+.hist small { display: block; color: var(--text-muted); }
+.pv-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); }
+.locknote { display: grid; justify-items: center; gap: 10px; text-align: center; color: var(--text-muted); max-width: 320px; }
+.locknote b { color: var(--text); }
+
+.sgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-bottom: 14px; }
+.scard { padding: 18px; }
+.scard h3 { font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.scard > p { color: var(--text-muted); font-size: 13px; margin-bottom: 12px; }
+.scard-h { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.scard-h > div { flex: 1 1 260px; }
+.scard-h p { color: var(--text-muted); font-size: 13px; }
+.stat { font-family: var(--font-display); font-size: 30px; font-weight: 700; line-height: 1.1; }
+.stat small { font-family: var(--font-sans); font-size: 14px; font-weight: 500; color: var(--text-muted); }
+.meter { height: 12px; border-radius: 999px; background: var(--surface-3); display: flex; overflow: hidden; margin: 10px 0 8px; }
+.meter i { height: 100%; background: var(--c); transition: width var(--slow) var(--ease-out); }
+.meter i + i { box-shadow: -2px 0 0 var(--surface); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend i { width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.cbar { display: inline-block; width: 120px; height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.cbar i { display: block; height: 100%; border-radius: inherit; background: var(--c, var(--bank-primary)); }
+.cbar.warn i { --c: #d9822b; }
+td select { width: auto; height: 32px; font-size: 13px; }
+.tt { font-weight: 600; }
+.tt small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12.5px; }
+.rl { display: flex; flex-wrap: wrap; gap: 4px; }
+.rl .pill { font-size: 11.5px; }
+.phone-only { display: none !important; }
+.probs:has(> svg) { display: flex; gap: 8px; align-items: flex-start; }
+.probs > svg { margin-top: 2px; }
+
+@container (max-width: 880px) { .rgrid { grid-template-columns: minmax(0, 1fr); } .rcol.side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); } }
+@container (max-width: 560px) {
+  .dr { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; }
+  .th { width: 40px; height: 48px; }
+  .hide-s { display: none !important; }
+  .drop { padding: 12px; }
+  .drop .long { display: none; }
+}
+@media (max-width: 760px) {
+  .pv-b { display: block; }
+  .pv-side { border-left: 0; border-top: 1px solid var(--border); }
+  .pv-view { display: block; min-height: 0; padding: 16px; }
+  .pv-view > * { margin-inline: auto; }
+  .pv-view svg.art { display: block; }
+  .phone-only { display: inline-flex !important; }
+  .modal { padding: 8px; align-items: end; }
+  .dlg { max-height: calc(100vh - 16px); }
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="deck">
+  <h1>Documents <small>Harbor CRM 3.0, Phase 4 design for your review. Files on any record, with categories, limits and space you can see. Try: drop a real file (or use the sample buttons) on Meera Joshi’s Documents card, switch “Seen as” to Kiran Joshi to see a restricted category, then open Setup › Documents.</small></h1>
+  <div class="seg" id="screens" role="group" aria-label="Screen"></div>
+  <div class="seg"><button id="themeBtn" data-a="theme" aria-pressed="false">Light / dark</button></div>
+</div>
+<div class="stage">
+  <div class="app">
+    <aside class="rail" id="rail" aria-label="Modules"></aside>
+    <div class="main">
+      <div class="tb"><div class="crumb" id="crumb"></div><div class="chip-me" id="me"></div></div>
+      <main class="page" id="page"></main>
+    </div>
+  </div>
+</div>
+<div id="modal"></div>
+<input type="file" id="fpick" multiple class="sr" tabindex="-1" aria-hidden="true">
+<input type="file" id="cpick" accept="image/*" capture="environment" class="sr" tabindex="-1" aria-hidden="true">
+<input type="file" id="rpick" class="sr" tabindex="-1" aria-hidden="true">
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const I = {
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  deal: '<path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/>',
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  more: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+  warn: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  arrowL: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+  chevL: '<path d="M15 18l-6-6 6-6"/>',
+  chevR: '<path d="M9 18l6-6-6-6"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  swap: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
+
+/* ---------- sample bank data (made up for the design) ---------- */
+const MB = 1048576;
+const KB = 1024;
+const TODAY = '2026-12-14';
+const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const fmtD = (s) => pd(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const size = (b) => (b >= MB ? `${(b / MB).toFixed(b >= 10 * MB ? 0 : 1)} MB` : `${Math.max(1, Math.round(b / KB))} KB`);
+
+const USERS = {
+  u1: { n: 'Ravi Kumar', role: 'Sales manager', br: 'Pune Baner', ini: 'RK' },
+  u2: { n: 'Priya Shah', role: 'Sales rep', br: 'Pune Baner', ini: 'PS' },
+  u3: { n: 'Sunita Pawar', role: 'Credit officer', br: 'Pune Baner', ini: 'SP' },
+  u4: { n: 'Kiran Joshi', role: 'Service agent', br: 'Pune Baner', ini: 'KJ' },
+  u5: { n: 'Anita Rao', role: 'Admin', br: 'Head office', ini: 'AR' },
+};
+const ROLES = ['Admin', 'Branch manager', 'Sales manager', 'Sales rep', 'Credit officer', 'Service agent'];
+const PLURAL = { Admin: 'admins', 'Branch manager': 'branch managers', 'Sales manager': 'sales managers', 'Sales rep': 'sales reps', 'Credit officer': 'credit officers', 'Service agent': 'service agents' };
+const MANAGERS = ['Admin', 'Branch manager', 'Sales manager'];
+const MODS = { leads: 'Leads', contacts: 'Contacts', accounts: 'Accounts', deals: 'Deals', tickets: 'Tickets', quotes: 'Quotes', products: 'Products', campaigns: 'Campaigns' };
+const ALL = Object.keys(MODS);
+const TYPES = [
+  { k: 'pdf', n: 'PDF', ext: ['pdf'], c: '#c0392b' },
+  { k: 'img', n: 'Images', sub: 'JPG, PNG, WebP', ext: ['jpg', 'jpeg', 'png', 'webp'], c: '#7a4cc2' },
+  { k: 'doc', n: 'Word', sub: '.docx', ext: ['docx'], c: '#2b5fb4' },
+  { k: 'xls', n: 'Excel', sub: '.xlsx', ext: ['xlsx'], c: '#1d7a4c' },
+  { k: 'csv', n: 'CSV', ext: ['csv'], c: '#3f7f70' },
+  { k: 'txt', n: 'Text', ext: ['txt'], c: '#5a6272' },
+];
+const typeOf = (name) => { const e = String(name).split('.').pop().toLowerCase(); return TYPES.find((t) => t.ext.includes(e)); };
+const extOf = (name) => (String(name).includes('.') ? String(name).split('.').pop() : '');
+const stemOf = (name) => (extOf(name) ? String(name).slice(0, -(extOf(name).length + 1)) : String(name));
+const listText = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+
+const CATS = [
+  { id: 'c-id', n: 'Identity proof', hint: 'PAN, Aadhaar, passport', mods: ['leads', 'contacts', 'deals'], open: 'some', roles: ['Admin', 'Branch manager', 'Sales manager', 'Credit officer'], count: 41 },
+  { id: 'c-addr', n: 'Address proof', hint: 'Utility bill, rent agreement', mods: ['leads', 'contacts', 'deals'], open: 'some', roles: ['Admin', 'Branch manager', 'Sales manager', 'Credit officer'], count: 27 },
+  { id: 'c-inc', n: 'Income proof', hint: 'Salary slips, Form 16, ITR, bank statements', mods: ['contacts', 'deals'], open: 'some', roles: ['Admin', 'Branch manager', 'Credit officer'], count: 33 },
+  { id: 'c-prop', n: 'Property papers', hint: 'Sale agreement, title deed, valuation', mods: ['deals'], open: 'all', roles: [], count: 18 },
+  { id: 'c-sign', n: 'Signed forms', hint: 'Account opening, loan application', mods: ALL, open: 'all', roles: [], count: 52 },
+  { id: 'c-sanc', n: 'Sanction letters', hint: '', mods: ['deals'], open: 'all', roles: [], count: 9 },
+  { id: 'c-photo', n: 'Photos', hint: 'Site visits, collateral', mods: ALL, open: 'all', roles: [], count: 24 },
+  { id: 'c-other', n: 'Other', hint: 'Anything that fits nowhere else', mods: ALL, open: 'all', roles: [], count: 36, fixed: true },
+];
+const REC = { name: 'Meera Joshi', mod: 'contacts', owner: 'u2' };
+const DOCS = [
+  { id: 'd1', name: 'PAN card.jpg', cat: 'c-id', size: 412 * KB, by: 'u2', at: '2026-12-03', art: 'card', hist: [['Opened by Sunita Pawar, credit officer', '2026-12-10']] },
+  { id: 'd2', name: 'Aadhaar front and back.pdf', cat: 'c-id', size: 1.1 * MB, by: 'u2', at: '2026-12-03', hist: [] },
+  { id: 'd3', name: 'Electricity bill November.pdf', cat: 'c-addr', size: 640 * KB, by: 'u2', at: '2026-12-05', hist: [] },
+  { id: 'd4', name: 'Salary slips Sep to Nov.pdf', cat: 'c-inc', size: 2.3 * MB, by: 'u1', at: '2026-12-09', hist: [['Opened by Sunita Pawar, credit officer', '2026-12-10']] },
+  { id: 'd5', name: 'Form 16 FY 2025-26.pdf', cat: 'c-inc', size: 880 * KB, by: 'u2', at: '2026-12-09', hist: [] },
+  { id: 'd6', name: 'Account opening form signed.pdf', cat: 'c-sign', size: 1.6 * MB, by: 'u2', at: '2026-11-28', hist: [['Renamed by Priya Shah from “scan0042.pdf”', '2026-11-28']] },
+  { id: 'd7', name: 'Branch visit photo.jpg', cat: 'c-photo', size: 1.3 * MB, was: 4.2 * MB, by: 'u2', at: '2026-12-12', art: 'photo', hist: [] },
+  { id: 'd8', name: 'Customer request letter.docx', cat: 'c-other', size: 96 * KB, by: 'u4', at: '2026-12-10', hist: [] },
+  { id: 'd9', name: 'old-cheque.png', cat: 'c-other', size: 220 * KB, by: 'u2', at: '2026-11-21', old: true, hist: [] },
+];
+const BASE = { contacts: 8.1 * MB, deals: 9.6 * MB, tickets: 2.7 * MB, leads: 1.8 * MB, accounts: 0.9 * MB };
+const MODC = { contacts: '#3e6fd8', deals: '#1d9a6c', tickets: '#d9822b', leads: '#8a5cd6', accounts: '#c2477a' };
+const DELETED = [
+  { id: 'x1', name: 'Old PAN scan.pdf', rec: 'Rohan Desai · contact', by: 'u2', size: 0.9 * MB, left: 18 },
+  { id: 'x2', name: 'Quote draft v1.xlsx', rec: 'Q-1042 · quote', by: 'u1', size: 0.5 * MB, left: 25 },
+];
+const BIG = [
+  { name: 'Title deed scan.pdf', rec: 'Home loan, Patil Traders · deal', size: 4.8 * MB, by: 'u1', at: '2026-11-20' },
+  { name: 'Valuation report.pdf', rec: 'Home loan, Iyer & Sons · deal', size: 4.1 * MB, by: 'u3', at: '2026-11-26' },
+  { name: 'Bank statements 12 months.pdf', rec: 'Rohan Desai · contact', size: 3.2 * MB, by: 'u2', at: '2026-12-01' },
+  { name: 'Godown inspection.pdf', rec: 'Car loan, Desai Motors · deal', size: 2.9 * MB, by: 'u1', at: '2026-12-06' },
+];
+const BANKS = [
+  { n: 'Harbor Demo Bank', records: 61 * MB, logs: 22 * MB, allow: 50, live: true },
+  { n: 'Sahyadri Co-operative Bank', records: 34 * MB, logs: 9 * MB, files: 18.4 * MB, allow: 50 },
+  { n: 'Konkan Urban Bank', records: 21 * MB, logs: 5 * MB, files: 6.2 * MB, allow: 50 },
+  { n: 'Test bank 7 (Playwright)', records: 4 * MB, logs: 2 * MB, files: 0.3 * MB, allow: 10, test: true },
+];
+const DB = 512 * MB;
+const SYSTEM = 38 * MB;
+const SAMPLES = [
+  ['Phone photo of a PAN card, 4.2 MB', { name: 'IMG_20261214_PAN.jpg', size: 4.2 * MB }],
+  ['Salary slip, 640 KB', { name: 'Salary slip December.pdf', size: 640 * KB }],
+  ['A 12 MB scan', { name: 'Loan agreement full scan.pdf', size: 12 * MB }],
+  ['A program file', { name: 'statement-viewer.exe', size: 2.1 * MB }],
+];
+
+/* ---------- state ---------- */
+const S = { screen: 'record', as: 'u1', docs: clone(DOCS), cats: clone(CATS), deleted: clone(DELETED), banks: clone(BANKS),
+  set: { maxMB: 5, shrink: true, types: TYPES.map((t) => t.k) }, cat: 'all', up: [], errs: [], open: '', modal: null, undo: null };
+let uid = 0;
+const me = () => USERS[S.as];
+const catOf = (id) => S.cats.find((c) => c.id === id) || S.cats.find((c) => c.fixed);
+const catsFor = (mod) => S.cats.filter((c) => c.mods.includes(mod));
+const docById = (id) => S.docs.find((d) => d.id === id);
+const canOpen = (d) => { const c = catOf(d.cat); return c.open === 'all' || me().role === 'Admin' || d.by === S.as || c.roles.includes(me().role); };
+const canChange = (d) => d.by === S.as || REC.owner === S.as || MANAGERS.includes(me().role);
+const WHY = 'Only the person who added it, the contact’s owner, managers and admins can';
+const whoOpens = (c) => (c.open === 'all' ? 'Everyone who can open the record' : `${listText(c.roles.map((r) => PLURAL[r]))}, and whoever added it`);
+const whoShort = (c) => (c.open === 'all' ? 'Everyone' : listText(c.roles.map((r) => PLURAL[r])));
+const typesText = () => listText(TYPES.filter((t) => S.set.types.includes(t.k)).map((t) => (t.k === 'img' ? 'images' : t.n === 'Text' ? 'text' : t.n)));
+const recBytes = () => S.docs.reduce((a, d) => a + d.size, 0);
+const delBytes = () => S.deleted.reduce((a, d) => a + d.size, 0);
+const upBytes = () => S.up.reduce((a, u) => a + u.size, 0);
+const usedBytes = () => Object.values(BASE).reduce((a, b) => a + b, 0) + recBytes() + delBytes();
+const allowBytes = () => S.banks[0].allow * MB;
+const filesOf = (b) => (b.live ? usedBytes() : b.files);
+
+/* ---------- pictures for the sample files ---------- */
+const ART = {
+  card: '<rect width="440" height="520" fill="#e7ecf6"/><rect x="34" y="150" width="372" height="226" rx="18" fill="#fdfdfd" stroke="#9db0d6" stroke-width="3"/><rect x="34" y="150" width="372" height="46" rx="18" fill="#2f5aa8"/><rect x="34" y="178" width="372" height="18" fill="#2f5aa8"/><text x="58" y="181" font-family="IBM Plex Sans, sans-serif" font-size="20" font-weight="600" fill="#fff">INCOME TAX DEPARTMENT</text><rect x="60" y="222" width="92" height="112" rx="8" fill="#cfd8ea"/><circle cx="106" cy="262" r="22" fill="#aab9d8"/><path d="M70 330c6-30 66-30 72 0" fill="#aab9d8"/><rect x="176" y="228" width="200" height="14" rx="7" fill="#d5dcea"/><rect x="176" y="256" width="150" height="14" rx="7" fill="#d5dcea"/><text x="176" y="312" font-family="IBM Plex Mono, monospace" font-size="26" font-weight="600" fill="#1d3a6e">ABCPJ1234X</text><rect x="176" y="330" width="110" height="10" rx="5" fill="#d5dcea"/>',
+  photo: '<rect width="440" height="520" fill="#cfe0f2"/><circle cx="330" cy="120" r="44" fill="#f4d27a"/><path d="M0 360l110-90 90 70 70-50 170 110v120H0z" fill="#7fa37a"/><rect x="120" y="250" width="200" height="150" fill="#f3efe6" stroke="#b9ad96" stroke-width="3"/><path d="M106 256l114-80 114 80z" fill="#b5523b"/><rect x="200" y="320" width="44" height="80" fill="#8a6a4a"/><rect x="140" y="290" width="40" height="34" fill="#9cc3e6"/><rect x="262" y="290" width="40" height="34" fill="#9cc3e6"/><text x="138" y="372" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#5a4a33">BANK</text>',
+};
+const art = (k, cls = 'art') => `<svg class="${cls}" viewBox="0 0 440 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k]}</svg>`;
+function thumb(d) {
+  const t = typeOf(d.name) || TYPES[5];
+  if (d.url && t.k === 'img') return `<img src="${d.url}" alt="">`;
+  if (d.art) return art(d.art);
+  return `${ic(t.k === 'img' ? 'image' : 'file', 20)}<span class="tag" style="--c:${t.c}">${esc(extOf(d.name).toUpperCase().slice(0, 4) || 'FILE')}</span>`;
+}
+
+/* ---------- record page ---------- */
+const MOCKW = [92, 78, 85, 60, 0, 88, 70, 94, 81, 0, 66, 90, 74, 58];
+const pageMock = (d) => `<div class="page-mock" role="img" aria-label="First page of ${esc(d.name)}"><b>${esc(stemOf(d.name))}</b>${MOCKW.map((w) => (w ? `<i style="width:${w}%"></i>` : '<i class="gap"></i>')).join('')}</div>`;
+
+function catPill(c) {
+  const lk = c.open === 'some';
+  return `<span class="pill${lk ? ' lk' : ''}" title="${lk ? esc('Only ' + whoOpens(c)) : ''}">${lk ? ic('lock', 11) : '<i></i>'}${esc(c.n)}</span>`;
+}
+function catSelect(d, label) {
+  return `<label class="sr" for="cat-${d.id}">${esc(label)}</label><select id="cat-${d.id}" data-cat="${d.id}">${catsFor(REC.mod).map((c) => `<option value="${c.id}"${c.id === d.cat ? ' selected' : ''}>${esc(c.n)}${c.open === 'some' ? ' (restricted)' : ''}</option>`).join('')}</select>`;
+}
+function menu(d) {
+  const ok = canChange(d);
+  const it = (a, icon, t, why) => `<button class="it" role="menuitem" data-a="${a}" data-id="${d.id}"${why ? ' disabled' : ''}>${ic(icon, 16)}<span class="t">${t}${why ? `<small>${esc(why)}</small>` : ''}</span></button>`;
+  return `<div class="pop r anim" role="menu" aria-label="Actions for ${esc(d.name)}">
+    ${d.old ? '' : it('prev', 'eye', 'Preview')}${d.old ? '' : it('dl', 'download', 'Download')}
+    ${d.old ? '' : it('rename', 'edit', 'Rename or change category', ok ? '' : `${WHY} change it.`)}${d.old ? '' : it('replace', 'swap', 'Replace with a new file', ok ? '' : `${WHY} replace it.`)}
+    ${d.old ? '' : '<hr>'}${it('del', 'trash', 'Delete', ok ? '' : `${WHY} delete it.`)}</div>`;
+}
+function docRow(d) {
+  const c = catOf(d.cat);
+  if (!canOpen(d)) {
+    return `<li class="dr locked" data-testid="doc-locked"><span class="th">${ic('lock', 18)}</span><div class="dn"><span class="nm">Restricted document</span><span class="mt">${catPill(c)}<span>Only ${esc(whoShort(c))} can open it</span><span>Added by ${esc(USERS[d.by].n)}, ${fmtD(d.at)}</span></span></div><div class="da"></div></li>`;
+  }
+  if (d.old) {
+    return `<li class="dr old"><span class="th">${ic('file', 20)}</span><div class="dn"><span class="nm">${esc(d.name)}</span><span class="mt"><span>Only the name was kept: added before documents could be stored</span><span>${esc(USERS[d.by].n)}, ${fmtD(d.at)}</span></span></div>
+      <div class="da"><button class="btn sq xs ghost" data-a="dmore" data-id="${d.id}" id="m-${d.id}" aria-haspopup="true" aria-expanded="${S.open === d.id}" aria-label="More for ${esc(d.name)}">${ic('more', 16)}</button>${S.open === d.id ? menu(d) : ''}</div></li>`;
+  }
+  return `<li class="dr${d.fresh ? ' fresh' : ''}${d.popin ? ' popin' : ''}">
+    <button class="th" data-a="prev" data-id="${d.id}" aria-label="Preview ${esc(d.name)}" tabindex="-1">${thumb(d)}</button>
+    <div class="dn"><button class="nm" data-a="prev" data-id="${d.id}" title="${esc(d.name)}">${esc(d.name)}</button>
+      <span class="mt">${d.fresh ? catSelect(d, `Category for ${d.name}`) : catPill(c)}<span>${size(d.size)}${d.was ? ` · shrunk from ${size(d.was)}` : ''}</span><span>${esc(USERS[d.by].n)}, ${fmtD(d.at)}</span></span></div>
+    <div class="da"><button class="btn sq xs ghost hide-s" data-a="dl" data-id="${d.id}" aria-label="Download ${esc(d.name)}" title="Download">${ic('download', 16)}</button><button class="btn sq xs ghost" data-a="dmore" data-id="${d.id}" id="m-${d.id}" aria-haspopup="true" aria-expanded="${S.open === d.id}" aria-label="More for ${esc(d.name)}">${ic('more', 16)}</button>${S.open === d.id ? menu(d) : ''}</div></li>`;
+}
+function upRow(u) {
+  const shr = u.phase === 'shrink';
+  return `<li class="dr" id="up-${u.id}"><span class="th">${thumb(u)}</span><div class="dn"><span class="nm">${esc(u.name)}</span>
+    <div class="bar${shr ? ' shrink' : ''}"><i style="width:${u.p}%"></i></div>
+    <span class="mt"><span class="st">${shr ? `Shrinking the photo: ${size(u.was)} to ${size(u.size)}` : `Uploading ${size(u.size)}, ${Math.round(u.p)}%`}</span></span></div>
+    <div class="da"><button class="btn sq xs ghost" data-a="stopup" data-id="${u.id}" aria-label="Stop adding ${esc(u.name)}" title="Stop">${ic('x', 16)}</button></div></li>`;
+}
+function docsCard() {
+  const docs = S.docs;
+  const used = [...new Set(docs.map((d) => d.cat))];
+  if (S.cat !== 'all' && !used.includes(S.cat)) S.cat = 'all';
+  const shown = S.cat === 'all' ? docs : docs.filter((d) => d.cat === S.cat);
+  const cats = catsFor(REC.mod).filter((c) => used.includes(c.id));
+  return `<section class="card dk" id="docs" aria-labelledby="dk-h" data-testid="record-card-files">
+    <div class="dk-h"><h3 id="dk-h">Documents <small>${docs.length} ${docs.length === 1 ? 'file' : 'files'} · ${size(recBytes())}</small></h3>
+      <button class="btn phone-only" data-a="camera">${ic('camera', 16)} Take photo</button>
+      <button class="btn pri" data-a="pick">${ic('upload', 16)} Add files</button></div>
+    <div class="drop" id="drop" data-a="pick" role="button" tabindex="0" aria-label="Add files: drop them here or choose them">
+      <span class="ico">${ic('upload', 20)}</span><span><b>Drop files here, or <u>choose files</u></b><small>${esc(typesText()[0].toUpperCase() + typesText().slice(1))}<span class="long">, up to ${S.set.maxMB} MB each${S.set.shrink ? '; phone photos are shrunk first' : ''}</span></small></span></div>
+    <div class="try"><span>Try in this design:</span>${SAMPLES.map(([t], i) => `<button class="chip" data-a="sample" data-i="${i}">${ic('plus', 13)} ${esc(t)}</button>`).join('')}</div>
+    ${S.errs.length ? `<div class="errs" role="alert">${S.errs.map((e, i) => `<div class="err">${ic('warn', 16)}<span>${esc(e)}</span><button data-a="dismiss" data-i="${i}" aria-label="Dismiss">${ic('x', 15)}</button></div>`).join('')}</div>` : ''}
+    ${cats.length > 1 ? `<div class="chips cats" role="group" aria-label="Show category"><button class="chip" data-a="cat" data-v="all" aria-pressed="${S.cat === 'all'}">All <small>${docs.length}</small></button>${cats.map((c) => `<button class="chip" data-a="cat" data-v="${c.id}" aria-pressed="${S.cat === c.id}">${c.open === 'some' ? ic('lock', 12) : ''}${esc(c.n)} <small>${docs.filter((d) => d.cat === c.id).length}</small></button>`).join('')}</div>` : ''}
+    ${S.up.length || shown.length ? `<ul class="dl" aria-label="Documents">${S.up.map(upRow).join('')}${shown.map(docRow).join('')}</ul>` : `<div class="empty">${ic('folder', 28)}<b>No documents yet</b><span>Drop files above or choose them.</span></div>`}
+  </section>`;
+}
+function recordPage() {
+  const owner = USERS[REC.owner];
+  return `<div class="ph"><div><button class="btn xs ghost" data-a="noop" style="margin-bottom:6px">${ic('arrowL', 14)} Contacts</button>
+      <div class="rhead"><span class="av big">MJ</span><div><h2>Meera Joshi</h2><p>Proprietor, Patil Traders · Pune Baner · Owner ${esc(owner.n)}</p></div></div></div>
+    <div class="seen"><label class="fl" for="seenas">Seen as</label><select id="seenas">${Object.entries(USERS).map(([k, u]) => `<option value="${k}"${k === S.as ? ' selected' : ''}>${esc(u.n)} · ${esc(u.role)}${k === REC.owner ? ' (owner)' : ''}</option>`).join('')}</select></div></div>
+  <div class="rgrid">
+    <div class="rcol side">
+      <section class="card rcard"><h3>Details</h3><dl class="kv">
+        <dt>Email</dt><dd>meera@patiltraders.example</dd><dt>Phone</dt><dd>+91 90000 41736</dd><dt>Account</dt><dd>Patil Traders</dd>
+        <dt>Branch</dt><dd>Pune Baner</dd><dt>KYC</dt><dd><span class="pill" style="--c:#d9822b"><i></i>Documents in, check pending</span></dd><dt>Customer since</dt><dd>Nov 2026</dd></dl></section>
+      <section class="card rcard notes"><h3>Notes</h3><p>Wants a home loan for the shop’s first floor; sale agreement expected next week.<small>Priya Shah, 11 Dec</small></p><p>Asked for the salary slips again; the September one was cut off.<small>Ravi Kumar, 9 Dec</small></p></section>
+    </div>
+    ${docsCard()}
+  </div>`;
+}
+
+/* ---------- Setup › Documents ---------- */
+function spaceCard() {
+  const used = usedBytes(); const allow = allowBytes(); const pct = Math.round((used / allow) * 100);
+  const parts = [...Object.entries(BASE).map(([k, v]) => [MODS[k], v + (k === REC.mod ? recBytes() : 0), MODC[k]]), ['Deleted, kept 30 days', delBytes(), '#9aa3b6']];
+  return `<section class="card scard"><h3>${ic('database', 18)} File space</h3><p>Every file in the bank counts, deleted ones too until their 30 days are up.</p>
+    <div class="stat">${size(used)} <small>of ${S.banks[0].allow} MB · ${pct}%</small></div>
+    <div class="meter" role="img" aria-label="${size(used)} of ${S.banks[0].allow} MB used">${parts.map(([n, v, c]) => `<i style="--c:${c};width:${(v / allow) * 100}%" title="${esc(n)}: ${size(v)}"></i>`).join('')}</div>
+    <div class="legend">${parts.map(([n, v, c]) => `<span><i style="--c:${c}"></i>${esc(n)} ${size(v)}</span>`).join('')}</div>
+    ${pct >= 80 ? `<div class="probs warn">Nearly full. Uploads stop at ${S.banks[0].allow} MB. Delete large files below or ask the platform owner for more space.</div>` : `<p class="hint">${size(allow - used)} left. The platform owner sets the bank’s space; ask them for more.</p>`}</section>`;
+}
+function limitsCard() {
+  return `<section class="card scard"><h3>${ic('shield', 18)} Limits</h3><p>What people may attach. Files are checked by what they contain, not by their name.</p>
+    <div class="f"><label class="fl" for="maxmb">Largest file</label><select id="maxmb" data-set="maxMB">${[1, 2, 5, 10].map((n) => `<option value="${n}"${n === S.set.maxMB ? ' selected' : ''}>${n} MB</option>`).join('')}</select><span class="hint">Up to 10 MB, the platform’s limit.</span></div>
+    <label class="chk"><input type="checkbox" id="shrink" data-set="shrink"${S.set.shrink ? ' checked' : ''}><span>Shrink phone photos before they upload<small>Photos are resized to 2,000 pixels on the long side in the person’s browser, usually to about a third of the size. Text on a PAN card stays readable.</small></span></label>
+    <div class="f"><span class="fl" id="types-l">File types allowed</span><div class="chips" role="group" aria-labelledby="types-l">${TYPES.map((t) => `<button class="chip" data-a="type" data-v="${t.k}" aria-pressed="${S.set.types.includes(t.k)}">${esc(t.n)}${t.sub ? ` <small class="muted">${esc(t.sub)}</small>` : ''}</button>`).join('')}</div>
+      <span class="hint">Programs, scripts, zip files and older Office files that can carry macros are never allowed.</span></div></section>`;
+}
+function catsCard() {
+  const n = (c) => c.count + S.docs.filter((d) => d.cat === c.id).length;
+  return `<section class="card scard"><div class="scard-h"><div><h3>${ic('folder', 18)} Categories</h3><p>Every document goes into one. A restricted category opens only for the roles you pick and the person who added the file; others see a locked row.</p></div><button class="btn" data-a="newcat">${ic('plus', 16)} Add category</button></div>
+    <div class="tw"><table class="stack"><thead><tr><th>Category</th><th>Used on</th><th>Who can open</th><th class="num">Files</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+    ${S.cats.map((c) => `<tr><td><div class="tt">${c.open === 'some' ? `<span class="pill lk" style="margin-right:6px">${ic('lock', 11)}Restricted</span>` : ''}${esc(c.n)}${c.hint ? `<small>${esc(c.hint)}</small>` : ''}</div></td>
+      <td>${c.mods.length === ALL.length ? 'Every module' : esc(c.mods.map((m) => MODS[m]).join(', '))}</td>
+      <td>${esc(c.open === 'all' ? 'Everyone who can open the record' : whoShort(c)[0].toUpperCase() + whoShort(c).slice(1))}</td>
+      <td class="num">${n(c)}</td>
+      <td><div class="ra"><button class="btn sq xs ghost" data-a="editcat" data-id="${c.id}" aria-label="Edit ${esc(c.n)}" title="Edit">${ic('edit', 14)}</button>${c.fixed ? '' : `<button class="btn sq xs ghost danger" data-a="delcat" data-id="${c.id}" aria-label="Delete ${esc(c.n)}" title="Delete">${ic('trash', 14)}</button>`}</div></td></tr>`).join('')}
+    </tbody></table></div></section>`;
+}
+function bigCard() {
+  const rows = [...BIG, ...S.docs.filter((d) => !d.old).map((d) => ({ name: d.name, rec: `${REC.name} · contact`, size: d.size, by: d.by, at: d.at }))].sort((a, b) => b.size - a.size).slice(0, 5);
+  return `<section class="card scard"><h3>${ic('file', 18)} Largest files</h3><p>The quickest way to free space.</p>
+    <div class="tw"><table class="stack"><thead><tr><th>File</th><th>Record</th><th class="num">Size</th><th>Added</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td class="tt">${esc(r.name)}</td><td>${esc(r.rec)}</td><td class="num">${size(r.size)}</td><td>${esc(USERS[r.by].n)}, ${fmtD(r.at)}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
+function delCard() {
+  return `<section class="card scard"><h3>${ic('restore', 18)} Recently deleted</h3><p>Kept 30 days, then removed and their space freed. These move to the recycle bin when it is built.</p>
+    ${S.deleted.length ? `<div class="tw"><table class="stack"><thead><tr><th>File</th><th>Record</th><th class="num">Size</th><th>Days left</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+    ${S.deleted.map((r) => `<tr><td class="tt">${esc(r.name)}<small>Deleted by ${esc(USERS[r.by].n)}</small></td><td>${esc(r.rec)}</td><td class="num">${size(r.size)}</td><td>${r.left}</td><td><div class="ra"><button class="btn xs" data-a="restore" data-id="${r.id}">${ic('restore', 14)} Restore</button></div></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">${ic('check', 22)}<span>Nothing deleted in the last 30 days.</span></div>`}</section>`;
+}
+function setupPage() {
+  return `<div class="ph"><div><div class="eyebrow"><i></i>Setup</div><h2>Documents</h2><p>Files people attach to records: how big they can be, which kinds, who can open each category, and how much of the bank’s space they use.</p></div></div>
+    <div class="sgrid">${spaceCard()}${limitsCard()}</div>${catsCard()}<div class="sgrid" style="margin-top:14px">${bigCard()}${delCard()}</div>`;
+}
+
+/* ---------- platform console ---------- */
+function platformPage() {
+  const banks = S.banks;
+  const rec = banks.reduce((a, b) => a + b.records, 0); const files = banks.reduce((a, b) => a + filesOf(b), 0); const logs = banks.reduce((a, b) => a + b.logs, 0);
+  const used = rec + files + logs + SYSTEM; const pct = Math.round((used / DB) * 100);
+  const worst = rec + logs + SYSTEM + banks.reduce((a, b) => a + b.allow * MB, 0);
+  const parts = [['Records', rec, '#3e6fd8'], ['Files', files, '#7a4cc2'], ['Logs', logs, '#d9822b'], ['Indexes and system', SYSTEM, '#9aa3b6']];
+  return `<div class="ph"><div><div class="eyebrow"><i></i>Platform console</div><h2>Storage</h2><p>The free database holds 512 MB for every bank together. Files grow fastest, so each bank gets its own file space.</p></div></div>
+    <section class="card scard" style="margin-bottom:14px"><h3>${ic('database', 18)} Database</h3>
+      <div class="stat">${size(used)} <small>of 512 MB · ${pct}%</small></div>
+      <div class="meter" role="img" aria-label="${size(used)} of 512 MB used">${parts.map(([n, v, c]) => `<i style="--c:${c};width:${(v / DB) * 100}%" title="${esc(n)}: ${size(v)}"></i>`).join('')}</div>
+      <div class="legend">${parts.map(([n, v, c]) => `<span><i style="--c:${c}"></i>${esc(n)} ${size(v)}</span>`).join('')}</div>
+      <div class="probs ${worst > DB * 0.8 ? 'warn' : 'ok'}">${worst > DB * 0.8 ? ic('warn', 16) : ic('check', 16)}<span>If every bank filled its file space, the database would hold ${size(worst)} (${Math.round((worst / DB) * 100)}%).${worst > DB * 0.8 ? ' That is past the 80% warning; lower an allowance or clear test banks.' : ''}</span></div></section>
+    <section class="card scard"><h3>${ic('building', 18)} File space per bank</h3><p>Uploads stop when a bank reaches its space; its admins see the same figure in Setup › Documents.</p>
+    <div class="tw"><table class="stack"><thead><tr><th>Bank</th><th>Files</th><th class="num">Records</th><th class="num">Logs</th><th>File space</th></tr></thead><tbody>
+    ${banks.map((b, i) => { const f = filesOf(b); const p = f / (b.allow * MB); return `<tr><td class="tt">${esc(b.n)}${b.test ? '<small>Test bank, cleared by Reset data</small>' : ''}</td>
+      <td><span class="cbar${p >= 0.8 ? ' warn' : ''}"><i style="width:${Math.min(100, p * 100)}%"></i></span>${size(f)} of ${b.allow} MB</td>
+      <td class="num">${size(b.records)}</td><td class="num">${size(b.logs)}</td>
+      <td><label class="sr" for="allow-${i}">File space for ${esc(b.n)}</label><select id="allow-${i}" data-allow="${i}">${[10, 25, 50, 100, 200].map((n) => `<option value="${n}"${n === b.allow ? ' selected' : ''}>${n} MB</option>`).join('')}</select></td></tr>`; }).join('')}
+    </tbody></table></div></section>`;
+}
+
+/* ---------- decisions ---------- */
+const DEC = [
+  ['Where files are kept', 'In the same free Neon database as the records, in their own table, so there is no new service and deleting or resetting a bank removes its files too. Each file is checked by its first bytes (as logos are today) and sent only to signed-in people allowed to open it.', 'Keep them in the database.'],
+  ['How much space', 'The database holds 512 MB for all banks together. The platform owner sets each bank’s file space; the bank’s admins can lower the largest file size. When the space is full, uploads stop with a clear message, and the console warns at 80%.', '50 MB per bank and 5 MB per file to start; test banks 10 MB.'],
+  ['Phone photos', 'Phone photos are 3 to 6 MB. With shrinking on, the browser resizes them to 2,000 pixels before uploading, usually to about a third of the size and still sharp enough to read a PAN card. On a phone, Take photo opens the camera.', 'On for every bank; admins can turn it off.'],
+  ['Which file types', 'PDF, JPG, PNG, WebP, Word (.docx), Excel (.xlsx), CSV and text. No programs, scripts, zip files or older Office files that can carry macros. Images and PDFs open in a preview; the rest download.', 'Those eight; admins can switch any of them off.'],
+  ['Who can open a document', 'Anyone who can open the record sees its documents. Admins can limit a category to chosen roles; others see a locked row with the category but not the file name, so nobody uploads it twice. The person who added a file can always open it. Opening a restricted file is written to its history and the audit log.', 'Restrict Identity proof, Address proof and Income proof to start.'],
+  ['Who can change or delete', 'The person who added it, the record’s owner, managers and admins can rename, change the category, replace or delete. Replace keeps one file, not versions, and notes the change in its history. Deleted files wait 30 days in Setup › Documents, where an admin can restore them.', 'As described; no versions, to save space.'],
+  ['Where the Documents card shows', 'The Documents card already in Customise page layout becomes live on Leads, Contacts, Accounts, Deals, Tickets, Quotes, Products and Campaigns. Ticket attachments move to the same storage. A document belongs to one record: an account does not collect its contacts’ files.', 'Every module with a record page; tickets included.'],
+  ['Files added before this', 'Tickets and contacts already keep attachment names without the file itself. Those rows stay, marked “Only the name was kept”, and can be deleted. The demo bank gets a few tiny sample files so testers have something to open.', 'Keep the old names, marked; add tiny sample files to the demo bank without changing the seed’s random order.'],
+];
+function decidePage() {
+  const how = [
+    ['upload', 'Add files on any record', 'Drop files on the Documents card, choose them, or take a photo on a phone. Each file goes into a category, guessed from its name and easy to change.'],
+    ['lock', 'Restricted categories', 'Identity, address and income proof can be limited to chosen roles. Others see that a document exists, not what it is.'],
+    ['eye', 'Preview and history', 'Images and PDFs open in place, with who added, renamed, replaced or opened each one.'],
+    ['database', 'Space that cannot run out', 'Limits per file and per bank, photo shrinking, the largest and recently deleted files in Setup, and every bank’s space in the platform console.'],
+  ];
+  return `<div class="ph"><div><h2>How documents work</h2><p>Files attached to records, stored in the bank’s own part of the database, opened only by the people allowed to see them, and kept within a space the platform owner sets.</p></div></div>
+    <div class="how">${how.map(([i, t, p]) => `<div class="card"><h4>${ic(i, 18)}${t}</h4><p>${p}</p></div>`).join('')}</div>
+    <section><div class="sech"><h3>Your decisions</h3><p>What I need from you before building. My recommendation is under each.</p></div>
+    <div class="dec">${DEC.map(([b, p, r], i) => `<div class="card dc"><span class="n">${i + 1}</span><div><b>${b}</b><p>${p}</p><div class="rec">${ic('check', 14)}<span>${r}</span></div></div></div>`).join('')}</div></section>`;
+}
+
+/* ---------- dialogs ---------- */
+function previewDlg(d) {
+  const list = (S.cat === 'all' ? S.docs : S.docs.filter((x) => x.cat === S.cat)).filter((x) => canOpen(x) && !x.old);
+  const i = list.indexOf(d); const t = typeOf(d.name) || TYPES[5]; const c = catOf(d.cat); const ok = canChange(d);
+  let view;
+  if (d.url && t.k === 'img') view = `<img src="${d.url}" alt="${esc(d.name)}">`;
+  else if (d.art) view = art(d.art);
+  else if (t.k === 'pdf') view = pageMock(d);
+  else if (t.k === 'img') view = `<div class="locknote">${ic('image', 40)}<b>${esc(d.name)}</b><span>The picture shows here once it is stored.</span></div>`;
+  else view = `<div class="locknote">${ic('file', 40)}<b>${esc(t.n)} files can’t be shown here</b><span>Download it to open it in ${t.k === 'doc' ? 'Word' : t.k === 'xls' ? 'Excel' : 'another app'}.</span><button class="btn" data-a="dl" data-id="${d.id}">${ic('download', 16)} Download</button></div>`;
+  const hist = [[`Added by ${USERS[d.by].n}${d.was ? `, shrunk from ${size(d.was)}` : ''}`, d.at], ...d.hist].slice().reverse();
+  return `<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="pv-name">
+    <div class="pv-h"><b id="pv-name">${esc(d.name)}</b><button class="btn sq ghost" data-a="close" id="pv-close" aria-label="Close preview">${ic('x', 18)}</button></div>
+    <div class="pv-b"><div class="pv-view">${view}</div>
+      <div class="pv-side"><dl class="kv"><dt>Category</dt><dd>${catPill(c)}</dd><dt>Size</dt><dd>${size(d.size)}</dd><dt>Type</dt><dd>${esc(t.n)}</dd><dt>Added</dt><dd>${esc(USERS[d.by].n)}, ${fmtD(d.at)}</dd><dt>Who can open</dt><dd>${esc(whoOpens(c)[0].toUpperCase() + whoOpens(c).slice(1))}</dd></dl>
+        ${c.open === 'some' ? `<div class="note" style="margin:0">${ic('lock', 16)}<span>Restricted. Each time someone other than ${esc(USERS[d.by].n)} opens it, it is written below and in the audit log.</span></div>` : ''}
+        <div><div class="lab" style="margin-bottom:8px">History</div><ul class="hist">${hist.map(([w, at]) => `<li><span>${esc(w)}<small>${fmtD(at)}</small></span></li>`).join('')}</ul></div></div></div>
+    <div class="pv-f"><button class="btn sq" data-a="pvgo" data-d="-1" aria-label="Previous document"${i <= 0 ? ' disabled' : ''}>${ic('chevL', 18)}</button><button class="btn sq" data-a="pvgo" data-d="1" aria-label="Next document"${i >= list.length - 1 ? ' disabled' : ''}>${ic('chevR', 18)}</button><span class="hint">${i + 1} of ${list.length}</span><span class="sp"></span>
+      ${ok ? `<button class="btn ghost danger" data-a="del" data-id="${d.id}">${ic('trash', 16)} Delete</button><button class="btn" data-a="replace" data-id="${d.id}">${ic('swap', 16)} Replace</button>` : ''}<button class="btn pri" data-a="dl" data-id="${d.id}">${ic('download', 16)} Download</button></div></div>`;
+}
+function renameDlg(d) {
+  const m = S.modal;
+  return `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rn-h"><h3 id="rn-h">Rename or change category</h3><p>${esc(REC.name)} · ${esc(d.name)}</p>
+    <div class="f"><label class="fl" for="rn-name">Name</label><div class="sfx"><input id="rn-name" type="text" maxlength="120" value="${esc(m.name)}"><span>.${esc(extOf(d.name))}</span></div>${m.err ? `<span class="lmsg bad">${esc(m.err)}</span>` : ''}</div>
+    <div class="f"><label class="fl" for="rn-cat">Category</label><select id="rn-cat">${catsFor(REC.mod).map((c) => `<option value="${c.id}"${c.id === m.cat ? ' selected' : ''}>${esc(c.n)}${c.open === 'some' ? ' (restricted)' : ''}</option>`).join('')}</select><span class="hint">Who can open it: ${esc(whoOpens(catOf(m.cat)))}.</span></div>
+    <div class="dact"><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="dorename">Save</button></div></div>`;
+}
+function delDlg(d) {
+  return `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dl-h" aria-describedby="dl-p"><h3 id="dl-h">Delete “${esc(d.name)}”?</h3>
+    <p id="dl-p">${d.old ? 'Only its name is stored, so nothing else is lost.' : `It disappears from ${esc(REC.name)} for everyone. An admin can restore it from Setup › Documents for 30 days; after that its ${size(d.size)} is freed.`}</p>
+    <div class="dact"><button class="btn" data-a="close" id="dl-keep">Keep it</button><button class="btn red" data-a="dodel" data-id="${d.id}">${ic('trash', 16)} Delete</button></div></div>`;
+}
+function catDlg() {
+  const m = S.modal; const d = m.draft;
+  return `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ct-h"><h3 id="ct-h">${m.id ? `Edit “${esc(catOf(m.id).n)}”` : 'New category'}</h3><p>Documents of this kind, where they can be added, and who can open them.</p>
+    <div class="f"><label class="fl" for="ct-name">Name</label><input id="ct-name" type="text" maxlength="40" value="${esc(d.n)}" placeholder="For example, Collateral papers"></div>
+    <div class="f"><label class="fl" for="ct-hint">Examples <small>optional, shown when picking a category</small></label><input id="ct-hint" type="text" maxlength="80" value="${esc(d.hint)}"></div>
+    <div class="f"><span class="fl" id="ct-mods">Used on</span><div class="chips" role="group" aria-labelledby="ct-mods">${ALL.map((k) => `<button class="chip" data-a="ctmod" data-v="${k}" aria-pressed="${d.mods.includes(k)}">${MODS[k]}</button>`).join('')}</div></div>
+    <div class="f"><span class="fl">Who can open its files</span>
+      <label class="opt"><input type="radio" name="ct-open" value="all" data-ct="open"${d.open === 'all' ? ' checked' : ''}><span><b>Everyone who can open the record</b><small>Like any other part of the record.</small></span></label>
+      <label class="opt"><input type="radio" name="ct-open" value="some" data-ct="open"${d.open === 'some' ? ' checked' : ''}${d.fixed ? ' disabled' : ''}><span><b>Only chosen roles</b><small>${d.fixed ? '“Other” stays open to everyone, so every file has a home.' : 'And whoever added the file. Others see a locked row.'}</small></span></label>
+      ${d.open === 'some' ? `<div class="chips shr" role="group" aria-label="Roles that can open">${ROLES.map((r) => `<button class="chip" data-a="ctrole" data-v="${r}" aria-pressed="${d.roles.includes(r) || r === 'Admin'}"${r === 'Admin' ? ' disabled title="Admins can always open them"' : ''}>${esc(r)}</button>`).join('')}</div>` : ''}</div>
+    ${m.errs?.length ? `<div class="probs bad" role="alert"><b>Before saving</b><ul>${m.errs.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
+    <div class="dact"><button class="btn" data-a="close">Cancel</button><button class="btn pri" data-a="savecat">${m.id ? 'Save' : 'Add category'}</button></div></div>`;
+}
+function delCatDlg(c) {
+  const n = c.count + S.docs.filter((d) => d.cat === c.id).length;
+  return `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dc-h"><h3 id="dc-h">Delete “${esc(c.n)}”?</h3><p>Its ${n} ${n === 1 ? 'file moves' : 'files move'} to Other${c.open === 'some' ? ', which everyone who can open the record can see' : ''}. No file is deleted.</p>
+    <div class="dact"><button class="btn" data-a="close">Keep it</button><button class="btn red" data-a="dodelcat" data-id="${c.id}">Delete category</button></div></div>`;
+}
+function modal() {
+  const m = S.modal; if (!m) return '';
+  const body = m.k === 'prev' ? previewDlg(docById(m.id)) : m.k === 'rename' ? renameDlg(docById(m.id)) : m.k === 'del' ? delDlg(docById(m.id)) : m.k === 'cat' ? catDlg() : delCatDlg(catOf(m.id));
+  return `<div class="modal" data-a="scrim">${body}</div>`;
+}
+
+/* ---------- render ---------- */
+const SCREENS = [['record', 'Record page'], ['setup', 'Setup › Documents'], ['platform', 'Platform console'], ['decide', 'Your decisions']];
+const CRUMB = { record: ['Contacts', 'Meera Joshi'], setup: ['Setup', 'Documents'], platform: ['Platform console', 'Storage'], decide: ['Documents', 'Decisions'] };
+const isDark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+function render() {
+  const a = document.activeElement; const fid = a && a.id; let sel = null;
+  try { sel = a.selectionStart; } catch (e) { sel = null; }
+  $('screens').innerHTML = SCREENS.map(([k, n]) => `<button aria-pressed="${S.screen === k}" data-s="${k}">${n}</button>`).join('');
+  const on = (k) => (S.screen === k ? 'on' : '');
+  $('rail').innerHTML = `<span class="logo">H</span><span class="dim" aria-hidden="true">${ic('dashboard', 18)}</span><button data-s="record" class="${on('record')}" aria-label="Contacts" title="Contacts">${ic('users', 18)}</button><span class="dim" aria-hidden="true">${ic('deal', 18)}</span><span class="dim" aria-hidden="true">${ic('ticket', 18)}</span><button data-s="setup" class="${on('setup')}" aria-label="Setup" title="Setup">${ic('gear', 18)}</button><button data-s="platform" class="${on('platform')}" aria-label="Platform console" title="Platform console">${ic('database', 18)}</button>`;
+  $('crumb').innerHTML = CRUMB[S.screen].map((x, i, c) => (i === c.length - 1 ? `<b>${esc(x)}</b>` : `<span>${esc(x)}</span><span>›</span>`)).join('');
+  const who = S.screen === 'record' ? me() : S.screen === 'platform' ? { ini: 'PO', n: 'Platform owner', role: 'Harbor CRM', br: '' } : USERS.u5;
+  $('me').innerHTML = `<span class="av" style="width:26px;height:26px;font-size:10px">${who.ini}</span><span>${esc(who.n)} · ${esc(who.role)}${who.br ? `, ${esc(who.br)}` : ''}</span>`;
+  $('page').innerHTML = { record: recordPage, setup: setupPage, platform: platformPage, decide: decidePage }[S.screen]();
+  $('modal').innerHTML = modal();
+  $('themeBtn').setAttribute('aria-pressed', String(isDark()));
+  if (fid) { const el = $(fid); if (el && el !== a) { el.focus({ preventScroll: true }); try { if (sel != null) el.setSelectionRange(sel, sel); } catch (e) { /* not a text field */ } } }
+}
+function go(screen) { S.screen = screen; S.open = ''; S.errs = []; S.docs.forEach((d) => delete d.fresh); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+let tt;
+function toast(msg, undo) {
+  const t = $('toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-a="undo">Undo</button>' : ''}`; t.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), undo ? 6000 : 3200);
+}
+let ret = null;
+function openModal(m, focusId) { const ae = document.activeElement; ret = ae?.id || ae?.closest?.('.da')?.querySelector('[id^="m-"]')?.id || null; S.open = ''; S.modal = m; render(); ($(focusId) || document.querySelector('.dlg button'))?.focus(); }
+function closeModal() { S.modal = null; render(); if (ret) $(ret)?.focus(); }
+
+/* ---------- adding files ---------- */
+function guess(n, t) {
+  const s = n.toLowerCase(); let id = 'c-other';
+  if (/pan|aadha?r|passport|voter|licen[cs]e/.test(s)) id = 'c-id';
+  else if (/bill|rent|address/.test(s)) id = 'c-addr';
+  else if (/salary|form ?16|itr|statement|payslip/.test(s)) id = 'c-inc';
+  else if (/deed|property|valuation|sale agreement/.test(s)) id = 'c-prop';
+  else if (/sanction/.test(s)) id = 'c-sanc';
+  else if (/form|signed|application/.test(s)) id = 'c-sign';
+  else if (t.k === 'img') id = 'c-photo';
+  return catsFor(REC.mod).some((c) => c.id === id) ? id : 'c-other';
+}
+function check(f) {
+  const t = typeOf(f.name);
+  if (!t || !S.set.types.includes(t.k)) return { err: `“${f.name}” can’t be added. ${typesText()[0].toUpperCase() + typesText().slice(1)} only.` };
+  let sz = f.size; let was = null;
+  if (t.k === 'img' && S.set.shrink && f.size > 600 * KB) { was = f.size; sz = Math.max(280 * KB, Math.round(f.size * 0.31)); }
+  if (sz > S.set.maxMB * MB) return { err: `“${f.name}” is ${size(sz)}; files can be up to ${S.set.maxMB} MB.${t.k === 'pdf' ? ' Scan in black and white, or split it into parts.' : ''}` };
+  return { t, sz, was };
+}
+function addFiles(files) {
+  S.errs = []; let room = allowBytes() - usedBytes() - upBytes();
+  for (const f of files) {
+    const r = check(f);
+    if (r.err) { S.errs.push(r.err); continue; }
+    if (r.sz > room) { S.errs.push(`No room for “${f.name}” (${size(r.sz)}): the bank has ${size(Math.max(0, room))} of file space left. An admin can free space in Setup › Documents.`); continue; }
+    room -= r.sz;
+    S.up.push({ id: 'u' + ++uid, name: f.name, size: r.sz, was: r.was, url: f.url, cat: guess(f.name, r.t), p: 0, phase: r.was ? 'shrink' : 'up' });
+  }
+  if (S.screen !== 'record') S.screen = 'record';
+  render(); run();
+}
+let timer = null;
+function run() {
+  if (timer || !S.up.length) return;
+  timer = setInterval(() => {
+    const done = [];
+    for (const u of S.up) {
+      u.p = Math.min(100, u.p + (u.phase === 'shrink' ? 22 : 6 + Math.random() * 10));
+      if (u.p >= 100) { if (u.phase === 'shrink') { u.phase = 'up'; u.p = 0; } else done.push(u); }
+      const row = $(`up-${u.id}`);
+      if (row) { row.querySelector('.bar i').style.width = `${u.p}%`; row.querySelector('.bar').classList.toggle('shrink', u.phase === 'shrink'); row.querySelector('.st').textContent = u.phase === 'shrink' ? `Shrinking the photo: ${size(u.was)} to ${size(u.size)}` : `Uploading ${size(u.size)}, ${Math.round(u.p)}%`; }
+    }
+    if (done.length) {
+      for (const u of done) { S.up.splice(S.up.indexOf(u), 1); S.docs.unshift({ id: 'n' + ++uid, name: u.name, cat: u.cat, size: u.size, was: u.was || undefined, url: u.url, by: S.as, at: TODAY, hist: [], fresh: true, popin: true }); }
+      if (S.cat !== 'all') S.cat = 'all';
+      render(); S.docs.forEach((d) => delete d.popin);
+      toast(done.length === 1 ? `Added “${done[0].name}”. Check its category.` : `Added ${done.length} files. Check their categories.`);
+    }
+    if (!S.up.length) { clearInterval(timer); timer = null; }
+  }, 110);
+}
+const fromList = (list) => [...list].map((f) => ({ name: f.name, size: f.size, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : undefined }));
+
+/* ---------- actions ---------- */
+function act(a, ds, el) {
+  switch (a) {
+    case 'theme': { document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; render(); return; }
+    case 'noop': toast('In the app this goes back to the Contacts list.'); return;
+    case 'pick': $('fpick').click(); return;
+    case 'camera': $('cpick').click(); return;
+    case 'sample': addFiles([SAMPLES[+ds.i][1]]); return;
+    case 'dismiss': S.errs.splice(+ds.i, 1); render(); return;
+    case 'stopup': { const i = S.up.findIndex((u) => u.id === ds.id); if (i >= 0) S.up.splice(i, 1); render(); toast('Stopped. Nothing was added.'); return; }
+    case 'cat': S.cat = ds.v; render(); return;
+    case 'dmore': S.open = S.open === ds.id ? '' : ds.id; render(); return;
+    case 'prev': { const d = docById(ds.id); logOpen(d); openModal({ k: 'prev', id: ds.id }, 'pv-close'); return; }
+    case 'pvgo': { const d = docById(S.modal.id); const list = (S.cat === 'all' ? S.docs : S.docs.filter((x) => x.cat === S.cat)).filter((x) => canOpen(x) && !x.old); const n = list[list.indexOf(d) + +ds.d]; if (n) { logOpen(n); S.modal.id = n.id; render(); } return; }
+    case 'dl': { const d = docById(ds.id); S.open = ''; logOpen(d); render(); toast(`In the app this downloads “${d.name}”`); return; }
+    case 'rename': { const d = docById(ds.id); openModal({ k: 'rename', id: d.id, name: stemOf(d.name), cat: d.cat }, 'rn-name'); return; }
+    case 'dorename': {
+      const m = S.modal; const d = docById(m.id); const nm = $('rn-name').value.trim();
+      if (!nm) { m.err = 'Give the file a name.'; render(); return; }
+      if (/[\\/:*?"<>|]/.test(nm)) { m.err = 'A name can’t contain \\ / : * ? " < > |'; render(); return; }
+      const full = `${nm}.${extOf(d.name)}`; const notes = [];
+      if (full !== d.name) notes.push(`Renamed by ${me().n} from “${d.name}”`);
+      if (m.cat !== d.cat) notes.push(`Moved to ${catOf(m.cat).n} by ${me().n}`);
+      notes.forEach((n) => d.hist.push([n, TODAY])); d.name = full; d.cat = m.cat; d.fresh = false;
+      closeModal(); if (notes.length) toast('Saved'); return;
+    }
+    case 'replace': S.replacing = ds.id; S.open = ''; $('rpick').click(); return;
+    case 'del': openModal({ k: 'del', id: ds.id }, 'dl-keep'); return;
+    case 'dodel': {
+      const d = docById(ds.id); const i = S.docs.indexOf(d); S.docs.splice(i, 1);
+      const x = d.old ? null : { id: 'x' + ++uid, name: d.name, rec: `${REC.name} · contact`, by: S.as, size: d.size, left: 30 };
+      if (x) S.deleted.unshift(x);
+      S.undo = { d, i, x }; S.modal = null; render(); toast(`Deleted “${d.name}”`, true); return;
+    }
+    case 'undo': { const u = S.undo; if (!u) return; S.docs.splice(u.i, 0, u.d); if (u.x) S.deleted.splice(S.deleted.indexOf(u.x), 1); S.undo = null; $('toast').classList.remove('on'); render(); return; }
+    case 'close': closeModal(); return;
+    case 'scrim': if (el === document.querySelector('.modal')) closeModal(); return;
+    case 'type': { const t = S.set.types; const i = t.indexOf(ds.v); if (i >= 0) { if (t.length === 1) { toast('Keep at least one file type.'); return; } t.splice(i, 1); } else t.push(ds.v); render(); return; }
+    case 'restore': { const i = S.deleted.findIndex((r) => r.id === ds.id); const r = S.deleted.splice(i, 1)[0]; render(); toast(`Restored “${r.name}” to ${r.rec.split(' · ')[0]}`); return; }
+    case 'newcat': openModal({ k: 'cat', id: null, draft: { n: '', hint: '', mods: [...ALL], open: 'all', roles: [] } }, 'ct-name'); return;
+    case 'editcat': openModal({ k: 'cat', id: ds.id, draft: clone(catOf(ds.id)) }, 'ct-name'); return;
+    case 'ctmod': { const m = S.modal.draft.mods; const i = m.indexOf(ds.v); if (i >= 0) m.splice(i, 1); else m.push(ds.v); render(); return; }
+    case 'ctrole': { const r = S.modal.draft.roles; const i = r.indexOf(ds.v); if (i >= 0) r.splice(i, 1); else r.push(ds.v); render(); return; }
+    case 'savecat': {
+      const m = S.modal; const d = m.draft; d.n = d.n.trim(); const errs = [];
+      if (!d.n) errs.push('Give the category a name.');
+      else if (S.cats.some((c) => c.id !== m.id && c.n.toLowerCase() === d.n.toLowerCase())) errs.push(`There is already a category called “${d.n}”.`);
+      if (!d.mods.length) errs.push('Pick at least one module.');
+      if (d.open === 'some' && !d.roles.filter((r) => r !== 'Admin').length) errs.push('Pick at least one role besides admins, or open it to everyone.');
+      if (errs.length) { m.errs = errs; render(); return; }
+      if (d.open === 'some' && !d.roles.includes('Admin')) d.roles.unshift('Admin');
+      if (d.open === 'all') d.roles = [];
+      if (m.id) Object.assign(catOf(m.id), d); else S.cats.splice(S.cats.length - 1, 0, { ...d, id: 'c' + ++uid, count: 0 });
+      closeModal(); toast(m.id ? `Saved “${d.n}”` : `Added “${d.n}”`); return;
+    }
+    case 'delcat': openModal({ k: 'delcat', id: ds.id }); return;
+    case 'dodelcat': { const c = catOf(ds.id); S.cats.splice(S.cats.indexOf(c), 1); const o = S.cats.find((x) => x.fixed); o.count += c.count; S.docs.forEach((d) => { if (d.cat === c.id) d.cat = o.id; }); closeModal(); toast(`Deleted “${c.n}”; its files are now in Other`); return; }
+  }
+}
+function logOpen(d) {
+  const c = catOf(d.cat);
+  if (c.open !== 'some' || d.by === S.as) return;
+  const w = `Opened by ${me().n}, ${me().role.toLowerCase()}`;
+  if (!d.hist.some(([x, at]) => x === w && at === TODAY)) d.hist.push([w, TODAY]);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a],[data-s]');
+  if (!b || b.disabled) { if (S.open && !e.target.closest('.pop')) { S.open = ''; render(); } return; }
+  if (b.dataset.s) { go(b.dataset.s); return; }
+  if (b.dataset.a === 'scrim' && e.target !== b) return;
+  if (S.open && b.dataset.a !== 'dmore' && !b.closest('.pop')) S.open = '';
+  e.preventDefault();
+  act(b.dataset.a, b.dataset, e.target);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (S.modal) { closeModal(); return; }
+    if (S.open) { const id = 'm-' + S.open; S.open = ''; render(); $(id)?.focus(); }
+    return;
+  }
+  if (S.modal?.k === 'prev' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { act('pvgo', { d: e.key === 'ArrowLeft' ? '-1' : '1' }); return; }
+  if (e.key === 'Enter' && e.target.id === 'rn-name') { e.preventDefault(); act('dorename', {}); return; }
+  if (e.key === 'Enter' && (e.target.id === 'ct-name' || e.target.id === 'ct-hint')) { e.preventDefault(); act('savecat', {}); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop') { e.preventDefault(); $('fpick').click(); }
+  if (e.key === 'Tab' && S.modal) {
+    const f = [...document.querySelectorAll('.dlg button:not([disabled]), .dlg input:not([disabled]), .dlg select')];
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'rn-name') { S.modal.name = el.value; return; }
+  if (el.id === 'ct-name') { S.modal.draft.n = el.value; return; }
+  if (el.id === 'ct-hint') { S.modal.draft.hint = el.value; }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.id === 'seenas') { S.as = el.value; S.open = ''; render(); toast(`Seen as ${me().n}, ${me().role.toLowerCase()}`); return; }
+  if (el.dataset.cat) { const d = docById(el.dataset.cat); d.cat = el.value; render(); return; }
+  if (el.id === 'rn-cat') { S.modal.cat = el.value; render(); return; }
+  if (el.dataset.ct) { S.modal.draft.open = el.value; if (el.value === 'some' && !S.modal.draft.roles.length) S.modal.draft.roles = ['Admin']; render(); return; }
+  if (el.dataset.set === 'maxMB') { S.set.maxMB = +el.value; render(); return; }
+  if (el.dataset.set === 'shrink') { S.set.shrink = el.checked; render(); return; }
+  if (el.dataset.allow) {
+    const b = S.banks[+el.dataset.allow]; const v = +el.value;
+    if (filesOf(b) > v * MB) { el.value = String(b.allow); toast(`${b.n} already uses ${size(filesOf(b))}. Free space first.`); return; }
+    b.allow = v; render(); toast(`${b.n} now has ${v} MB of file space`); return;
+  }
+  if (el.id === 'fpick' || el.id === 'cpick') { if (el.files.length) addFiles(fromList(el.files)); el.value = ''; return; }
+  if (el.id === 'rpick') {
+    const f = el.files[0]; el.value = ''; const d = docById(S.replacing); if (!f || !d) return;
+    const r = check({ name: f.name, size: f.size });
+    if (r.err) { S.errs = [r.err]; S.modal = null; render(); return; }
+    if (r.sz - d.size > allowBytes() - usedBytes()) { S.errs = [`No room for “${f.name}”: the bank’s file space is full.`]; S.modal = null; render(); return; }
+    d.hist.push([`Replaced by ${me().n}; was “${d.name}”, ${size(d.size)}`, TODAY]);
+    Object.assign(d, { name: f.name, size: r.sz, was: r.was || undefined, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : undefined, art: undefined });
+    render(); toast(`Replaced with “${f.name}”`);
+  }
+});
+for (const ev of ['dragenter', 'dragover']) document.addEventListener(ev, (e) => { if (S.screen !== 'record' || S.modal) return; e.preventDefault(); $('drop')?.classList.add('on'); });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('drop')?.classList.remove('on'); });
+document.addEventListener('drop', (e) => { if (S.screen !== 'record' || S.modal) return; e.preventDefault(); $('drop')?.classList.remove('on'); if (e.dataTransfer?.files?.length) addFiles(fromList(e.dataTransfer.files)); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+render();
+}
+</script>
+</body>
+</html>
