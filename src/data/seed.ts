@@ -156,11 +156,8 @@ function seedContacts(accounts: Account[]): Contact[] {
       title: pick(TITLES),
       tags,
       avatar: null,
-      notes:
-        i % 3 === 0
-          ? [{ id: `note-${i}-1`, text: 'Met at the annual trade show. Interested in the enterprise plan.', createdAt: daysAgo(between(5, 60)) }]
-          : [],
-      createdAt: daysAgo(between(0, 300)),
+      // Notes now live on the server (notes table); the draw for the old note's date stays, so rand() order is unchanged.
+      createdAt: (i % 3 === 0 && between(5, 60), daysAgo(between(0, 300))),
     });
   }
   return contacts;

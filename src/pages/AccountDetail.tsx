@@ -17,6 +17,7 @@ import { ContactFace } from './contacts/contactBits';
 import { AccountCrest, CountUp, industryStyle, isOpenDeal, openPipeline, shortMoney } from './accounts/accountBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { NotesCard } from './notes/NotesCard';
 import { FromLeadLink } from './leads/ConvertLinks';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 import { plural } from './quotes/quoteLogic';
@@ -278,6 +279,7 @@ export function AccountDetail() {
             </section>
           </div>
         </div>
+        <div className="nt-wrap"><NotesCard module="accounts" recordId={account.id} recordName={account.name} /></div>
         <div className="dk-wrap"><DocumentsCard module="accounts" recordId={account.id} /></div>
       </LayoutRecordPages>
 

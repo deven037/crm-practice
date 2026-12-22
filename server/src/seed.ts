@@ -8,6 +8,7 @@ import {
   Account,
   Activity,
   AppNotification,
+  NoteItem,
   AssignmentRule,
   AutoFlowEdge,
   AutoFlowNode,
@@ -185,7 +186,8 @@ function seedLeads(products: Product[]): Lead[] {
   return leads;
 }
 
-function seedContacts(accounts: Account[]): Contact[] {
+/** Notes on records (design/v3/mentions.html). Contact notes are made with the contacts, in the same rand() order as before. */
+function seedContacts(accounts: Account[], notes: NoteItem[]): Contact[] {
   const contacts: Contact[] = [];
   for (let i = 0; i < 40; i++) {
     const name = fullName(i + 20);
@@ -204,12 +206,13 @@ function seedContacts(accounts: Account[]): Contact[] {
       title: pick(TITLES),
       tags,
       avatar: null,
-      notes:
-        i % 3 === 0
-          ? [{ id: `note-${i}-1`, text: 'Met at the annual trade show. Interested in the enterprise plan.', createdAt: daysAgo(between(5, 60)) }]
-          : [],
-      createdAt: daysAgo(between(0, 300)),
+      createdAt: '',
     });
+    if (i % 3 === 0) {
+      const at = daysAgo(between(5, 60));
+      notes.push({ id: `note-${i}-1`, recordModule: 'contacts', recordId: `contact-${i + 1}`, text: 'Met at the annual trade show. Interested in the enterprise plan.', authorId: null, authorName: '', mentions: [], createdAt: at, updatedAt: at });
+    }
+    contacts[contacts.length - 1].createdAt = daysAgo(between(0, 300));
   }
   return contacts;
 }
@@ -318,12 +321,32 @@ function seedActivities(): Activity[] {
 function seedNotifications(): AppNotification[] {
   return [
     // Each item is one person's (fix batch 2): the admin's bell and the rep's bell differ.
-    { id: 'notif-1', userId: 'user-1', text: 'Deal "Zenith Renewal" moved to Negotiation', read: false, when: daysAgo(0) },
-    { id: 'notif-2', userId: 'user-2', text: 'New lead assigned to you: Aarav Sharma', read: false, when: daysAgo(1) },
-    { id: 'notif-3', userId: 'user-1', text: 'Ticket #ticket-3 breached its SLA', read: false, when: daysAgo(1) },
-    { id: 'notif-4', userId: 'user-1', text: 'Weekly pipeline report is ready', read: true, when: daysAgo(3) },
-    { id: 'notif-5', userId: 'user-1', text: 'Priya Patel was deactivated by Alex Admin', read: true, when: daysAgo(6) },
+    { id: 'notif-1', userId: 'user-1', kind: 'other', text: 'Deal "Zenith Renewal" moved to Negotiation', read: false, when: daysAgo(0) },
+    { id: 'notif-2', userId: 'user-2', kind: 'assign', text: 'New lead assigned to you: Aarav Sharma', read: false, when: daysAgo(1) },
+    { id: 'notif-3', userId: 'user-1', kind: 'sla', text: 'Ticket #ticket-3 breached its SLA', read: false, when: daysAgo(1), link: '/tickets/ticket-3', recordModule: 'tickets', recordId: 'ticket-3' },
+    { id: 'notif-4', userId: 'user-1', kind: 'other', text: 'Weekly pipeline report is ready', read: true, when: daysAgo(3) },
+    { id: 'notif-5', userId: 'user-1', kind: 'other', text: 'Priya Patel was deactivated by Alex Admin', read: true, when: daysAgo(6) },
   ];
+}
+
+/** Two demo notes with @mentions, and the bell items they made (fixed, no rand()). */
+function seedMentions(contacts: Contact[], notes: NoteItem[], notifications: AppNotification[]) {
+  const plan: [string, string, string, string, string, number][] = [
+    // [note id, contact, writer, person mentioned, text, hours ago]
+    ['note-m1', 'contact-1', 'user-2', 'user-1', '@Alex Admin she wants a higher limit on her business card. Can you approve it before Friday?', 3],
+    ['note-m2', 'contact-2', 'user-4', 'user-2', '@Riya Rep she asked about a current account for her new shop. Could you call her this week?', 26],
+  ];
+  for (const [id, contactId, by, to, text, hours] of plan) {
+    const contact = contacts.find((c) => c.id === contactId);
+    const writer = SEED_USERS.find((u) => u.id === by)!;
+    if (!contact) continue;
+    const at = new Date(Date.now() - hours * 3600_000).toISOString();
+    notes.push({ id, recordModule: 'contacts', recordId: contactId, text, authorId: by, authorName: writer.name, mentions: [to], createdAt: at, updatedAt: at });
+    notifications.push({
+      id: `notif-${id}`, userId: to, kind: 'mention', text: `${writer.name} mentioned you on ${contact.name}`, read: false, when: at,
+      link: `/contacts/${contactId}#note-${id}`, actorId: by, actorName: writer.name, recordModule: 'contacts', recordId: contactId, noteId: id,
+    });
+  }
 }
 
 /**
@@ -973,7 +996,8 @@ export function buildSeedData() {
   const accounts = seedAccounts();
   const products = seedProducts();
   const leads = seedLeads(products);
-  const contacts = seedContacts(accounts);
+  const notes: NoteItem[] = [];
+  const contacts = seedContacts(accounts, notes);
   const deals = seedDeals(accounts);
   const tasks = seedTasks();
   const tickets = seedTickets();
@@ -997,6 +1021,9 @@ export function buildSeedData() {
   applyCustomFieldExamples(leadsWithCampaigns, accounts);
   enrichTasks(tasks, deals, contacts, accounts);
   const meetings = seedMeetings(deals, contacts, accounts);
+  seedMentions(contacts, notes, notifications);
+  // Every item states each field, as one made by notify() does.
+  for (const n of notifications) Object.assign(n, { link: null, actorId: null, actorName: null, recordModule: null, recordId: null, noteId: null, ...n });
 
   return {
     users: [...SEED_USERS], // copy — SEED_USERS is a shared module-level constant, never hand out the live reference
@@ -1010,6 +1037,7 @@ export function buildSeedData() {
     tickets,
     activities,
     notifications,
+    notes,
     campaigns,
     quotes,
     customFieldDefs,

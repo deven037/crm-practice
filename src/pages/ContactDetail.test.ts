@@ -28,6 +28,8 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { role: harness.
 vi.mock('../hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ recordView: vi.fn() }) }));
 vi.mock('../components/Select', () => ({ MultiSelect: () => null, SearchableSelect: () => null }));
 vi.mock('../components/CustomFieldsSection', () => ({ CustomFieldsSection: () => null, validateCustomFields: () => ({}) }));
+// Notes load from the server in their own card (design/v3/mentions.html); here it only shows where it sits.
+vi.mock('./notes/NotesCard', () => ({ NotesCard: ({ recordId }: { recordId: string }) => createElement('section', { 'data-testid': 'record-card-notes', 'data-record': recordId }) }));
 vi.mock('../components/Tabs', () => ({ Tabs: ({ tabs }: { tabs: { content: ReactNode }[] }) => createElement('div', {}, tabs.map((tab, index) => createElement('section', { key: index }, tab.content))) }));
 
 import { ContactDetail } from './ContactDetail';
@@ -53,7 +55,7 @@ function nodes(node: ReactNode): import('react').ReactElement<Props>[] {
 }
 const contact = {
   id: 'contact-1', name: 'Amara', email: 'amara@example.com', phone: '', title: '',
-  accountId: null, avatar: null, tags: [], notes: [], files: [], createdAt: '2026-10-01', layoutName: null,
+  accountId: null, avatar: null, tags: [], files: [], createdAt: '2026-10-01', layoutName: null,
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,14 +84,13 @@ describe('ContactDetail save states', () => {
     expect(harness.states[3]).toBe(true);
     expect(html.match(/<form[\s\S]*?<\/form>/)?.[0]).not.toContain('disabled=""');
   });
-  it('hides write actions for viewers and shows the notes empty state', () => {
+  it('hides write actions for viewers and still shows the Notes card', () => {
     harness.role = 'viewer'; harness.states[3] = false;
     const html = renderToStaticMarkup(ContactDetail());
     expect(html).not.toContain('data-testid="edit-contact-btn"');
     expect(html).not.toContain('data-testid="delete-contact-btn"');
     expect(html).not.toContain('data-testid="upload-avatar-btn"');
-    expect(html).not.toContain('data-testid="note-input"');
-    expect(html).toContain('No notes yet.');
+    expect(html).toContain('data-testid="record-card-notes" data-record="contact-1"');
   });
 });
 

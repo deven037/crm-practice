@@ -20,6 +20,7 @@ import { beginOnce, canChangeLeads, LeadEditErrors, validateLeadEdit } from './l
 import { StatusPicker } from './leads/StatusPicker';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { NotesCard } from './notes/NotesCard';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 /** The four standard points on a lead's progress line. */
@@ -428,6 +429,7 @@ export function LeadDetail() {
               </div>
             </div>
           </div>
+          <div className="nt-wrap"><NotesCard module="leads" recordId={lead.id} recordName={lead.name} /></div>
           <div className="dk-wrap"><DocumentsCard module="leads" recordId={lead.id} /></div>
         </LayoutRecordPages>
       </div>

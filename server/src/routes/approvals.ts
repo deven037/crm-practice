@@ -63,7 +63,7 @@ function decide(status: 'approved' | 'rejected') {
       notify(
         [a.requestedById],
         `${req.user!.name} ${status} "${a.ruleName}" for ${a.label}${req.body.note ? ` (${req.body.note})` : ''}.${status === 'approved' ? ' It can go ahead now.' : ''}`,
-        { link: recordLink(a.module, a.recordId), skip: req.user!.id },
+        { link: recordLink(a.module, a.recordId), skip: req.user!.id, kind: 'decided', actorId: req.user!.id, actorName: req.user!.name, recordModule: a.module, recordId: a.recordId },
       );
       store.logAudit(req.user!.name, `approval.${status}`, `${status === 'approved' ? 'Approved' : 'Rejected'} ${a.ruleName} (${a.label})${own ? ': their own request, as nobody else can decide it' : ''}`);
       res.json(updated);

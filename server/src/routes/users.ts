@@ -172,7 +172,7 @@ usersRouter.get('/:id/open-work', requireAuth, requireRole('admin'), (req, res) 
 });
 
 /** Hands a person's open work to someone else, and tells them. */
-function handOver(from: User, toId: string, by: string) {
+function handOver(from: User, toId: string, by: string, byId?: string) {
   const to = store.users.get(toId);
   if (!to || to.active === false) throw notFound('Person to hand over to');
   if (to.id === from.id) throw conflict('same_person', 'Pick someone else to take the work.');
@@ -188,7 +188,7 @@ function handOver(from: User, toId: string, by: string) {
   const total = Object.values(moved).reduce((s, n) => s + n, 0);
   if (total) {
     const what = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? k.replace(/s$/, '') : k}`).join(', ');
-    notify([to.id], `${by} handed you ${from.name}'s open work: ${what}`);
+    notify([to.id], `${by} handed you ${from.name}'s open work: ${what}`, { kind: 'handover', actorId: byId ?? null, actorName: by, skip: byId });
     store.logAudit(by, 'user.handover', `Handed ${from.name}'s open work to ${to.name}: ${what}`);
   }
   return moved;
@@ -197,7 +197,7 @@ function handOver(from: User, toId: string, by: string) {
 usersRouter.post('/:id/handover', requireAuth, requireRole('admin'), validateBody(z.object({ toUserId: z.string().min(1) })), (req, res) => {
   const user = store.users.get(req.params.id);
   if (!user) throw notFound('User');
-  res.json({ moved: handOver(user, req.body.toUserId, req.user!.name) });
+  res.json({ moved: handOver(user, req.body.toUserId, req.user!.name, req.user!.id) });
 });
 
 /** Deactivating can hand the person's open work over in the same step ({ handoverTo }). */
@@ -206,7 +206,7 @@ usersRouter.post('/:id/toggle-active', requireAuth, requireRole('admin'), (req, 
   if (!user) throw notFound('User');
   const handoverTo = typeof req.body?.handoverTo === 'string' && req.body.handoverTo ? req.body.handoverTo : undefined;
   if (handoverTo && (!user.active || req.user!.role !== 'admin')) throw forbidden('Only an admin hands over work, when deactivating someone.');
-  const moved = handoverTo ? handOver(user, handoverTo, req.user!.name) : undefined;
+  const moved = handoverTo ? handOver(user, handoverTo, req.user!.name, req.user!.id) : undefined;
   const updated = store.users.update(user.id, { active: !user.active })!;
   store.logAudit(req.user!.name, 'user.toggle', `${updated.active ? 'Activated' : 'Deactivated'} ${user.name}`);
   res.json({ ...publicUser(updated), moved });

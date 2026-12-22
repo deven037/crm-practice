@@ -11,9 +11,6 @@ export const contactSchema = z.object({
   title: z.string().default(''),
   tags: z.array(z.string()).default([]),
   avatar: z.string().nullable().optional(),
-  notes: z
-    .array(z.object({ id: z.string(), text: z.string(), createdAt: z.string() }))
-    .default([]),
   layoutName: z.string().nullable().optional(),
   customFields: customFieldsSchema,
 });

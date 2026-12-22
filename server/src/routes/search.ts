@@ -170,11 +170,14 @@ function candidates(): Candidate[] {
       module: 'leads', customFields: l.customFields,
     });
   }
+  // A contact counts as touched when a note was last written on it.
+  const notesAt = new Map<string, string[]>();
+  for (const n of store.notes.all()) if (n.recordModule === 'contacts') notesAt.set(n.recordId, [...(notesAt.get(n.recordId) ?? []), n.createdAt]);
   for (const c of store.contacts.all()) {
     const account = accountName(c.accountId);
     out.push({
       type: 'contact', id: c.id, ref: '', title: c.name, sub: [c.title, account].filter(Boolean).join(', '), ownerId: null, status: '',
-      at: latest(c.createdAt, ...c.notes.map((n) => n.createdAt)), amount: null,
+      at: latest(c.createdAt, ...(notesAt.get(c.id) ?? [])), amount: null,
       extra: [['Account', account], ['Title', c.title], ['Tags', c.tags.join(', ')]], private: [['Email', c.email], ['Phone', c.phone]],
       module: 'contacts', customFields: c.customFields,
     });

@@ -130,7 +130,6 @@ leadsRouter.post(
       title: body.contactTitle ?? '',
       tags: [],
       avatar: null,
-      notes: [],
       createdAt: now,
       customFields: contactCf,
     } as Contact & Record<string, unknown>;
@@ -157,7 +156,7 @@ leadsRouter.post(
       }, undefined, req) as Deal & Record<string, unknown>;
       autoNumbers('deals', made);
       deal = store.deals.create(made);
-      if (owner !== req.user!.id) notify([owner], `${req.user!.name} converted ${lead.name} and gave you the deal ${deal.name}`, { link: recordLink('deals', deal.id) });
+      if (owner !== req.user!.id) notify([owner], `${req.user!.name} converted ${lead.name} and gave you the deal ${deal.name}`, { link: recordLink('deals', deal.id), kind: 'assign', actorId: req.user!.id, actorName: req.user!.name, recordModule: 'deals', recordId: deal.id });
     }
 
     const updatedLead = store.leads.update(lead.id, {

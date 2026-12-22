@@ -44,6 +44,8 @@ export const ticketTransitionSchema = z.object({
 export const ticketCommentSchema = z.object({
   text: z.string().trim().min(1, 'Comment text is required.').max(5000),
   kind: z.enum(['reply', 'note']).default('reply'),
+  /** People named with @ in an internal note (design/v3/mentions.html). Ignored on replies. */
+  mentions: z.array(z.string()).max(50).default([]),
   /** Move the ticket to this status after the reply (for example Waiting on customer). */
   thenStatus: statusEnum.optional(),
 });

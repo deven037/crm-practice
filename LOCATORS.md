@@ -42,6 +42,8 @@ attributes, others must be located by role, text, CSS, or XPath — like a real-
 | Tasks | `task-quick-add`, `task-title-input`, `task-due-date`, `task-add-btn` |
 | Contacts | `view-grid`, `view-list`, `contact-tabs`, `contact-name`, `contact-email`, `contact-phone`, `contact-title`, `contact-account`, `contact-tags`, `upload-avatar-btn`, `avatar-input`, `edit-contact-btn`, `save-contact-btn`, `note-input`, `add-note-btn`, `attach-file-btn`, `file-input`, `duplicate-warning`, `contact-form-layout-tabs` |
 | Accounts | `account-name`, `account-industry`, `account-employees`, `account-revenue`, `account-website`, `account-phone`, `edit-account-btn`, `save-account-btn` |
+| Notes (every record with a Notes card) | `record-card-notes`, `note-input`, `add-note-btn`, `mention-will`, `note-more`, `note-edit`, `note-delete`, `save-note-btn`, `confirm-delete-note-btn` |
+| Notifications | `notifications-bell`, `notifications-panel`, `notif-tab-all`, `notif-tab-mentions`, `notif-tab-unread`, `notif-item` (with `data-kind`), `my-notifications-link`, `my-notifications`, `notif-pref-{kind}` (e.g. `notif-pref-note`), `notif-pref-desktop` |
 | Tickets | `ticket-subject`, `ticket-requester`, `ticket-priority-select`, `ticket-description`, `ticket-status`, `ticket-priority`, `sla-countdown`, `canned-response`, `comment-input`, `add-comment-btn`, `ticket-attach-btn`, `ticket-file-input` |
 | Admin | `admin-tabs`, `add-user-btn`, `user-name`, `user-email`, `user-role`, `user-save-btn`, `audit-user-filter`, `admin-readonly-banner` |
 | Settings | `profile-name`, `profile-email`, `profile-phone`, `profile-save-btn`, `help-iframe`, `reset-data-btn`, `reset-confirm-btn` |

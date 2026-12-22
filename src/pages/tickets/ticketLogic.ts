@@ -251,6 +251,8 @@ export interface ThreadItem {
   byId: string | null;
   text: string;
   at: string;
+  /** People an internal note mentions. */
+  mentions?: string[];
 }
 
 /** The customer's message (the description) first, then replies, notes and the CRM's own lines in time order. */
@@ -258,7 +260,7 @@ export function threadOf(t: Ticket): ThreadItem[] {
   const items: ThreadItem[] = [];
   if (t.description.trim()) items.push({ id: `${t.id}-description`, kind: 'customer', by: t.requester, byId: null, text: t.description, at: t.createdAt });
   const comments = [...t.comments].sort((a: TicketComment, b: TicketComment) => ms(a.createdAt) - ms(b.createdAt));
-  for (const c of comments) items.push({ id: c.id, kind: c.kind ?? 'reply', by: c.author, byId: c.authorId ?? null, text: c.text, at: c.createdAt });
+  for (const c of comments) items.push({ id: c.id, kind: c.kind ?? 'reply', by: c.author, byId: c.authorId ?? null, text: c.text, at: c.createdAt, ...(c.mentions?.length ? { mentions: c.mentions } : {}) });
   return items;
 }
 

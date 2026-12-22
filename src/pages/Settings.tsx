@@ -6,6 +6,7 @@ import { Accordion } from '../components/Accordion';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { SecurityCard } from './settings/SecurityCard';
+import { MyNotifications } from './settings/MyNotifications';
 import { DEMO_BANK_ID, rememberedBank } from '../data/frontDoor';
 
 /**
@@ -99,42 +100,11 @@ export function Settings() {
 
       <SecurityCard />
 
-      <section className="card">
-        <h3>Notification preferences</h3>
-        <label className="switch-row">
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={prefs.emailNotifs}
-              onChange={(e) => savePrefs({ ...prefs, emailNotifs: e.target.checked })}
-            />
-            <span className="switch-slider" />
-          </label>
-          Email notifications
-        </label>
-        <label className="switch-row">
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={prefs.pushNotifs}
-              onChange={(e) => savePrefs({ ...prefs, pushNotifs: e.target.checked })}
-            />
-            <span className="switch-slider" />
-          </label>
-          Push notifications
-        </label>
-        <label className="switch-row">
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={prefs.weeklyDigest}
-              onChange={(e) => savePrefs({ ...prefs, weeklyDigest: e.target.checked })}
-            />
-            <span className="switch-slider" />
-          </label>
-          Weekly digest email
-        </label>
+      {/* What reaches the bell (design/v3/mentions.html). Email, push and digest switches went: the CRM sends no email (decision 7). */}
+      <MyNotifications />
 
+      <section className="card">
+        <h3>Display</h3>
         <h4>Display density</h4>
         <div className="radio-row">
           <label className="checkbox-label">
