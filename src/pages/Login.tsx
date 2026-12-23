@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Building2, ChevronRight, KeyRound } from 'lucide
 import { AnimatePresence } from 'motion/react';
 import { useAuth } from '../auth/AuthContext';
 import { identify, PublicBank, rememberBank, rememberedBank } from '../data/frontDoor';
+import { isAsleep, NOT_ANSWERING, whenAwake } from '../data/whenAwake';
 import { EMAIL_PATTERN } from './loginValidation';
 import { BankMark, FrontDoorShell, Step } from './frontdoor/FrontDoorShell';
 import { Field, Notice, PasswordField, SubmitButton } from './frontdoor/fields';
@@ -56,6 +57,8 @@ export function Login() {
   const [errors, setErrors] = useState<{ email?: string; password?: string; bankName?: string }>({});
   const [notice, setNotice] = useState<{ title?: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The server sleeps after a quiet spell: say so while it wakes, instead of failing.
+  const [waking, setWaking] = useState(false);
 
   const go = (next: Stage, goingBack = false) => {
     setBack(goingBack);
@@ -88,7 +91,7 @@ export function Login() {
     setBusy(true);
     setNotice(null);
     try {
-      const banks = await identify(email.trim());
+      const banks = await whenAwake(() => identify(email.trim()), { onWaking: () => setWaking(true) });
       if (banks.length > 1) {
         setChoices(banks);
         go('pick');
@@ -99,9 +102,10 @@ export function Login() {
         go('password');
       }
     } catch (error) {
-      setNotice({ message: (error as Error).message || 'Unable to continue right now. Please try again.' });
+      setNotice({ message: isAsleep(error) ? NOT_ANSWERING : (error as Error).message || 'Unable to continue right now. Please try again.' });
     } finally {
       setBusy(false);
+      setWaking(false);
     }
   };
 
@@ -120,7 +124,7 @@ export function Login() {
     setNotice(null);
     setBusy(true);
     try {
-      const failure = await login(email.trim(), password, remember, byName ? { bankName: bankName.trim() } : bank ? { bankId: bank.id } : {});
+      const failure = await login(email.trim(), password, remember, byName ? { bankName: bankName.trim() } : bank ? { bankId: bank.id } : {}, () => setWaking(true));
       if (!failure) {
         const from = (location.state as { from?: string } | null)?.from ?? '/';
         navigate(from, { replace: true });
@@ -136,6 +140,7 @@ export function Login() {
       }
     } finally {
       setBusy(false);
+      setWaking(false);
     }
   };
 
@@ -168,7 +173,7 @@ export function Login() {
                 onChange={setEmail}
                 error={errors.email}
               />
-              <SubmitButton busy={busy} busyLabel="Finding your bank…" testId="login-continue">
+              <SubmitButton busy={busy} busyLabel={waking ? 'Waking Harbor up…' : 'Finding your bank…'} testId="login-continue">
                 Continue <ArrowRight size={17} aria-hidden="true" />
               </SubmitButton>
               {bank ? (
@@ -261,7 +266,7 @@ export function Login() {
                   Forgot password?
                 </button>
               </div>
-              <SubmitButton busy={busy} busyLabel="Signing in…" testId="login-submit">Sign in</SubmitButton>
+              <SubmitButton busy={busy} busyLabel={waking ? 'Waking Harbor up…' : 'Signing in…'} testId="login-submit">Sign in</SubmitButton>
               {bank && (
                 <button type="button" className="fd-link fd-link-row" data-testid="login-not-my-bank" onClick={forgetBank}>
                   Not your bank?
@@ -280,7 +285,7 @@ export function Login() {
               <Field label="Bank name" testId="login-bank-name" autoFocus placeholder="Your bank's name" value={bankName} onChange={setBankName} error={errors.bankName} />
               <Field label="Email" type="email" testId="login-email" autoComplete="username" placeholder="you@example.com" value={email} onChange={setEmail} error={errors.email} />
               <PasswordField label="Password" testId="login-password" errorTestId="login-error" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={setPassword} error={errors.password} />
-              <SubmitButton busy={busy} busyLabel="Signing in…" testId="login-submit">Sign in</SubmitButton>
+              <SubmitButton busy={busy} busyLabel={waking ? 'Waking Harbor up…' : 'Signing in…'} testId="login-submit">Sign in</SubmitButton>
               <button type="button" className="fd-link fd-link-row" onClick={() => go('email', true)}>
                 <ArrowLeft size={15} aria-hidden="true" /> Back to work email
               </button>

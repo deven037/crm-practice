@@ -32,6 +32,7 @@ attributes, others must be located by role, text, CSS, or XPath — like a real-
 |---|---|
 | Pages | `login-page`, `dashboard-page`, `leads-page`, `lead-form-page`, `lead-detail-page`, `contacts-page`, `contact-form-page`, `contact-detail-page`, `accounts-page`, `account-form-page`, `account-detail-page`, `products-page`, `product-form-page`, `product-detail-page`, `deals-page`, `deal-form-page`, `deal-detail-page`, `tasks-page`, `tickets-page`, `ticket-form-page`, `ticket-detail-page`, `admin-page`, `settings-page`, `forbidden-page` |
 | Login | `login-email`, `login-password`, `login-submit`, `login-error` |
+| Waiting for the server | `session-waking`, `session-failed`, `session-retry` |
 | Chrome | `sidebar`, `topbar`, `sidebar-toggle`, `global-search`, `theme-toggle`, `avatar-menu`, `logout-btn` |
 | Toasts / modals | `toast-container`, `toast`, `modal` |
 | Leads | `filters-toggle`, `filter-panel`, `bulk-bar`, `pagination`, `export-csv-btn`, `lead-name`, `lead-company`, `lead-email`, `lead-phone`, `lead-status`, `lead-product`, `lead-value`, `edit-lead-btn`, `save-lead-btn`, `lead-detail-status`, `delete-lead-btn`, `wizard-finish` |
