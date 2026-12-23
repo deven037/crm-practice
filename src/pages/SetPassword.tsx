@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { apiFetch, replaceToken } from '../data/apiFetch';
 import { passwordProblem, rememberedBank } from '../data/frontDoor';
 import { User } from '../types';
-import { PageSkeleton } from '../components/v3';
+import { SessionWait } from '../auth/SessionWait';
 import { FrontDoorShell } from './frontdoor/FrontDoorShell';
 import { Notice, PasswordField, SubmitButton } from './frontdoor/fields';
 
@@ -44,7 +44,7 @@ export function SetPassword() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (user === undefined) return <PageSkeleton label="Checking session…" />;
+  if (user === undefined) return <SessionWait />;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.mustChangePassword && !busy) return <Navigate to="/" replace />;
 

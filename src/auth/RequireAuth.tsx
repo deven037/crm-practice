@@ -2,14 +2,14 @@ import { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { Role } from '../types';
-import { PageSkeleton } from '../components/v3';
+import { SessionWait } from './SessionWait';
 
 export function RequireAuth({ children, roles }: { children: ReactNode; roles?: Role[] }) {
   const { user } = useAuth();
   const location = useLocation();
 
   if (user === undefined) {
-    return <PageSkeleton label="Checking session…" />;
+    return <SessionWait />;
   }
   if (!user) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
