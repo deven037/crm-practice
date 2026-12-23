@@ -84,12 +84,6 @@ export interface Product {
   customFields?: Record<string, string | number | boolean | null | string[]>;
 }
 
-export interface ContactNote {
-  id: string;
-  text: string;
-  createdAt: string;
-}
-
 export interface FileRef {
   id: string;
   name: string;
@@ -105,7 +99,6 @@ export interface Contact {
   title: string;
   tags: string[];
   avatar: string | null;
-  notes: ContactNote[];
   createdAt: string;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null | string[]>;
@@ -285,6 +278,8 @@ export interface TicketComment {
   /** Missing on comments written before 3.0; those count as replies. */
   kind?: TicketCommentKind;
   authorId?: string | null;
+  /** People named with @ in an internal note (design/v3/mentions.html). */
+  mentions?: string[];
 }
 
 export interface Ticket {
@@ -425,7 +420,20 @@ export interface AppNotification {
   userId?: string | null;
   /** Where clicking it goes, e.g. /deals/deal-3. */
   link?: string | null;
+  /** What it is about (design/v3/mentions.html, decision 5); 'other' or missing on older items. */
+  kind?: NotifKind;
+  actorId?: string | null;
+  actorName?: string | null;
+  recordModule?: string | null;
+  recordId?: string | null;
+  noteId?: string | null;
+  /** A mention's note as it reads now. */
+  quote?: string;
+  /** A mention whose note was deleted. */
+  noteGone?: boolean;
 }
+
+export type NotifKind = 'mention' | 'approval' | 'decided' | 'assign' | 'handover' | 'sla' | 'note' | 'other';
 
 /** One field that changed on a record (custom fields as customFields.<key>). */
 export interface FieldChange {

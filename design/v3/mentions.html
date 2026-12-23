@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor Mentions and notifications 3.0</title>
+<meta name="claude:search" content="An interactive design for @mentions in notes and in-app notifications in a bank CRM. A Notes card on record pages offers a people picker when you type @, showing only colleagues who can open the record and saying who will be told before posting. A bell panel lists mentions, approvals, records given to you and ticket time limits with a Mentions tab, and opening a mention lands on the highlighted note. A My notifications page lets each person turn kinds on or off and enable desktop alerts.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Mentions and notifications (Phase 4, group A "Notes with @mentions, and in-app notifications"). A Notes card on
+   record pages with an @ people picker, the bell panel, and My notifications. Base tokens and controls are copied from
+   documents.html, which mirrors src/styles/v3.css. */
+:root {
+  --bank-primary: #1d3a6e; --bank-on: #ffffff; --bank-ink-light: #1d3a6e; --bank-ink-dark: #9db8ee;
+  --bank-ink: var(--bank-ink-light);
+  --bg: color-mix(in srgb, var(--bank-primary) 4%, #f5f6f8);
+  --surface: #ffffff;
+  --surface-2: color-mix(in srgb, var(--bank-primary) 4%, #f3f4f6);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 7%, #e8eaee);
+  --border: color-mix(in srgb, var(--bank-primary) 8%, #e2e5ea);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 10%, #cfd4dc);
+  --text: #171b26; --text-muted: #5a6272;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 10%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 26%, var(--surface));
+  --chrome-bg: color-mix(in srgb, var(--bank-primary) 26%, #0a0d15);
+  --chrome-line: color-mix(in srgb, var(--bank-primary) 30%, #1c2331);
+  --chrome-active: color-mix(in srgb, var(--bank-primary) 55%, #1a2030);
+  --chrome-muted: #98a1b6; --chrome-strong: #ffffff;
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 9%, transparent);
+  --scrim: color-mix(in srgb, var(--bank-primary) 18%, rgba(9, 12, 20, 0.5));
+  --warn-bg: #fdf0d5; --warn-text: #8a5300; --danger-bg: #fde7e7; --danger-text: #a12626; --ok-bg: #dcf5ea; --ok-text: #0c6b47;
+  --shadow: 0 1px 2px rgba(16, 22, 38, 0.05), 0 4px 12px -2px rgba(16, 22, 38, 0.07);
+  --shadow-lg: 0 4px 8px rgba(16, 22, 38, 0.05), 0 24px 48px -12px rgba(16, 22, 38, 0.24);
+  --shadow-dock: 0 18px 40px -16px color-mix(in srgb, var(--bank-primary) 70%, rgba(0, 0, 0, 0.6));
+  --shadow-bank: 0 6px 18px -6px color-mix(in srgb, var(--bank-primary) 60%, transparent);
+  --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --fast: 150ms; --base: 220ms; --slow: 350ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.45;
+  padding-block: 16px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--bank-ink); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+h2, h3, h4 { font-family: var(--font-display); margin: 0; letter-spacing: -0.01em; }
+i { font-style: normal; }
+p { margin: 0; }
+
+.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: 1320px; margin: 0 auto 14px; }
+.deck h1 { font-family: var(--font-display); font-size: 20px; font-weight: 650; margin: 0; flex: 1 1 260px; }
+.deck h1 small { display: block; font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; background: var(--surface-3); border-radius: 999px; }
+.seg button { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; transition: background var(--fast), color var(--fast); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+.stage { container-type: inline-size; max-width: 1320px; margin: 0 auto; }
+.app { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 760px; border-radius: 20px; border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+  background: radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--bank-primary) 13%, transparent), transparent 70%), radial-gradient(50% 50% at 0% 100%, color-mix(in srgb, var(--bank-primary) 8%, transparent), transparent 70%), var(--bg); }
+.rail { width: 60px; margin: 10px 0 10px 10px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; color: var(--chrome-muted); border: 1px solid var(--chrome-line); box-shadow: var(--shadow-dock);
+  background: radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--bank-primary) 62%, transparent), transparent 72%), var(--chrome-bg); position: sticky; top: 10px; height: calc(100vh - 40px); max-height: 740px; }
+.rail .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 8px; background: var(--bank-primary); color: var(--bank-on); font-family: var(--font-display); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.rail span { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.rail span.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.main { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.tb { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; margin: 10px 12px 0; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.crumb { display: flex; gap: 7px; color: var(--text-muted); font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; }
+.crumb b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.chip-me { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--bank-primary); color: var(--bank-on); }
+.av.big { width: 52px; height: 52px; font-size: 18px; font-family: var(--font-display); }
+.page { flex: 1; padding: 22px 24px 60px; animation: enter var(--slow) var(--ease-out); min-width: 0; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 12px; font-weight: 550; white-space: nowrap; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
+  transition: transform var(--fast) var(--ease-spring), border-color var(--fast), filter var(--fast), background var(--fast), color var(--fast); }
+.btn:hover { transform: translateY(-1px); border-color: var(--bank-soft-line); }
+.btn:active { transform: scale(.97); }
+.btn.pri { color: var(--bank-on); border-color: transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--bank-primary) 90%, #fff), var(--bank-primary)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--shadow-bank); }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--text-muted); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn.danger { color: var(--danger-text); }
+.btn.sq { width: 38px; padding: 0; }
+.btn.xs { height: 28px; padding: 0 9px; font-size: 12.5px; border-radius: 9px; gap: 5px; }
+.btn.sq.xs { width: 28px; padding: 0; }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, var(--c, var(--bank-primary)) 14%, var(--surface)); color: color-mix(in srgb, var(--c, var(--bank-primary)) 62%, var(--text)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--bank-primary)) 26%, transparent); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--bank-primary)); }
+.eyebrow { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--bank-ink); margin-bottom: 4px; }
+.eyebrow i { width: 18px; height: 2px; border-radius: 2px; background: var(--bank-ink); }
+.ph { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 18px; }
+.ph > div:first-child { flex: 1 1 420px; min-width: 0; }
+.ph h2 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.ph p { margin-top: 4px; color: var(--text-muted); max-width: 760px; }
+.ph .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.muted { color: var(--text-muted); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.sp { flex: 1; }
+.lab { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.tbx { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-3); margin-bottom: 16px; }
+.tbx button { height: 32px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 550; color: var(--text-muted); display: inline-flex; align-items: center; gap: 7px; }
+.tbx button[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* form controls */
+.f { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.fl { font-size: 12.5px; font-weight: 600; }
+.fl small { font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+.hint { font-size: 12px; color: var(--text-muted); }
+input:not([type]), input[type="text"], input[type="number"], select, textarea { width: 100%; min-width: 0; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); transition: border-color var(--fast), box-shadow var(--fast); }
+textarea { height: auto; min-height: 76px; padding: 9px 11px; resize: vertical; line-height: 1.45; }
+input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bank-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 12.5px; font-weight: 500; transition: background var(--fast), border-color var(--fast), color var(--fast); }
+.chip:hover { border-color: var(--bank-soft-line); }
+.chip[aria-pressed="true"] { background: var(--bank-soft); border-color: var(--bank-soft-line); color: var(--bank-ink); font-weight: 600; }
+.chip.add { border-style: dashed; color: var(--text-muted); }
+.sub { padding: 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 12px; }
+.sub-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sub-h b { font-size: 13px; }
+.cond { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.cond select, .cond input { height: 34px; font-size: 13px; }
+.unit { display: flex; align-items: center; gap: 6px; }
+.unit i { font-size: 12.5px; color: var(--text-muted); }
+.conds-l { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; }
+.note { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-size: 12.5px; margin-bottom: 14px; }
+.note svg { color: var(--bank-ink); margin-top: 1px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+
+/* ---------- shared with saved-views.html ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+input[type="date"], input[type="search"] { width: 100%; min-width: 0; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); }
+.rail button { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: inherit; }
+.rail button.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.rail button:hover { color: var(--chrome-strong); }
+.rail span.dim { opacity: .45; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; display: flex; gap: 14px; align-items: center; padding: 11px 16px; border-radius: 12px; background: var(--chrome-bg); color: #fff; box-shadow: var(--shadow-lg); transition: opacity var(--base), transform var(--base); z-index: 60; font-size: 13.5px; max-width: calc(100vw - 32px); }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { color: #9db8ee; font-weight: 600; min-height: 32px; }
+
+.vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.vpick { position: relative; min-width: 0; }
+.vbtn { display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 12px 0 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow); font-family: var(--font-display); font-size: 18px; font-weight: 650; max-width: 100%; color: var(--text); }
+.vbtn:hover { border-color: var(--bank-soft-line); }
+.vbtn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vbtn small { font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--bank-ink); background: var(--bank-soft); padding: 2px 9px; border-radius: 999px; }
+.vbtn > svg:first-child { color: var(--bank-ink); }
+.pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(350px, calc(100vw - 40px)); max-height: 480px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 8px; }
+.pop.anim { animation: pop var(--base) var(--ease-out); }
+.pop.r { left: auto; right: 0; width: min(290px, calc(100vw - 40px)); }
+.pop .grp { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 4px; }
+.it { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 10px; text-align: left; }
+.it:hover:not(:disabled), .it:focus-visible { background: var(--surface-2); }
+.it[aria-current="true"] { background: var(--bank-soft); color: var(--bank-ink); font-weight: 600; }
+.it .t { flex: 1; min-width: 0; }
+.it .t small { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.it .n { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.it:disabled { opacity: .5; cursor: not-allowed; }
+.it.lead { color: var(--bank-ink); font-weight: 650; }
+.it .star { color: #c98a06; }
+.pop hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+.vmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--text-muted); font-size: 13px; margin-bottom: 12px; }
+.vmeta span { display: inline-flex; gap: 5px; align-items: center; }
+.vtools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.qs { position: relative; display: block; }
+.qs input { padding-left: 34px; width: 230px; height: 42px; }
+.qs svg { position: absolute; left: 11px; top: 13px; color: var(--text-muted); }
+.cbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.cchip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 4px 2px 11px; border-radius: 999px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-size: 12.5px; color: var(--bank-ink); }
+.cchip.lay { background: var(--surface); border-style: dashed; }
+.cchip .no { font-weight: 700; margin-right: 2px; }
+.cchip button { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.cchip button:hover { background: color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.lg { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 0 4px; }
+.dirty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 14px; background: var(--warn-bg); color: var(--warn-text); margin-bottom: 12px; font-size: 13px; animation: fade var(--base); }
+.dirty > span { flex: 1 1 220px; }
+.dirty .btn { box-shadow: none; }
+.fpanel { padding: 14px; margin-bottom: 12px; animation: pop var(--base) var(--ease-out); }
+.tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface-2); }
+th button { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; min-height: 28px; }
+th button:hover { color: var(--text); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.gh td { background: var(--surface-2); font-weight: 600; font-size: 12.5px; color: var(--bank-ink); }
+tr.tot td { font-weight: 700; background: var(--bank-soft); border-top: 1px solid var(--bank-soft-line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.num button { flex-direction: row-reverse; }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.col { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 8px; min-height: 110px; }
+.col h4 { font-size: 13px; display: flex; justify-content: space-between; gap: 8px; padding: 4px 4px 8px; }
+.col h4 span:last-child { font-family: var(--font-sans); font-weight: 500; color: var(--text-muted); font-size: 12px; }
+.bc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 12.5px; box-shadow: var(--shadow); }
+.bc b { display: block; font-size: 13px; }
+.bc span { color: var(--text-muted); display: block; }
+.empty { padding: 36px 16px; text-align: center; color: var(--text-muted); display: grid; justify-items: center; gap: 8px; }
+
+.vtabs { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; }
+.vtabs .tbx { margin: 0; flex-wrap: wrap; }
+.tbx button small { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+.vname b { display: inline-flex; gap: 6px; align-items: center; }
+.vname small { display: block; color: var(--text-muted); font-size: 12.5px; margin-top: 2px; }
+.vname .star { color: #c98a06; }
+.ra { display: flex; gap: 4px; justify-content: flex-end; }
+.vt td:nth-child(5) { white-space: nowrap; }
+.cl { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12.5px; }
+.cl li { display: flex; gap: 6px; }
+.cl li i { font-weight: 700; color: var(--bank-ink); }
+
+.form { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.sec { padding: 18px; margin-bottom: 14px; scroll-margin-top: 80px; }
+.sec h3 { font-size: 17px; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sec h3 i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--bank-soft); color: var(--bank-ink); font-size: 13px; font-weight: 700; font-family: var(--font-sans); flex: none; }
+.sec > p { color: var(--text-muted); font-size: 13px; margin-bottom: 14px; }
+.g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.prev { position: sticky; top: 74px; padding: 16px; }
+.prev .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.prev td, .prev th { white-space: nowrap; }
+.prev .head select { width: auto; max-width: 100%; height: 34px; font-size: 13px; }
+.big { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; color: var(--bank-ink); }
+.crow { display: grid; grid-template-columns: 26px minmax(0, 1.1fr) minmax(0, .95fr) minmax(0, 1.35fr) 30px; grid-template-areas: "no f o v x"; gap: 6px; align-items: start; padding: 8px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 6px; }
+.crow .no { grid-area: no; height: 34px; display: grid; place-items: center; font-weight: 700; color: var(--bank-ink); font-size: 12.5px; background: var(--bank-soft); border-radius: 8px; }
+.crow .cf { grid-area: f; } .crow .co { grid-area: o; } .crow .cv { grid-area: v; min-width: 0; } .crow .cx { grid-area: x; width: 30px; height: 34px; }
+.crow select, .crow input { height: 34px; font-size: 13px; }
+.crow .chips .chip { height: 28px; font-size: 12px; padding: 0 9px; }
+.crow .hint { line-height: 34px; }
+.lmsg { font-size: 12.5px; margin-top: 4px; }
+.lmsg.bad { color: var(--danger-text); } .lmsg.ok { color: var(--ok-text); }
+.colrow { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 6px; }
+.colrow > span { flex: 1; min-width: 0; font-weight: 500; }
+.colrow > span small { color: var(--text-muted); font-weight: 400; margin-left: 6px; }
+.colrow > span.no { flex: none; width: 22px; color: var(--text-muted); font-size: 12px; }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--border-strong); margin-bottom: 8px; cursor: pointer; background: var(--surface); }
+.opt:has(input:checked) { border-color: var(--bank-ink); background: var(--bank-soft); }
+.opt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.opt input, .chk input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--bank-primary); flex: none; }
+.opt b { display: block; }
+.opt small, .chk small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.chk { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+.chk:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.shr { margin: 4px 0 8px 30px; }
+.probs { padding: 12px 14px; border-radius: 14px; margin-bottom: 10px; font-size: 13px; }
+.probs.bad { background: var(--danger-bg); color: var(--danger-text); }
+.probs.warn { background: var(--warn-bg); color: var(--warn-text); }
+.probs.ok { background: var(--ok-bg); color: var(--ok-text); display: flex; gap: 8px; align-items: center; }
+.probs ul { margin: 4px 0 0; padding-left: 18px; }
+.foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.foot .hint { margin-right: auto; }
+.jump { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; }
+.jump a { flex: none; font-size: 12.5px; font-weight: 550; color: var(--text-muted); text-decoration: none; padding: 6px 11px; border-radius: 999px; background: var(--surface-3); }
+.jump a:hover { color: var(--text); }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 22px; }
+.how .card { padding: 16px; }
+.how h4 { font-size: 15px; margin: 8px 0 4px; display: flex; gap: 8px; align-items: center; }
+.how h4 svg { color: var(--bank-ink); }
+.how p { color: var(--text-muted); font-size: 13px; }
+.dec { display: grid; gap: 10px; }
+.dc { display: flex; gap: 14px; padding: 16px; }
+.dc .n { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: var(--bank-primary); color: var(--bank-on); }
+.dc p { color: var(--text-muted); margin-top: 3px; font-size: 13.5px; }
+.rec { display: flex; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-text); font-size: 13px; }
+.rec svg { margin-top: 2px; }
+.sech { margin: 6px 0 12px; }
+.sech h3 { font-size: 20px; }
+.sech p { color: var(--text-muted); }
+
+@container (max-width: 960px) { .form { grid-template-columns: minmax(0, 1fr); } .prev { position: static; } }
+@container (max-width: 640px) {
+  .crow { grid-template-columns: 26px minmax(0, 1fr) 30px; grid-template-areas: "no f x" ". o ." ". v ."; }
+  .g2 { grid-template-columns: minmax(0, 1fr); }
+  .vtools { margin-left: 0; width: 100%; }
+  .vtools .qs { flex: 1; }
+  .qs input { width: 100%; }
+  .ph h2 { font-size: 24px; line-height: 30px; }
+}
+@media (max-width: 700px) {
+  .rail { display: none; }
+  .app { grid-template-columns: minmax(0, 1fr); border-radius: 16px; }
+  .page { padding: 16px 12px 40px; }
+  .tb { margin: 8px 8px 0; }
+  .chip-me > span:last-child { display: none; }
+  .chip-me { padding: 4px; }
+  input, select, textarea { font-size: 16px !important; }
+}
+@media (max-width: 600px) {
+  table { font-size: 13px; }
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--border); }
+  .stack td { display: flow-root; border: 0; padding: 3px 12px; padding-inline-start: calc(8em + 12px); text-align: start !important; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -8em; white-space: normal; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+  .stack td:empty { display: none; }
+  .stack tr.gh td, .stack tr.tot td:first-child { padding-inline-start: 12px; }
+  .stack tr.gh td::before, .stack tr.tot td:first-child::before { display: none; }
+  .ra { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- record page (from documents.html) ---------- */
+.rgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.rcol { display: grid; gap: 14px; min-width: 0; }
+.rcard { padding: 16px; }
+.rcard h3 { font-size: 15px; margin-bottom: 10px; }
+.kv { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px 10px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--text-muted); }
+.kv dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.rhead { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.rhead > div { min-width: 0; }
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--scrim); animation: fade var(--base); }
+.dlg { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); animation: pop var(--base) var(--ease-out); }
+.dlg h3 { font-size: 18px; margin-bottom: 6px; }
+.dlg > p { color: var(--text-muted); font-size: 13.5px; margin-bottom: 14px; }
+.dact { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn.red { color: #fff; border-color: transparent; background: #c0392b; }
+.scard { padding: 18px; }
+.scard h3 { font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.scard > p { color: var(--text-muted); font-size: 13px; margin-bottom: 6px; }
+.deck .seen { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--surface-3); font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.deck .seen select { width: auto; max-width: 260px; height: 30px; font-size: 12.5px; border-radius: 999px; }
+
+/* ---------- the bell in the top bar ---------- */
+.tb .sp { flex: 1; }
+.chip-me { margin-left: 0; }
+.bell { position: relative; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--text-muted); flex: none; transition: background var(--fast), color var(--fast); }
+.bell:hover, .bell[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.bell .badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #d64545; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--surface); animation: pop var(--base) var(--ease-spring); }
+.bell.ring svg { animation: ring 1s var(--ease-out); transform-origin: 50% 8%; }
+@keyframes ring { 15% { transform: rotate(16deg); } 30% { transform: rotate(-13deg); } 45% { transform: rotate(9deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+
+/* ---------- Notes card ---------- */
+.nk { padding: 16px; }
+.nk-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 12px; }
+.nk-h h3 { font-size: 17px; display: flex; align-items: baseline; gap: 8px; margin-right: auto; }
+.nk-h h3 small { font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.composer { position: relative; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); transition: border-color var(--fast), box-shadow var(--fast); }
+.composer:focus-within { border-color: var(--bank-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.composer textarea { display: block; border: 0; background: none; box-shadow: none !important; min-height: 78px; padding: 11px 12px; border-radius: 14px 14px 0 0; }
+.composer textarea:focus { box-shadow: none; }
+.ctools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; border-top: 1px solid var(--border); }
+.will { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--text-muted); }
+.will .mention { font-size: 12px; }
+.count { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.count.bad { color: var(--danger-text); font-weight: 600; }
+.mpop { position: absolute; left: 8px; top: calc(100% - 44px); z-index: 25; width: min(340px, calc(100% - 16px)); max-height: 300px; overflow-y: auto; padding: 6px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow-lg); animation: pop var(--base) var(--ease-out); }
+.mpop .grp { font-size: 11.5px; font-weight: 600; color: var(--text-muted); padding: 6px 8px 4px; }
+.mopt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 8px; border-radius: 10px; text-align: left; }
+.mopt .av { width: 30px; height: 30px; font-size: 11px; }
+.mopt .t { flex: 1; min-width: 0; }
+.mopt .t b { display: block; font-weight: 600; font-size: 13.5px; }
+.mopt .t small { display: block; color: var(--text-muted); font-size: 12px; }
+.mopt b mark { background: none; color: var(--bank-ink); text-decoration: underline; text-underline-offset: 2px; }
+.mopt[aria-selected="true"] { background: var(--bank-soft); }
+.mopt[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.mopt[aria-disabled="true"] .av { filter: grayscale(1); }
+.mpop .none { padding: 10px; font-size: 13px; color: var(--text-muted); }
+.mention { display: inline; padding: 0 5px; border-radius: 6px; background: var(--bank-soft); color: var(--bank-ink); font-weight: 600; white-space: nowrap; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.mention.me { background: color-mix(in srgb, #f0a500 22%, var(--surface)); color: var(--warn-text); }
+.nl { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.ni-note { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 10px 8px 10px 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); scroll-margin-top: 90px; transition: border-color var(--fast), background var(--fast); }
+.ni-note .av { width: 32px; height: 32px; font-size: 11px; }
+.ni-note.forme { border-color: color-mix(in srgb, #f0a500 45%, var(--border)); background: color-mix(in srgb, #f0a500 6%, var(--surface)); }
+.ni-note.popin { animation: pop var(--base) var(--ease-out); }
+.ni-note.flash { animation: flash 2.6s var(--ease-out); }
+@keyframes flash { 0%, 35% { box-shadow: 0 0 0 3px var(--bank-ink); background: var(--bank-soft); } }
+.ni-note .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; }
+.ni-note .who b { font-weight: 600; }
+.ni-note .who small { color: var(--text-muted); font-size: 12px; }
+.ni-note .tx { margin-top: 3px; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tagme { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, #f0a500 20%, var(--surface)); color: var(--warn-text); }
+.na { position: relative; }
+.pop.r { left: auto; right: 0; width: min(280px, calc(100vw - 40px)); }
+.edit-box { margin-top: 6px; }
+.edit-box .composer textarea { min-height: 70px; }
+.try { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 0; font-size: 12px; color: var(--text-muted); }
+.try .chip { height: 28px; font-size: 12px; }
+
+/* ---------- notifications panel ---------- */
+.np-scrim { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--scrim) 60%, transparent); animation: fade var(--base); }
+.np { position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 41; width: min(430px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); animation: slidein var(--slow) var(--ease-out); }
+@keyframes slidein { from { transform: translateX(28px); opacity: 0; } }
+.np-h { display: flex; align-items: center; gap: 8px; padding: 14px 10px 8px 18px; }
+.np-h h3 { font-size: 19px; flex: 1; }
+.np-h h3 small { font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; color: var(--text-muted); margin-left: 6px; }
+.np .tbx { margin: 0 14px 8px; align-self: flex-start; }
+.np-list { flex: 1; overflow-y: auto; padding: 0 8px 10px; overscroll-behavior: contain; }
+.np-day { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: 12px 10px 6px; }
+.nitem { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr) 10px; gap: 10px; width: 100%; padding: 10px; border-radius: 14px; text-align: left; align-items: start; transition: background var(--fast); }
+.nitem:hover { background: var(--surface-2); }
+.nitem.unread { background: color-mix(in srgb, var(--bank-soft) 60%, var(--surface)); }
+.nitem.unread:hover { background: var(--bank-soft); }
+.nitem.popin { animation: pop var(--base) var(--ease-out); }
+.nico { position: relative; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: color-mix(in srgb, var(--c) 72%, var(--text)); }
+.nico.person { border-radius: 50%; background: var(--bank-primary); color: var(--bank-on); font-size: 12px; font-weight: 600; }
+.nico .at { position: absolute; right: -4px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: #f0a500; color: #3a2600; font-size: 11px; font-weight: 800; box-shadow: 0 0 0 2px var(--surface); }
+.nitem .t { display: block; font-size: 13.5px; min-width: 0; }
+.nitem .t b { font-weight: 600; }
+.nitem .q { display: block; margin-top: 5px; padding: 5px 9px; border-left: 3px solid var(--bank-soft-line); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 12.5px; color: var(--text-muted); }
+.nitem .q > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.nitem .q.gone { font-style: italic; }
+.nitem .m { display: block; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.nitem .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bank-ink); margin-top: 6px; }
+.np-empty { padding: 48px 20px; text-align: center; color: var(--text-muted); display: grid; justify-items: center; gap: 8px; }
+.np-empty b { color: var(--text); }
+.np-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); }
+.np-f .hint { flex: 1 1 160px; }
+
+/* ---------- My notifications ---------- */
+.set-list { margin-top: 8px; }
+.set-row { display: flex; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--border); }
+.set-row > div { flex: 1; min-width: 0; }
+.set-row b { display: block; font-size: 14px; }
+.set-row small { display: block; color: var(--text-muted); font-size: 12.5px; margin-top: 2px; }
+.set-row .eg { margin-top: 6px; font-size: 12.5px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); color: var(--text-muted); }
+.lockt { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 4px 10px; border-radius: 999px; background: var(--surface-3); white-space: nowrap; }
+.sw { position: relative; width: 44px; height: 26px; flex: none; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.sw i { position: absolute; inset: 0; border-radius: 999px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); transition: background var(--fast); pointer-events: none; }
+.sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform var(--base) var(--ease-spring); }
+.sw input:checked + i { background: var(--bank-primary); box-shadow: none; }
+.sw input:checked + i::after { transform: translateX(18px); }
+.sw input:focus-visible + i { outline: 2px solid var(--bank-ink); outline-offset: 2px; }
+.sgrid2 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.facts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
+.facts li { display: flex; gap: 10px; }
+.facts li svg { color: var(--bank-ink); margin-top: 2px; }
+
+@container (max-width: 880px) { .rgrid, .sgrid2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .np { inset: 0; width: auto; border-radius: 0; border: 0; }
+  .modal { padding: 8px; align-items: end; }
+  .deck .seen { width: 100%; }
+  .deck .seen select { flex: 1; max-width: none; }
+}
+</style>
+</head>
+<body>
+<div class="deck">
+  <h1>Mentions and notifications <small>Harbor CRM 3.0, Phase 4 design for your review. Type @ in a note to tell a colleague; they see it in their bell and land on the note. Try: on Meera Joshi’s Notes, type “@su”, pick Sunita Pawar and post; then switch “Seen as” to Sunita Pawar and open the bell.</small></h1>
+  <div class="seg" id="screens" role="group" aria-label="Screen"></div>
+  <label class="seen"><span>Seen as</span><select id="seenas" aria-label="Seen as"></select></label>
+  <div class="seg"><button id="themeBtn" data-a="theme" aria-pressed="false">Light / dark</button></div>
+</div>
+<div class="stage">
+  <div class="app">
+    <aside class="rail" id="rail" aria-label="Modules"></aside>
+    <div class="main">
+      <div class="tb"><div class="crumb" id="crumb"></div><span class="sp"></span><span id="bellbox"></span><div class="chip-me" id="me"></div></div>
+      <main class="page" id="page"></main>
+    </div>
+  </div>
+</div>
+<div id="panel"></div>
+<div id="modal"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const I = {
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  deal: '<path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/>',
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  checks: '<path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/>',
+  more: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  arrowL: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  approve: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+  note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
+  receipt: '<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
+
+/* ---------- sample bank data (made up for the design) ---------- */
+const NOW = new Date(2026, 11, 22, 16, 0);
+const at = (d, h, m) => new Date(2026, 11, d, h, m).toISOString();
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+function when(iso) {
+  const d = new Date(iso); const mins = Math.round((NOW - d) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  if (sameDay(d, NOW) && mins < 600) return `${Math.round(mins / 60)} h ago`;
+  const y = new Date(NOW); y.setDate(y.getDate() - 1);
+  const t = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  if (sameDay(d, y)) return `Yesterday, ${t}`;
+  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${t}`;
+}
+const USERS = {
+  u1: { n: 'Ravi Kumar', role: 'Sales manager', br: 'Pune Baner', ini: 'RK' },
+  u2: { n: 'Priya Shah', role: 'Sales rep', br: 'Pune Baner', ini: 'PS' },
+  u3: { n: 'Sunita Pawar', role: 'Credit officer', br: 'Pune Baner', ini: 'SP' },
+  u4: { n: 'Kiran Joshi', role: 'Service agent', br: 'Pune Baner', ini: 'KJ' },
+  u5: { n: 'Anita Rao', role: 'Admin', br: 'Head office', ini: 'AR' },
+  u6: { n: 'Vikram Nair', role: 'Sales rep', br: 'Mumbai Andheri', ini: 'VN' },
+  u7: { n: 'Suresh Menon', role: 'Sales rep', br: 'Mumbai Andheri', ini: 'SM' },
+};
+const MANAGERS = ['Admin', 'Branch manager', 'Sales manager'];
+const REC = { name: 'Meera Joshi', kind: 'contact', owner: 'u2', br: 'Pune Baner' };
+/** Who can open Meera Joshi: her branch, and admins. */
+const canSee = (uid) => USERS[uid].br === REC.br || USERS[uid].role === 'Admin';
+const MAX_MENTIONS = 10;
+const MAX_CHARS = 2000;
+
+const KINDS = {
+  mention: { n: 'Someone mentions you', d: 'In a note on any record you can open.', icon: 'at', c: '#f0a500', s: 'Mention', locked: 'Always on: someone is waiting for you.' },
+  approval: { n: 'Approvals for you to decide', d: 'Discounts, large deals and deletions that need your yes.', icon: 'approve', c: '#7a4cc2', s: 'Approval', locked: 'Always on: work stops until you decide.' },
+  decided: { n: 'Your requests are decided', d: 'When someone approves or turns down what you asked for.', icon: 'check', c: '#1d9a6c', s: 'Decided' },
+  assign: { n: 'A record is given to you', d: 'Assigned by a person or a rule, or a converted lead’s new deal.', icon: 'users', c: '#3e6fd8', s: 'Given to you' },
+  handover: { n: 'Work handed over to you', d: 'When someone leaves and their open work moves to you.', icon: 'hand', c: '#c2477a', s: 'Handover' },
+  sla: { n: 'Ticket time limits', d: 'A ticket you own is close to or past its time limit.', icon: 'clock', c: '#d9822b', s: 'Time limit' },
+  note: { n: 'Notes on records you own', d: 'Someone else adds a note to one of your records. New.', icon: 'note', c: '#3f7f70', s: 'Note', off: true },
+};
+/* text: [before, bold record, after]; link: where clicking goes. */
+const NOTIFS = [
+  { id: 'a1', to: 'u1', kind: 'mention', by: 'u3', note: 'n2', at: at(22, 15, 40) },
+  { id: 'a2', to: 'u1', kind: 'approval', by: 'u2', text: ['asks you to approve a 1.5% discount on quote ', 'Q-1048', ''], at: at(22, 11, 5) },
+  { id: 'a3', to: 'u1', kind: 'sla', text: ['Ticket ', '“Card not delivered”', ' has used 80% of its time limit'], at: at(22, 9, 30), read: true },
+  { id: 'a4', to: 'u1', kind: 'assign', by: 'u5', text: ['gave you the deal ', 'Home loan, Patil Traders', ''], at: at(21, 17, 20), read: true },
+  { id: 'a5', to: 'u1', kind: 'decided', by: 'u5', text: ['approved your request to delete ', 'Lead: R. Sharma (duplicate)', ''], at: at(19, 12, 2), read: true },
+  { id: 'a6', to: 'u1', kind: 'handover', by: 'u5', text: ['handed you Deepa Iyer’s open work: ', '4 leads and 2 deals', ''], at: at(18, 10, 15), read: true },
+  { id: 'b1', to: 'u3', kind: 'mention', by: 'u2', note: 'n1', at: at(22, 10, 12) },
+  { id: 'c1', to: 'u2', kind: 'mention', by: 'u3', note: 'n2', at: at(22, 15, 40) },
+  { id: 'c2', to: 'u2', kind: 'sla', text: ['Ticket ', '“Statement not received”', ' went past its time limit and moved to level 1'], at: at(21, 14, 0) },
+  { id: 'e1', to: 'u5', kind: 'approval', by: 'u1', text: ['asks you to approve the deal ', 'Home loan, Iyer & Sons', ' (₹1.2 crore)'], at: at(22, 13, 45) },
+];
+const NOTES = [
+  { id: 'n2', by: 'u3', at: at(22, 15, 40), text: '@{u2} the slips are fine, but I need last year’s Form 16 before I can sanction. @{u1} for your information.' },
+  { id: 'n1', by: 'u2', at: at(22, 10, 12), text: 'She wants a home loan for the shop’s first floor, about ₹40 lakh. @{u3} can you check whether her salary slips are enough?' },
+  { id: 'n0', by: 'u1', at: at(19, 12, 30), text: 'Met her at the branch. She also asked about a current account for the shop.' },
+];
+
+/* ---------- state ---------- */
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const S = { screen: 'record', as: 'u1', notes: clone(NOTES), notifs: clone(NOTIFS), panel: false, tab: 'all', open: '', modal: null, edit: null,
+  draft: '', picked: [], pop: null, prefs: {}, desk: {}, flash: '', fresh: '' };
+let uid = 100;
+const me = () => USERS[S.as];
+const prefsOf = (u) => (S.prefs[u] ||= Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, !v.off])));
+const mineN = () => S.notifs.filter((n) => n.to === S.as).sort((a, b) => b.at.localeCompare(a.at));
+const unread = () => mineN().filter((n) => !n.read).length;
+const noteById = (id) => S.notes.find((n) => n.id === id);
+const mentionsIn = (text) => [...new Set([...text.matchAll(/@\{(u\d+)\}/g)].map((m) => m[1]))];
+const plain = (text) => text.replace(/@\{(u\d+)\}/g, (_, u) => `@${USERS[u].n}`);
+const rich = (text) => esc(text).replace(/@\{(u\d+)\}/g, (_, u) => `<span class="mention${u === S.as ? ' me' : ''}">@${esc(USERS[u].n)}</span>`);
+const canEdit = (n) => n.by === S.as;
+const canDel = (n) => n.by === S.as || MANAGERS.includes(me().role);
+
+/* ---------- the @ picker ---------- */
+/** The word being typed after @, if the caret sits in one. */
+function atQuery(ta) {
+  const before = ta.value.slice(0, ta.selectionStart);
+  const m = before.match(/(^|\s)@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
+  return m ? { q: m[2], start: before.length - m[2].length - 1 } : null;
+}
+function candidates(q) {
+  const s = q.toLowerCase().trim();
+  return Object.keys(USERS).filter((u) => u !== S.as && (!s || USERS[u].n.toLowerCase().split(' ').some((w) => w.startsWith(s)) || USERS[u].n.toLowerCase().startsWith(s)))
+    .sort((a, b) => Number(canSee(b)) - Number(canSee(a))).slice(0, 7);
+}
+function hl(name, q) {
+  const s = q.trim(); if (!s) return esc(name);
+  const i = name.toLowerCase().indexOf(s.toLowerCase());
+  return i < 0 ? esc(name) : `${esc(name.slice(0, i))}<mark>${esc(name.slice(i, i + s.length))}</mark>${esc(name.slice(i + s.length))}`;
+}
+function popHtml() {
+  const p = S.pop; if (!p) return '';
+  const list = candidates(p.q);
+  if (!list.length) return `<div class="mpop" id="mpop" role="listbox" aria-label="People"><div class="none">Nobody called “${esc(p.q)}” works at the bank.</div></div>`;
+  const ok = list.filter(canSee);
+  if (!ok.includes(p.active)) p.active = ok[0] || '';
+  return `<div class="mpop" id="mpop" role="listbox" aria-label="People to mention"><div class="grp">Mention someone · they are told in their bell</div>${list.map((u) => {
+    const x = USERS[u]; const can = canSee(u);
+    return `<button type="button" class="mopt" role="option" id="opt-${u}" data-a="pick" data-u="${u}" aria-selected="${p.active === u}"${can ? '' : ' aria-disabled="true"'}><span class="av">${x.ini}</span><span class="t"><b>${hl(x.n, p.q)}</b><small>${can ? `${esc(x.role)} · ${esc(x.br)}` : `Can’t open this ${REC.kind}: ${esc(x.br)} branch`}</small></span>${can ? '' : ic('lock', 14)}</button>`;
+  }).join('')}</div>`;
+}
+/** People the note will notify: picked from the list and still in the text. */
+function willNotify(text, picked) { return picked.filter((u) => text.includes(`@${USERS[u].n}`)); }
+function toTokens(text, picked) {
+  let t = text;
+  for (const u of willNotify(text, picked)) t = t.split(`@${USERS[u].n}`).join(`@{${u}}`);
+  return t;
+}
+function willHtml(text, picked) {
+  const w = willNotify(text, picked);
+  const over = w.length > MAX_MENTIONS;
+  return w.length ? `${ic('bell', 14)}<span>${over ? `Up to ${MAX_MENTIONS} people per note` : 'Will tell'}</span>${w.map((u) => `<span class="mention">@${esc(USERS[u].n)}</span>`).join('')}`
+    : `${ic('at', 14)}<span>Type @ to tell a colleague</span>`;
+}
+function countHtml(text) { const n = text.length; return n > MAX_CHARS - 200 ? `<span class="count${n > MAX_CHARS ? ' bad' : ''}">${n} / ${MAX_CHARS}</span>` : ''; }
+
+/* ---------- record page ---------- */
+function noteMenu(n) {
+  const it = (a, icon, t, why) => `<button class="it" role="menuitem" data-a="${a}" data-id="${n.id}"${why ? ' disabled' : ''}>${ic(icon, 16)}<span class="t">${t}${why ? `<small>${esc(why)}</small>` : ''}</span></button>`;
+  return `<div class="pop r anim" role="menu" aria-label="Actions for the note">
+    ${it('edit', 'edit', 'Edit', canEdit(n) ? '' : 'Only the person who wrote it can edit it.')}
+    ${it('copylink', 'link', 'Copy link to this note')}<hr>
+    ${it('delnote', 'trash', 'Delete', canDel(n) ? '' : 'Only the writer, managers and admins can delete it.')}</div>`;
+}
+function noteItem(n) {
+  const u = USERS[n.by]; const forMe = mentionsIn(n.text).includes(S.as);
+  const editing = S.edit?.id === n.id;
+  return `<li class="ni-note${forMe ? ' forme' : ''}${S.flash === n.id ? ' flash' : ''}${S.fresh === n.id ? ' popin' : ''}" id="note-${n.id}" data-testid="note">
+    <span class="av">${u.ini}</span>
+    <div style="min-width:0"><div class="who"><b>${esc(u.n)}</b><small>${esc(u.role)} · ${when(n.at)}${n.edited ? ' · edited' : ''}</small>${forMe ? `<span class="tagme">${ic('at', 12)} Mentioned you</span>` : ''}</div>
+      ${editing ? `<div class="edit-box">${composer('ed', S.edit.text, S.edit.picked, true)}</div>` : `<div class="tx">${rich(n.text)}</div>`}</div>
+    <div class="na">${editing ? '' : `<button class="btn sq xs ghost" data-a="nmore" data-id="${n.id}" id="m-${n.id}" aria-haspopup="true" aria-expanded="${S.open === n.id}" aria-label="More for ${esc(u.n)}’s note">${ic('more', 16)}</button>${S.open === n.id ? noteMenu(n) : ''}`}</div></li>`;
+}
+function composer(id, text, picked, edit) {
+  return `<div class="composer" id="box-${id}"><label class="sr" for="${id}">${edit ? 'Edit the note' : `Add a note about ${esc(REC.name)}`}</label>
+    <textarea id="${id}" placeholder="${edit ? '' : `Add a note… type @ to mention someone`}" rows="3" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="${S.pop?.box === id}"${S.pop?.box === id && S.pop.active ? ` aria-activedescendant="opt-${S.pop.active}"` : ''}>${esc(text)}</textarea>
+    <div id="pop-${id}">${S.pop?.box === id ? popHtml() : ''}</div>
+    <div class="ctools"><span class="will" id="will-${id}">${willHtml(text, picked)}</span><span id="count-${id}">${countHtml(text)}</span>
+      <button class="btn xs ghost" data-a="addat" data-box="${id}" aria-label="Mention someone" title="Mention someone">${ic('at', 15)}</button>
+      ${edit ? `<button class="btn xs" data-a="canceledit">Cancel</button><button class="btn xs pri" data-a="saveedit">Save</button>` : `<button class="btn xs pri" data-a="post" id="postbtn">${ic('send', 14)} Add note</button>`}</div></div>`;
+}
+function notesCard() {
+  return `<section class="card nk" aria-labelledby="nk-h" data-testid="record-card-notes"><div class="nk-h"><h3 id="nk-h">Notes <small>${S.notes.length}</small></h3></div>
+    ${composer('nt', S.draft, S.picked, false)}
+    <div class="try"><span>Try in this design:</span><button class="chip" data-a="incoming">${ic('at', 13)} Someone mentions ${esc(me().n.split(' ')[0])}</button>${(() => { const o = S.as === 'u3' ? 'u2' : 'u3'; return `<button class="chip" data-a="seenas" data-u="${o}">Be ${esc(USERS[o].n)}</button>`; })()}</div>
+    <ul class="nl" aria-label="Notes">${S.notes.map(noteItem).join('')}</ul></section>`;
+}
+function recordPage() {
+  const owner = USERS[REC.owner];
+  return `<div class="ph"><div><button class="btn xs ghost" data-a="noop" style="margin-bottom:6px">${ic('arrowL', 14)} Contacts</button>
+      <div class="rhead"><span class="av" style="width:52px;height:52px;font-size:18px;font-family:var(--font-display)">MJ</span><div><h2>Meera Joshi</h2><p>Proprietor, Patil Traders · ${esc(REC.br)} · Owner ${esc(owner.n)}</p></div></div></div></div>
+    ${canSee(S.as) ? `<div class="rgrid">
+      <div class="rcol"><section class="card rcard"><h3>Details</h3><dl class="kv">
+        <dt>Email</dt><dd>meera@patiltraders.example</dd><dt>Phone</dt><dd>+91 90000 41736</dd><dt>Account</dt><dd>Patil Traders</dd>
+        <dt>Branch</dt><dd>${esc(REC.br)}</dd><dt>Customer since</dt><dd>Nov 2026</dd></dl></section>
+        <section class="card rcard"><h3>Who can be mentioned here</h3><p class="hint" style="font-size:13px">Everyone who can open this contact: the ${esc(REC.br)} branch and admins. People in other branches show greyed out in the list, so a note never reaches someone who can’t read it.</p></section></div>
+      ${notesCard()}</div>` : `<section class="card scard"><h3>${ic('lock', 18)} ${esc(me().n)} can’t open this contact</h3><p>It belongs to the ${esc(REC.br)} branch. That is why ${esc(me().n)} shows greyed out in the @ list here.</p></section>`}`;
+}
+
+/* ---------- bell and panel ---------- */
+function bellHtml(ring) {
+  const n = unread();
+  return `<button class="bell${ring ? ' ring' : ''}" data-a="bell" id="bell" aria-haspopup="dialog" aria-expanded="${S.panel}" aria-label="Notifications${n ? `, ${n} unread` : ''}">${ic('bell', 19)}${n ? `<span class="badge">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
+}
+function nItem(x) {
+  const k = KINDS[x.kind]; const by = x.by ? USERS[x.by] : null;
+  let body;
+  if (x.kind === 'mention') {
+    const n = noteById(x.note);
+    body = `<span class="t"><b>${esc(by.n)}</b> mentioned you on <b>${esc(REC.name)}</b>${n ? `<span class="q"><span>${esc(plain(n.text))}</span></span>` : '<span class="q gone">This note was deleted.</span>'}</span>`;
+  } else {
+    body = `<span class="t">${by ? `<b>${esc(by.n)}</b> ` : ''}${esc(x.text[0])}<b>${esc(x.text[1])}</b>${esc(x.text[2])}</span>`;
+  }
+  const ico = by ? `<span class="nico person" aria-hidden="true">${by.ini}${x.kind === 'mention' ? '<span class="at">@</span>' : ''}</span>` : `<span class="nico" style="--c:${k.c}" aria-hidden="true">${ic(k.icon, 18)}</span>`;
+  return `<button class="nitem${x.read ? '' : ' unread'}${S.fresh === x.id ? ' popin' : ''}" data-a="openn" data-id="${x.id}" data-testid="notification">${ico}<span style="min-width:0">${body}<span class="m">${esc(k.s)} · ${when(x.at)}</span></span>${x.read ? '<span></span>' : '<span class="dot" aria-label="Unread"></span>'}</button>`;
+}
+function panelHtml() {
+  if (!S.panel) return '';
+  const all = mineN();
+  const list = S.tab === 'mentions' ? all.filter((x) => x.kind === 'mention') : S.tab === 'unread' ? all.filter((x) => !x.read) : all;
+  const today = list.filter((x) => sameDay(new Date(x.at), NOW)); const earlier = list.filter((x) => !sameDay(new Date(x.at), NOW));
+  const tab = (k, t, n) => `<button data-a="tab" data-v="${k}" aria-current="${S.tab === k ? 'page' : 'false'}">${t}${n ? ` <small>${n}</small>` : ''}</button>`;
+  const empty = { all: ['Nothing yet', 'Mentions, approvals and records given to you appear here.'], mentions: ['No mentions', 'When someone types @' + me().n + ' in a note, it shows here.'], unread: ['All caught up', 'You have read everything.'] }[S.tab];
+  return `<div class="np-scrim" data-a="closepanel"></div><section class="np" role="dialog" aria-modal="true" aria-labelledby="np-h" data-testid="notifications-panel">
+    <div class="np-h"><h3 id="np-h">Notifications${unread() ? `<small>${unread()} unread</small>` : ''}</h3>
+      <button class="btn xs ghost" data-a="readall"${unread() ? '' : ' disabled'}>${ic('checks', 15)} Mark all read</button>
+      <button class="btn sq ghost" data-a="closepanel" id="np-close" aria-label="Close notifications">${ic('x', 18)}</button></div>
+    <div class="tbx" role="group" aria-label="Show">${tab('all', 'All')}${tab('mentions', 'Mentions', all.filter((x) => x.kind === 'mention' && !x.read).length)}${tab('unread', 'Unread', unread())}</div>
+    <div class="np-list">${list.length ? `${today.length ? `<div class="np-day">Today</div>${today.map(nItem).join('')}` : ''}${earlier.length ? `<div class="np-day">Earlier</div>${earlier.map(nItem).join('')}` : ''}`
+      : `<div class="np-empty">${ic('bell', 30)}<b>${empty[0]}</b><span>${esc(empty[1])}</span></div>`}</div>
+    <div class="np-f"><span class="hint">Kept for 30 days.</span><button class="btn xs" data-a="toset">${ic('sliders', 14)} My notifications</button></div></section>`;
+}
+
+/* ---------- My notifications ---------- */
+function settingsPage() {
+  const p = prefsOf(S.as); const desk = S.desk[S.as];
+  return `<div class="ph"><div><div class="eyebrow"><i></i>${esc(me().n)}</div><h2>My notifications</h2><p>What reaches your bell. Each person chooses for themselves; admins can’t turn yours off.</p></div></div>
+    <div class="sgrid2"><section class="card scard"><h3>${ic('bell', 18)} In your bell</h3><p>Turning one off stops new ones; what is already in your bell stays.</p>
+      <div class="set-list">${Object.entries(KINDS).map(([k, v]) => `<div class="set-row"><span class="nico" style="--c:${v.c}">${ic(v.icon, 18)}</span><div><b id="k-${k}">${esc(v.n)}</b><small>${esc(v.d)}</small></div>
+        ${v.locked ? `<span class="lockt" title="${esc(v.locked)}">${ic('lock', 12)} Always on</span>` : `<label class="sw"><input type="checkbox" role="switch" data-pref="${k}" aria-labelledby="k-${k}"${p[k] ? ' checked' : ''}><i></i></label>`}</div>`).join('')}</div></section>
+      <div class="rcol">
+        <section class="card scard"><h3>${ic('monitor', 18)} Desktop alerts</h3><p>A small alert in the corner of your screen while Harbor is open in a tab, even when you are in another app.</p>
+          <div class="set-row" style="border-top:0"><div><b id="k-desk">Show desktop alerts</b><small>${desk ? 'On for this browser.' : 'Your browser asks once before the first one.'}</small></div><label class="sw"><input type="checkbox" role="switch" id="desk" aria-labelledby="k-desk"${desk ? ' checked' : ''}><i></i></label></div></section>
+        <section class="card scard"><h3>${ic('history', 18)} How it works</h3><ul class="facts">
+          <li>${ic('clock', 15)}<span>Harbor checks for new ones every minute while a tab is open, and at once when you move to another page.</span></li>
+          <li>${ic('mail', 15)}<span>No emails: everything stays inside Harbor.</span></li>
+          <li>${ic('history', 15)}<span>Kept 30 days, read or not, up to 200.</span></li>
+          <li>${ic('shield', 15)}<span>You only hear about records you can open.</span></li></ul></section></div></div>`;
+}
+
+/* ---------- decisions ---------- */
+const DEC = [
+  ['Where notes are written', 'A Notes card on Leads, Contacts, Accounts, Deals, Quotes, Products and Campaigns, in its own table; today’s contact notes move into it. Tickets keep their conversation (replies to the customer and internal notes), and @mentions work in internal notes only, never in replies the customer sees.', 'Notes on those seven modules; mentions in ticket internal notes too.'],
+  ['Who can be mentioned', 'Anyone active in the bank who can open the record. People who can’t (another branch, or a role without access to the module) show greyed out with the reason, so a note never reaches someone who can’t read it. People who have left the bank don’t show.', 'As described.'],
+  ['Teams and branches', 'Mention people only, up to 10 in one note. An @team or @branch could tell 40 people at once and gets ignored quickly; it can come later if people ask for it.', 'People only, at most 10 per note.'],
+  ['Changing and deleting notes', 'The writer can edit a note (it shows “edited”) or delete it; managers and admins can delete any note. People added in an edit are told; people taken out are not told again. If a note is deleted, its mentions stay in the bell but say “This note was deleted”.', 'As described; no edit history kept.'],
+  ['What goes in the bell', 'Mentions, approvals to decide, your requests decided, records given to you, work handed over, ticket time limits, and one new kind, notes on records you own (off unless you turn it on). Today the bell only guesses an item’s kind from its words; each item will carry its kind and record, so it shows the right picture and opens the right place.', 'Those seven kinds; mentions and approvals can’t be turned off.'],
+  ['How fast it arrives', 'The app asks for new ones every 60 seconds while a tab is open and visible, and at once when you move between pages. No always-on connection: the free server sleeps and can’t hold one. Desktop alerts are optional, while Harbor is open in a tab.', 'Every 60 seconds; desktop alerts off until each person turns them on.'],
+  ['Email', 'In-app only for now. Email needs a sending service with a small free allowance, and it would carry customer details outside the app. A daily summary email can come later as its own item.', 'No email.'],
+  ['How long they are kept', 'Today each person keeps their newest 50. This keeps everything for 30 days, read or not, up to 200 per person, and is the notifications part of the log clean-up item. A mention opens its note for as long as the note exists.', '30 days, up to 200 per person.'],
+];
+function decidePage() {
+  const how = [
+    ['at', 'Mention a colleague', 'Type @ in a note and pick a name. Only people who can open the record are offered, and the note shows who will be told before you post.'],
+    ['bell', 'One bell for everything', 'Mentions, approvals, records given to you and ticket time limits, each with its own picture, newest first, with a Mentions tab.'],
+    ['note', 'Land on the note', 'Opening a mention goes to the record and highlights the note, so nobody hunts through the history.'],
+    ['sliders', 'Each person decides', 'My notifications turns kinds on or off; mentions and approvals always arrive.'],
+  ];
+  return `<div class="ph"><div><h2>How mentions and notifications work</h2><p>Notes on records where you can name a colleague, and one bell where everything meant for you arrives and takes you to where it happened.</p></div></div>
+    <div class="how">${how.map(([i, t, p]) => `<div class="card"><h4>${ic(i, 18)}${t}</h4><p>${p}</p></div>`).join('')}</div>
+    <section><div class="sech"><h3>Your decisions</h3><p>What I need from you before building. My recommendation is under each.</p></div>
+    <div class="dec">${DEC.map(([b, p, r], i) => `<div class="card dc"><span class="n">${i + 1}</span><div><b>${b}</b><p>${p}</p><div class="rec">${ic('check', 14)}<span>${r}</span></div></div></div>`).join('')}</div></section>`;
+}
+
+/* ---------- dialogs ---------- */
+function modal() {
+  const m = S.modal; if (!m) return '';
+  if (m.k === 'delnote') {
+    const n = noteById(m.id); const w = mentionsIn(n.text);
+    return `<div class="modal" data-a="scrim"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dn-h" aria-describedby="dn-p"><h3 id="dn-h">Delete ${n.by === S.as ? 'your' : `${esc(USERS[n.by].n)}’s`} note?</h3>
+      <p id="dn-p">It disappears from ${esc(REC.name)} for everyone.${w.length ? ` ${esc(w.map((u) => USERS[u].n).join(' and '))} keep${w.length === 1 ? 's' : ''} the mention in the bell, marked “This note was deleted”.` : ''}</p>
+      <div class="dact"><button class="btn" data-a="close" id="dn-keep">Keep it</button><button class="btn red" data-a="dodel" data-id="${n.id}">${ic('trash', 16)} Delete</button></div></div></div>`;
+  }
+  return '';
+}
+
+/* ---------- render ---------- */
+const SCREENS = [['record', 'Record page'], ['settings', 'My notifications'], ['decide', 'Your decisions']];
+const CRUMB = { record: ['Contacts', 'Meera Joshi'], settings: ['Profile', 'My notifications'], decide: ['Mentions and notifications', 'Decisions'] };
+const isDark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+function render(ring) {
+  const a = document.activeElement; const fid = a && a.id; let sel = null;
+  try { sel = a.selectionStart; } catch (e) { sel = null; }
+  $('screens').innerHTML = SCREENS.map(([k, n]) => `<button aria-pressed="${S.screen === k}" data-s="${k}">${n}</button>`).join('');
+  $('seenas').innerHTML = Object.entries(USERS).map(([k, u]) => `<option value="${k}"${k === S.as ? ' selected' : ''}>${esc(u.n)} · ${esc(u.role)}, ${esc(u.br)}</option>`).join('');
+  const on = (k) => (S.screen === k ? 'on' : '');
+  $('rail').innerHTML = `<span class="logo">H</span><span class="dim" aria-hidden="true">${ic('dashboard', 18)}</span><button data-s="record" class="${on('record')}" aria-label="Contacts" title="Contacts">${ic('users', 18)}</button><span class="dim" aria-hidden="true">${ic('deal', 18)}</span><span class="dim" aria-hidden="true">${ic('ticket', 18)}</span><button data-s="settings" class="${on('settings')}" aria-label="My notifications" title="My notifications">${ic('sliders', 18)}</button>`;
+  $('crumb').innerHTML = CRUMB[S.screen].map((x, i, c) => (i === c.length - 1 ? `<b>${esc(x)}</b>` : `<span>${esc(x)}</span><span>›</span>`)).join('');
+  $('bellbox').innerHTML = bellHtml(ring);
+  $('me').innerHTML = `<span class="av" style="width:26px;height:26px;font-size:10px">${me().ini}</span><span>${esc(me().n)} · ${esc(me().role)}</span>`;
+  $('page').innerHTML = { record: recordPage, settings: settingsPage, decide: decidePage }[S.screen]();
+  $('panel').innerHTML = panelHtml();
+  $('modal').innerHTML = modal();
+  $('themeBtn').setAttribute('aria-pressed', String(isDark()));
+  if (fid) { const el = $(fid); if (el && el !== a) { el.focus({ preventScroll: true }); try { if (sel != null) el.setSelectionRange(sel, sel); } catch (e) { /* not a text field */ } } }
+}
+function go(screen) { S.screen = screen; S.open = ''; S.pop = null; S.edit = null; S.panel = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+let tt;
+function toast(msg, action) {
+  const t = $('toast'); t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button data-a="${action[0]}" data-id="${action[2] || ''}">${esc(action[1])}</button>` : ''}`; t.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), action ? 6000 : 3400);
+}
+/** Updates just the picker and the "Will tell" line while typing, so the caret stays put. */
+function refreshBox(id) {
+  const ta = $(id); if (!ta) return;
+  const st = id === 'nt' ? { text: S.draft, picked: S.picked } : S.edit;
+  $(`pop-${id}`).innerHTML = S.pop?.box === id ? popHtml() : '';
+  $(`will-${id}`).innerHTML = willHtml(st.text, st.picked);
+  $(`count-${id}`).innerHTML = countHtml(st.text);
+  ta.setAttribute('aria-expanded', String(S.pop?.box === id));
+  if (S.pop?.box === id && S.pop.active) ta.setAttribute('aria-activedescendant', `opt-${S.pop.active}`); else ta.removeAttribute('aria-activedescendant');
+}
+function pick(u) {
+  const p = S.pop; if (!p || !canSee(u)) return;
+  const ta = $(p.box); const st = p.box === 'nt' ? null : S.edit;
+  const text = ta.value; const caret = ta.selectionStart;
+  const next = `${text.slice(0, p.start)}@${USERS[u].n} ${text.slice(caret)}`;
+  const pos = p.start + USERS[u].n.length + 2;
+  if (st) { st.text = next; if (!st.picked.includes(u)) st.picked.push(u); } else { S.draft = next; if (!S.picked.includes(u)) S.picked.push(u); }
+  ta.value = next; S.pop = null; ta.focus(); ta.setSelectionRange(pos, pos); refreshBox(p.box);
+}
+function notify(to, by, noteId) {
+  if (to === by || !canSee(to)) return null;
+  const x = { id: 'z' + ++uid, to, kind: 'mention', by, note: noteId, at: NOW.toISOString() };
+  S.notifs.push(x); return x;
+}
+
+/* ---------- actions ---------- */
+function act(a, ds, el) {
+  switch (a) {
+    case 'theme': document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; render(); return;
+    case 'noop': toast('In the app this goes back to the Contacts list.'); return;
+    case 'seenas': setAs(ds.u || ds.id); return;
+    case 'addat': {
+      const ta = $(ds.box); const pos = ta.selectionStart; const before = ta.value.slice(0, pos); const sp = before && !/\s$/.test(before) ? ' ' : '';
+      const v = `${before}${sp}@${ta.value.slice(pos)}`; ta.value = v;
+      if (ds.box === 'nt') S.draft = v; else S.edit.text = v;
+      ta.focus(); ta.setSelectionRange(pos + sp.length + 1, pos + sp.length + 1); S.pop = { box: ds.box, q: '', start: pos + sp.length, active: '' }; refreshBox(ds.box); return;
+    }
+    case 'pick': {
+      if (!canSee(ds.u)) { toast(`${USERS[ds.u].n} can’t open this contact, so they can’t be mentioned here.`); return; }
+      pick(ds.u); return;
+    }
+    case 'post': {
+      const text = S.draft.trim();
+      if (!text) { $('nt').focus(); toast('Write something first.'); return; }
+      if (text.length > MAX_CHARS) { toast(`A note can be up to ${MAX_CHARS} characters.`); return; }
+      const w = willNotify(text, S.picked);
+      if (w.length > MAX_MENTIONS) { toast(`Mention up to ${MAX_MENTIONS} people in one note.`); return; }
+      const n = { id: 'n' + ++uid, by: S.as, at: NOW.toISOString(), text: toTokens(text, S.picked) };
+      S.notes.unshift(n); w.forEach((u) => notify(u, S.as, n.id));
+      S.draft = ''; S.picked = []; S.pop = null; S.fresh = n.id; render(); S.fresh = '';
+      toast(w.length ? `Note added. ${w.map((u) => USERS[u].n).join(' and ')} ${w.length === 1 ? 'is' : 'are'} told in the bell.` : 'Note added.', w.length ? ['seenas', `See as ${USERS[w[0]].n.split(' ')[0]}`, w[0]] : null);
+      return;
+    }
+    case 'nmore': S.open = S.open === ds.id ? '' : ds.id; render(); return;
+    case 'edit': { const n = noteById(ds.id); S.open = ''; S.edit = { id: n.id, text: plain(n.text), picked: mentionsIn(n.text), was: mentionsIn(n.text) }; render(); const ta = $('ed'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); return; }
+    case 'canceledit': { const id = S.edit.id; S.edit = null; S.pop = null; render(); $(`m-${id}`)?.focus(); return; }
+    case 'saveedit': {
+      const e = S.edit; const text = e.text.trim(); const n = noteById(e.id);
+      if (!text) { toast('A note can’t be empty. Delete it instead.'); return; }
+      const w = willNotify(text, e.picked); if (w.length > MAX_MENTIONS) { toast(`Mention up to ${MAX_MENTIONS} people in one note.`); return; }
+      const added = w.filter((u) => !e.was.includes(u));
+      const changed = toTokens(text, e.picked) !== n.text;
+      n.text = toTokens(text, e.picked); if (changed) n.edited = true;
+      added.forEach((u) => notify(u, S.as, n.id));
+      S.edit = null; S.pop = null; render(); $(`m-${n.id}`)?.focus();
+      toast(!changed ? 'No changes.' : added.length ? `Saved. ${added.map((u) => USERS[u].n).join(' and ')} ${added.length === 1 ? 'is' : 'are'} told now.` : 'Saved.'); return;
+    }
+    case 'copylink': S.open = ''; render(); toast('Link copied. It opens Meera Joshi with this note highlighted.'); return;
+    case 'delnote': S.open = ''; S.modal = { k: 'delnote', id: ds.id }; render(); $('dn-keep')?.focus(); return;
+    case 'dodel': { const i = S.notes.findIndex((n) => n.id === ds.id); S.notes.splice(i, 1); S.modal = null; render(); toast('Note deleted.'); return; }
+    case 'close': { const id = S.modal?.id; S.modal = null; render(); $(`m-${id}`)?.focus(); return; }
+    case 'scrim': if (el === document.querySelector('.modal')) act('close', {}); return;
+    case 'bell': S.panel = !S.panel; S.tab = S.tab || 'all'; render(); if (S.panel) $('np-close')?.focus(); return;
+    case 'closepanel': S.panel = false; render(); $('bell')?.focus(); return;
+    case 'tab': S.tab = ds.v; render(); return;
+    case 'readall': mineN().forEach((x) => { x.read = true; }); render(); toast('All marked as read.'); return;
+    case 'toset': go('settings'); return;
+    case 'openn': {
+      const x = S.notifs.find((n) => n.id === ds.id); x.read = true;
+      if (x.kind === 'mention') {
+        if (!noteById(x.note)) { render(); toast('That note was deleted.'); return; }
+        S.panel = false; S.screen = 'record'; S.flash = x.note; render(); S.flash = '';
+        $(`note-${x.note}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+      }
+      render(); toast(`In the app this opens ${x.text[1]}.`); return;
+    }
+    case 'incoming': {
+      const by = S.as === 'u3' ? 'u2' : 'u3';
+      const n = { id: 'n' + ++uid, by, at: NOW.toISOString(), text: `@{${S.as}} can you call her tomorrow about the Form 16? She prefers mornings.` };
+      S.notes.unshift(n); const x = notify(S.as, by, n.id); S.fresh = x.id;
+      render(true); S.fresh = '';
+      toast(`${USERS[by].n} mentioned you on Meera Joshi.`, ['openn', 'Open', x.id]); return;
+    }
+  }
+}
+function setAs(u) {
+  S.as = u; S.open = ''; S.pop = null; S.edit = null; S.draft = ''; S.picked = []; render();
+  toast(`Seen as ${me().n}${unread() ? `: ${unread()} unread in the bell` : ''}`);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a],[data-s]');
+  if (S.pop && !e.target.closest('.mpop, textarea, [data-a="addat"]')) { const box = S.pop.box; S.pop = null; refreshBox(box); }
+  if (!b || b.disabled) { if (S.open && !e.target.closest('.pop')) { S.open = ''; render(); } return; }
+  if (b.dataset.s) { go(b.dataset.s); return; }
+  if (b.dataset.a === 'scrim' && e.target !== b) return;
+  if (S.open && b.dataset.a !== 'nmore' && !b.closest('.pop')) S.open = '';
+  e.preventDefault();
+  act(b.dataset.a, b.dataset, e.target);
+});
+document.addEventListener('mousedown', (e) => { if (e.target.closest('.mopt')) e.preventDefault(); });
+document.addEventListener('keydown', (e) => {
+  const ta = e.target.tagName === 'TEXTAREA' ? e.target : null;
+  if (ta && S.pop?.box === ta.id) {
+    const ok = candidates(S.pop.q).filter(canSee);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!ok.length) return; const i = ok.indexOf(S.pop.active); S.pop.active = ok[(i + (e.key === 'ArrowDown' ? 1 : -1) + ok.length) % ok.length]; refreshBox(ta.id); $(`opt-${S.pop.active}`)?.scrollIntoView({ block: 'nearest' }); return; }
+    if ((e.key === 'Enter' || e.key === 'Tab') && S.pop.active) { e.preventDefault(); pick(S.pop.active); return; }
+    if (e.key === 'Escape') { e.preventDefault(); S.pop = null; refreshBox(ta.id); return; }
+  }
+  if (ta && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); act(ta.id === 'nt' ? 'post' : 'saveedit', {}); return; }
+  if (e.key === 'Escape') {
+    if (S.modal) { act('close', {}); return; }
+    if (S.panel) { act('closepanel', {}); return; }
+    if (S.edit && ta) { act('canceledit', {}); return; }
+    if (S.open) { const id = 'm-' + S.open; S.open = ''; render(); $(id)?.focus(); }
+    return;
+  }
+  if (e.key === 'Tab' && (S.modal || S.panel)) {
+    const root = document.querySelector(S.modal ? '.dlg' : '.np');
+    const f = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), select, textarea')];
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+document.addEventListener('input', (e) => {
+  const ta = e.target; if (ta.tagName !== 'TEXTAREA') return;
+  if (ta.id === 'nt') S.draft = ta.value; else if (ta.id === 'ed' && S.edit) S.edit.text = ta.value; else return;
+  const q = atQuery(ta);
+  S.pop = q ? { box: ta.id, q: q.q, start: q.start, active: S.pop?.box === ta.id ? S.pop.active : '' } : null;
+  refreshBox(ta.id);
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.id === 'seenas') { setAs(el.value); return; }
+  if (el.dataset.pref) { prefsOf(S.as)[el.dataset.pref] = el.checked; toast(`${KINDS[el.dataset.pref].n}: ${el.checked ? 'on' : 'off'}`); return; }
+  if (el.id === 'desk') { S.desk[S.as] = el.checked; render(); toast(el.checked ? 'In the app your browser now asks whether Harbor may show alerts.' : 'Desktop alerts off.'); }
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+render();
+}
+</script>
+</body>
+</html>

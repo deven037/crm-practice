@@ -16,6 +16,7 @@ import { canWriteQuotes, dayText, firstYearOf, isDecided, mayApprove, moneyShort
 import { QuotePaper, QuoteStatusPill, RejectDialog } from './quotes/quoteBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { NotesCard } from './notes/NotesCard';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
@@ -257,6 +258,7 @@ export function QuoteDetail() {
             </section>
           </aside>
         </div>
+        <div className="nt-wrap"><NotesCard module="quotes" recordId={quote.id} recordName={quote.quoteNumber} /></div>
         <div className="dk-wrap"><DocumentsCard module="quotes" recordId={quote.id} /></div>
       </LayoutRecordPages>
 

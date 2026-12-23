@@ -73,7 +73,7 @@ function tellNewOwner(module: string, record: Rec, req: Request, byRule: boolean
   const owner = record.ownerId as string | null | undefined;
   if (!owner || owner === req.user!.id) return;
   const what = `${SINGULAR[module] ?? 'record'} ${label(record)}`;
-  notify([owner], byRule ? `New ${what} assigned to you by a rule` : `${req.user!.name} gave you the ${what}`, { link: recordLink(module, record.id) });
+  notify([owner], byRule ? `New ${what} assigned to you by a rule` : `${req.user!.name} gave you the ${what}`, { link: recordLink(module, record.id), kind: 'assign', actorId: byRule ? null : req.user!.id, actorName: byRule ? null : req.user!.name, recordModule: module, recordId: record.id });
 }
 
 /**
@@ -106,7 +106,7 @@ function needApproval(ch: Change, rule: NonNullable<ReturnType<typeof judge>['ap
     store.approvals.removeMany(store.approvals.all().filter((a) => a.status !== 'pending' && Date.parse(a.decidedAt ?? a.requestedAt) < old).map((a) => a.id));
     store.logAudit(req.user!.name, 'approval.request', `Asked for approval: ${rule.name} (${pending.label})`);
     const deciders = peopleInRoles(ap.approverRoleIds);
-    notify(deciders.some((id) => id !== req.user!.id) ? deciders : admins(), `${req.user!.name} asks for approval: ${rule.name} (${pending.label})`, { link: '/approvals', skip: req.user!.id });
+    notify(deciders.some((id) => id !== req.user!.id) ? deciders : admins(), `${req.user!.name} asks for approval: ${rule.name} (${pending.label})`, { link: '/approvals', skip: req.user!.id, kind: 'approval', actorId: req.user!.id, actorName: req.user!.name, recordModule: ch.module, recordId: ch.next.id });
   }
   throw new ApiError(409, 'approval_needed', `${rule.name}: sent for approval. It goes ahead once it is approved.`, { approvalId: pending.id });
 }

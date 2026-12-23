@@ -84,9 +84,7 @@ export const TABLE_MAPS: TableMap[] = [
   {
     collection: 'contacts', table: 'contacts', custom: true,
     fields: fields('name', 'email', 'phone', 'accountId?', 'title', 'tags', 'avatar?', 'layoutName?', 'recordTypeId?', STAMP),
-    children: [
-      { field: 'notes', table: 'contact_notes', parent: 'contact_id', fields: fields('id', 'text', STAMP) },
-    ],
+    children: [],
   },
   {
     collection: 'leads', table: 'leads', custom: true, children: [],
@@ -125,7 +123,7 @@ export const TABLE_MAPS: TableMap[] = [
       'slaDue=', 'firstReplyDue?', 'firstReplyAt?', 'pausedAt?', 'pausedMinutes', 'resolvedAt?', 'escalation', 'warnedAt?', 'layoutName?', 'recordTypeId?', 'branchId?', 'ticketNo?', STAMP,
     ),
     children: [
-      { field: 'comments', table: 'ticket_comments', parent: 'ticket_id', fields: fields('id', 'author', 'authorId?', 'kind', 'text', STAMP) },
+      { field: 'comments', table: 'ticket_comments', parent: 'ticket_id', fields: fields('id', 'author', 'authorId?', 'kind', 'text', 'mentions', STAMP) },
     ],
   },
   {
@@ -144,7 +142,7 @@ export const TABLE_MAPS: TableMap[] = [
     collection: 'activities', table: 'activities', custom: false, children: [],
     fields: fields('text', 'icon', 'when:at', 'type', 'userId', 'userName', 'recordModule?', 'recordId?', 'recordName', 'outcome', 'durationMin?', 'notes', 'system'),
   },
-  { collection: 'notifications', table: 'notifications', custom: false, children: [], fields: fields('text', 'read', 'when:at', 'userId?', 'link?') },
+  { collection: 'notifications', table: 'notifications', custom: false, children: [], fields: fields('text', 'read', 'when:at', 'userId?', 'link?', 'kind', 'actorId?', 'actorName?', 'recordModule?', 'recordId?', 'noteId?') },
   {
     collection: 'fieldHistory', table: 'field_history', custom: false, children: [],
     fields: fields('module', 'recordId', 'changes', 'byId?', 'byName', 'at'),
@@ -175,6 +173,11 @@ export const TABLE_MAPS: TableMap[] = [
     // What each file is; its bytes are in document_contents, read only when it is opened (documents.ts).
     collection: 'documents', table: 'documents', custom: false, children: [],
     fields: fields('recordModule', 'recordId', 'name', 'size', 'mime', 'categoryId', 'addedById?', 'addedByName', 'nameOnly', 'deletedAt?', 'deletedByName?', 'history', STAMP, 'updatedAt'),
+  },
+  {
+    // Notes on records with their @mentions (design/v3/mentions.html, notes.ts).
+    collection: 'notes', table: 'notes', custom: false, children: [],
+    fields: fields('recordModule', 'recordId', 'text', 'authorId?', 'authorName', 'mentions', 'editedAt?', STAMP, 'updatedAt'),
   },
 ];
 

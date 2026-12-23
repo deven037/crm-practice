@@ -87,12 +87,6 @@ export interface Product {
   customFields?: Record<string, string | number | boolean | null>;
 }
 
-export interface ContactNote {
-  id: string;
-  text: string;
-  createdAt: string;
-}
-
 export interface Contact {
   id: string;
   name: string;
@@ -102,7 +96,6 @@ export interface Contact {
   title: string;
   tags: string[];
   avatar: string | null;
-  notes: ContactNote[];
   createdAt: string;
   layoutName?: string | null;
   customFields?: Record<string, string | number | boolean | null>;
@@ -282,6 +275,8 @@ export interface TicketComment {
   /** Missing on comments written before 3.0; those count as replies. */
   kind?: TicketCommentKind;
   authorId?: string | null;
+  /** People named with @ in an internal note (design/v3/mentions.html). */
+  mentions?: string[];
 }
 
 export interface Ticket {
@@ -422,6 +417,39 @@ export interface AppNotification {
   userId?: string | null;
   /** Where clicking it goes, e.g. /deals/deal-3. */
   link?: string | null;
+  /** What it is about (design/v3/mentions.html, decision 5). 'other' for items made before 2026-12. */
+  kind?: NotifKind;
+  /** Who caused it, for the picture in the bell. */
+  actorId?: string | null;
+  actorName?: string | null;
+  recordModule?: string | null;
+  recordId?: string | null;
+  /** The note (or ticket internal note) a mention is in. */
+  noteId?: string | null;
+}
+
+export type NotifKind = 'mention' | 'approval' | 'decided' | 'assign' | 'handover' | 'sla' | 'note' | 'other';
+
+/** A note on a record, with the people it mentions (Phase 4, design/v3/mentions.html). */
+export interface NoteItem {
+  id: string;
+  recordModule: string;
+  recordId: string;
+  /** The words as written; a mention shows as @Name. */
+  text: string;
+  authorId?: string | null;
+  authorName: string;
+  /** Ids of the people mentioned. */
+  mentions: string[];
+  editedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/** One person's notification choices (decision 5). id is the user's id; a kind not listed keeps its starting value. */
+export interface NotifPrefs {
+  id: string;
+  kinds: Partial<Record<NotifKind, boolean>>;
 }
 
 /** One field that changed: values as they were stored (custom fields as customFields.<key>). */

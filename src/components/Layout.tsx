@@ -17,6 +17,7 @@ import { SetupMenu } from './shell/SetupMenu';
 import { SetupProvider } from '../pages/setup/SetupContext';
 import './feedback-widget';
 import { applyBankTheme } from '../theme/bankTheme';
+import { alertNew, alertsOn } from '../pages/settings/desktopAlerts';
 
 const PRODUCT_NAME = import.meta.env.VITE_PRODUCT_NAME?.trim() || 'Harbor CRM';
 
@@ -199,14 +200,24 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
 
   useEffect(() => (notifOpen ? closeOnEscape(document, () => setNotifOpen(false)) : undefined), [notifOpen]);
 
-  // The bell is each person's own (fix batch 2): fetch it again every minute and when it is opened.
+  // The bell is each person's own (fix batch 2). It is checked every minute while the tab is in
+  // view, when the tab comes back into view, and on every move to another page (design/v3/mentions.html, decision 6).
   useEffect(() => {
     if (!user) return undefined;
-    refreshBell();
-    const timer = window.setInterval(refreshBell, 60_000);
-    return () => window.clearInterval(timer);
+    const visible = () => document.visibilityState === 'visible';
+    const timer = window.setInterval(() => { if (visible()) refreshBell(); }, 60_000);
+    const back = () => { if (visible()) refreshBell(); };
+    document.addEventListener('visibilitychange', back);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', back); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+  useEffect(() => {
+    if (user) refreshBell();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, location.pathname]);
+  /** The bell's items at the last look (null before the first), to tell what is new; ring re-plays the bell's swing. */
+  const seenIds = useRef<Set<string> | null>(null);
+  const [ring, setRing] = useState(0);
 
   const toggleSidebar = () => {
     if (isMobile) {
@@ -226,8 +237,16 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
   const unread = notifications.filter((n) => !n.read).length;
 
   function refreshBell() {
-    apiFetch<{ data: AppNotification[] }>('/notifications?pageSize=50&sort=-when')
+    apiFetch<{ data: AppNotification[] }>('/notifications?pageSize=200&sort=-when')
       .then((page) => {
+        // New unread items since the last look: a desktop alert when the person turned them on and Harbor is not in front.
+        const before = seenIds.current;
+        seenIds.current = new Set(page.data.map((n) => n.id));
+        const fresh = before ? page.data.filter((n) => !n.read && !before.has(n.id)) : [];
+        if (fresh.length) {
+          setRing((r) => r + 1);
+          if (user && alertsOn(user.id) && !document.hasFocus()) alertNew(fresh, (link) => navigate(link));
+        }
         setNotifications(page.data);
         setCached('notifications', page.data);
       })
@@ -358,7 +377,7 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
             <button className="icon-btn bell-btn" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} data-testid="notifications-bell" onClick={() => { setNotifOpen(true); refreshBell(); }}>
-              <Bell size={18} />
+              <Bell size={18} key={ring} className={ring ? 'bell-ring' : undefined} />
               {unread > 0 && <span className="bell-badge" key={unread}>{badgeText(unread)}</span>}
             </button>
             <ProfileMenu compact={isMobile} />

@@ -19,6 +19,7 @@ import {
 import { CampaignStatusPill, ChannelBadge, ChannelChip, GoalRing, hue } from './campaigns/campaignBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { NotesCard } from './notes/NotesCard';
 import { DeleteImpactNote } from '../components/DeleteImpactNote';
 
 type Stage = 'Leads' | 'Reached' | 'Deals' | 'Won';
@@ -327,6 +328,7 @@ export function CampaignDetail() {
             {historyCard}
           </div>
         </div>
+        <div className="nt-wrap"><NotesCard module="campaigns" recordId={c.id} recordName={c.name} /></div>
         <div className="dk-wrap"><DocumentsCard module="campaigns" recordId={c.id} /></div>
       </LayoutRecordPages>
 

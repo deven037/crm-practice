@@ -4,6 +4,7 @@ import { Request, Router } from 'express';
 import { z } from 'zod';
 import { store, newId } from '../db.js';
 import { admins, notify, recordLink } from '../notify.js';
+import { MentionProblem, mentionsIn, tellAboutNote } from '../notes.js';
 import { crudRouter } from './crud.js';
 import {
   ticketAssignSchema,
@@ -15,7 +16,7 @@ import {
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { ApiError, notFound, conflict } from '../errors.js';
-import { Ticket, TicketComment, TicketPriority, TicketStatus, TICKET_PRIORITIES, TICKET_TRANSITIONS } from '../types.js';
+import { Ticket, TicketComment, TicketPriority, User, TicketStatus, TICKET_PRIORITIES, TICKET_TRANSITIONS } from '../types.js';
 import { duesFor, isDone, pauses, rulesOf, statusPatch, usedShare } from '../sla.js';
 
 const ticketPrioritySchema = z.object({ priority: z.enum(TICKET_PRIORITIES as [string, ...string[]]) });
@@ -146,16 +147,16 @@ export function runSlaCheck(now = Date.now()): Ticket[] {
       if (r.escalateOnBreach && now > due && level < 1) {
         patch.escalation = 1;
         notes.push(systemNote(`Escalated to level 1 (${userName(r.level1UserId) === 'nobody' ? 'team lead' : userName(r.level1UserId)}) · SLA breached`));
-        notify([ticket.ownerId, r.level1UserId, ...(ticket.ownerId || r.level1UserId ? [] : admins())], `Ticket "${ticket.subject}" breached its SLA and went to level 1`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
+        notify([ticket.ownerId, r.level1UserId, ...(ticket.ownerId || r.level1UserId ? [] : admins())], `Ticket "${ticket.subject}" breached its SLA and went to level 1`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString(), kind: 'sla', recordModule: 'tickets', recordId: ticket.id });
       }
       if (r.escalateOnBreach && r.level2 && now > due + r.level2AfterMinutes * 60_000 && (patch.escalation ?? level) < 2) {
         patch.escalation = 2;
         notes.push(systemNote(`Escalated to level 2 (${userName(r.level2UserId) === 'nobody' ? 'service manager' : userName(r.level2UserId)}) · still open after the breach`));
-        notify([r.level2UserId ?? null, ...(r.level2UserId ? [] : admins())], `Ticket "${ticket.subject}" is still open after its SLA breach and went to level 2`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
+        notify([r.level2UserId ?? null, ...(r.level2UserId ? [] : admins())], `Ticket "${ticket.subject}" is still open after its SLA breach and went to level 2`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString(), kind: 'sla', recordModule: 'tickets', recordId: ticket.id });
       }
       if (r.notifyOnWarn && !ticket.warnedAt && now <= due && usedShare(ticket, now) * 100 >= r.warnPercent) {
         patch.warnedAt = new Date(now).toISOString();
-        notify(ticket.ownerId ? [ticket.ownerId] : admins(), `Ticket "${ticket.subject}" has used ${r.warnPercent}% of its SLA time`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
+        notify(ticket.ownerId ? [ticket.ownerId] : admins(), `Ticket "${ticket.subject}" has used ${r.warnPercent}% of its SLA time`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString(), kind: 'sla', recordModule: 'tickets', recordId: ticket.id });
       }
     }
     if (r.autoAssign && !ticket.ownerId && staff.length && now - Date.parse(ticket.createdAt) > r.autoAssignMinutes * 60_000) {
@@ -163,7 +164,7 @@ export function runSlaCheck(now = Date.now()): Ticket[] {
       patch.ownerId = pick.id;
       load.set(pick.id, (load.get(pick.id) ?? 0) + 1);
       notes.push(systemNote(`Assigned to ${pick.name} · nobody took it within ${r.autoAssignMinutes} minutes`));
-      notify([pick.id], `Ticket "${ticket.subject}" was assigned to you: nobody took it within ${r.autoAssignMinutes} minutes`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString() });
+      notify([pick.id], `Ticket "${ticket.subject}" was assigned to you: nobody took it within ${r.autoAssignMinutes} minutes`, { link: recordLink('tickets', ticket.id), when: new Date(now).toISOString(), kind: 'assign', recordModule: 'tickets', recordId: ticket.id });
     }
     if (Object.keys(patch).length) {
       changed.push(store.tickets.update(ticket.id, { ...patch, comments: [...ticket.comments, ...notes] })!);
@@ -240,12 +241,23 @@ ticketsRouter.post('/:id/priority', requireAuth, requireRole('admin', 'rep'), va
 
 ticketsRouter.post('/:id/comments', requireAuth, requireRole('admin', 'rep'), validateBody(ticketCommentSchema), (req, res) => {
   const ticket = load(req.params.id);
-  const { text, kind, thenStatus } = req.body as { text: string; kind: 'reply' | 'note'; thenStatus?: TicketStatus };
+  const { text, kind, thenStatus, mentions: picked } = req.body as { text: string; kind: 'reply' | 'note'; thenStatus?: TicketStatus; mentions: string[] };
+  const writer = store.users.get(req.user!.id) as User;
+  // Mentions work in internal notes only, never in replies the customer sees (decision 1).
+  let mentions: string[] = [];
+  if (kind === 'note' && picked.length) {
+    try {
+      mentions = mentionsIn(text, picked, writer, 'tickets', ticket as unknown as { id: string } & Record<string, unknown>);
+    } catch (e) {
+      if (e instanceof MentionProblem) throw new ApiError(422, 'mention_problem', e.message);
+      throw e;
+    }
+  }
   if (thenStatus) checkPicklistValue('tickets', 'status', thenStatus);
   if (thenStatus && !canMove(ticket.status, thenStatus) && !(ticket.status === 'New' && kind === 'reply' && canMove('Open', thenStatus))) {
     throw conflict('illegal_transition', `Cannot move ticket from ${ticket.status} to ${thenStatus}.`);
   }
-  const comment: TicketComment = { id: newId('tcomment'), author: req.user!.name, authorId: req.user!.id, text, createdAt: new Date().toISOString(), kind };
+  const comment: TicketComment = { id: newId('tcomment'), author: req.user!.name, authorId: req.user!.id, text, createdAt: new Date().toISOString(), kind, ...(mentions.length ? { mentions } : {}) };
   let updated = store.tickets.update(ticket.id, {
     comments: [...ticket.comments, comment],
     ...(kind === 'reply' && !ticket.firstReplyAt ? { firstReplyAt: comment.createdAt } : {}),
@@ -253,6 +265,7 @@ ticketsRouter.post('/:id/comments', requireAuth, requireRole('admin', 'rep'), va
   // The first reply opens a new ticket.
   if (kind === 'reply' && updated.status === 'New') updated = moveStatus(updated, 'Open', req);
   if (thenStatus && thenStatus !== updated.status) updated = moveStatus(updated, thenStatus, req);
+  if (mentions.length) tellAboutNote(writer, 'tickets', ticket as unknown as { id: string } & Record<string, unknown>, comment.id, mentions, false);
   store.logAudit(req.user!.name, 'ticket.comment', `${kind === 'note' ? 'Note' : 'Reply'} added to ticket #${ticket.id}`);
   res.status(201).json(updated);
 });

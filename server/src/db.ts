@@ -27,6 +27,8 @@ import {
   ViewPrefs,
   DocumentItem,
   DocSettings,
+  NoteItem,
+  NotifPrefs,
   DashboardLayout,
   SearchHistory,
   RoleDef,
@@ -185,7 +187,7 @@ export const COLLECTION_NAMES = [
   'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
   'dsDatasets', 'dsRuns', 'dsPins',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory', 'cardDefs',
-  'savedViews', 'viewPrefs', 'documents', 'docSettings',
+  'savedViews', 'viewPrefs', 'documents', 'docSettings', 'notes', 'notifPrefs',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
 
@@ -237,6 +239,8 @@ export class Store {
   viewPrefs = new Collection<ViewPrefs>('viewPrefs', []);
   documents = new Collection<DocumentItem>('documents', ['name']);
   docSettings = new Collection<DocSettings>('docSettings', []);
+  notes = new Collection<NoteItem>('notes', ['text']);
+  notifPrefs = new Collection<NotifPrefs>('notifPrefs', []);
 
   private auditCounter = 0;
 
@@ -290,6 +294,8 @@ export class Store {
     // Tiny sample files on a few demo records (decision 8). Made after the seed, so its rand() order is unchanged.
     this.documents.seed(sampleDocuments(data));
     this.docSettings.seed([]);
+    this.notes.seed(data.notes);
+    this.notifPrefs.seed([]);
     this.auditCounter = 0;
   }
 

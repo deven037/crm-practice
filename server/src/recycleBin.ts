@@ -4,6 +4,7 @@
  */
 import { newId, store } from './db.js';
 import { BinEntry } from './types.js';
+import { purgeOrphanNotes } from './notes.js';
 
 export const BIN_DAYS = 30;
 /** The bin is part of the bank's small database: keep it bounded. */
@@ -19,7 +20,11 @@ export function purgeBin(now = Date.now()) {
   const all = store.recycleBin.all();
   const old = all.filter((e) => Date.parse(e.deletedAt) < cutoff).map((e) => e.id);
   const extra = all.filter((e) => !old.includes(e.id)).slice(BIN_MAX).map((e) => e.id);
-  if (old.length || extra.length) store.recycleBin.removeMany([...old, ...extra]);
+  if (old.length || extra.length) {
+    store.recycleBin.removeMany([...old, ...extra]);
+    // Notes stay with a deleted record while it can be restored, then go with it.
+    purgeOrphanNotes();
+  }
 }
 
 /** Call right before (or after) removing a record from its collection. */

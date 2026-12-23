@@ -23,6 +23,8 @@ import { useAuth } from '../auth/AuthContext';
 import { CardView } from '../pages/cards/CardView';
 import { evaluate, isCardKind, liveCard } from '../pages/cards/cardLogic';
 import { DocumentsCard } from '../pages/documents/DocumentsCard';
+import { NotesCard } from '../pages/notes/NotesCard';
+import { isNoteModule } from '../pages/notes/noteLogic';
 import { isDocModule } from '../pages/documents/docLogic';
 
 type Rec = Record<string, unknown> & { id: string };
@@ -210,10 +212,6 @@ export function LayoutRecordPages({
       return <p className="lrp-next">{text || <span className="muted">No next step yet.</span>}</p>;
     }
     if (c.kind === 'history') return <FieldHistory module={module} record={record} older={historyOf(module, record)} />;
-    if (c.kind === 'notes') {
-      const notes = (record.notes as { text: string; createdAt?: string }[] | undefined) ?? [];
-      return lines(notes.map((n) => ({ text: n.text, at: n.createdAt })), 'No notes yet.');
-    }
     if (c.kind.startsWith('related:')) return lines(relatedLines(module, c.kind.slice(8), record), 'Nothing here yet.');
     return null;
   };
@@ -232,6 +230,8 @@ export function LayoutRecordPages({
     }
     if (own) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card={c.kind}>{own}</div>;
     // The Documents card: the record's real files (design/v3/documents.html).
+    // The Notes card: the record's notes with @mentions (design/v3/mentions.html).
+    if (c.kind === 'notes' && isNoteModule(module)) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card="notes"><NotesCard module={module} recordId={String(record.id)} recordName={String(record.name ?? record.quoteNumber ?? '')} /></div>;
     if (c.kind === 'files' && isDocModule(module)) return <div key={c.id} className="lrp-cell lrp-own" style={style} data-card="files"><DocumentsCard module={module} recordId={String(record.id)} /></div>;
     return (
       <section key={c.id} className="card lrp-cell lrp-card" style={style} data-card={c.kind} data-testid={`record-card-${c.kind}`} aria-label={cardName(module, c.kind)}>

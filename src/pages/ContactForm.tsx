@@ -39,7 +39,6 @@ export function ContactForm() {
     title: '',
     tags: [],
     avatar: null,
-    notes: [],
     layoutName: layout?.name ?? null,
     createdAt: new Date().toISOString(),
   });

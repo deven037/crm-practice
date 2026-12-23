@@ -234,7 +234,7 @@ quotesRouter.post('/:id/approval', requireAuth, requireRole('admin', 'rep'), val
     if (quote.approval === 'approved') throw conflict('already_approved', 'This quote is already approved.');
     patch = { approval: 'waiting', history: withEvent(quote, who, `Approval asked${note ? `: ${note}` : ''}`) };
     const approver = settings.approverId ? store.users.get(settings.approverId) : null;
-    notify(approver ? [approver.id] : admins(), `${who} asks you to approve the discount on quote ${quote.quoteNumber}`, { link: recordLink('quotes', quote.id), skip: req.user!.id });
+    notify(approver ? [approver.id] : admins(), `${who} asks you to approve the discount on quote ${quote.quoteNumber}`, { link: recordLink('quotes', quote.id), skip: req.user!.id, kind: 'approval', actorId: req.user!.id, actorName: who, recordModule: 'quotes', recordId: quote.id });
   } else {
     const mayDecide = settings.approverId ? req.user!.id === settings.approverId || req.user!.role === 'admin' : req.user!.role === 'admin';
     if (!mayDecide) throw forbidden('Only the bank’s quote approver can decide.');
@@ -248,7 +248,7 @@ quotesRouter.post('/:id/approval', requireAuth, requireRole('admin', 'rep'), val
     notify(
       [quote.ownerId, asker],
       decision === 'approve' ? `${who} approved quote ${quote.quoteNumber}. It can be sent.` : `${who} sent quote ${quote.quoteNumber} back${note ? `: ${note}` : ''}`,
-      { link: recordLink('quotes', quote.id), skip: req.user!.id },
+      { link: recordLink('quotes', quote.id), skip: req.user!.id, kind: 'decided', actorId: req.user!.id, actorName: who, recordModule: 'quotes', recordId: quote.id },
     );
   }
   store.logAudit(who, 'quote.approval', `Quote ${quote.quoteNumber}: ${decision}`);

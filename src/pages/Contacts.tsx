@@ -14,6 +14,7 @@ import { removeRecentViews } from '../hooks/useRecentlyViewed';
 import { classNames, formatDate } from '../utils';
 import { allContactTags, ContactFace, filterByTags, groupContacts, hueStyle, TagPicker } from './contacts/contactBits';
 import { ExportButton } from '../components/ExportButton';
+import { listNotes } from './notes/noteApi';
 import { useSavedView } from './views/useSavedView';
 
 /** The module's set-up shortcuts, shown under the ToolBox button. */
@@ -50,7 +51,14 @@ export function EmailTooltip({ email, as: Tag, className }: { email: string; as:
 
 /** The quick look that stays beside the directory: who this is and how to reach them, without leaving the list. */
 function ContactPeek({ contact, account, onCopy, onClose }: { contact: Contact; account: string | null; onCopy: (text: string, what: string) => void; onClose: () => void }) {
-  const note = contact.notes[0];
+  // The latest note comes from the notes on the server; the peek shows it once it arrives.
+  const [note, setNote] = useState<{ text: string; createdAt: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    setNote(null);
+    listNotes('contacts', contact.id).then((d) => live && setNote(d.notes[0] ?? null), () => undefined);
+    return () => { live = false; };
+  }, [contact.id]);
   return (
     <aside className="card contact-peek" aria-label={`Quick look at ${contact.name}`} data-testid="contact-peek" style={hueStyle(contact.id)}>
       <div className="contact-band" />

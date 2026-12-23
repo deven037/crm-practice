@@ -12,6 +12,7 @@ import { useToast } from '../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 import { LayoutRecordPages } from '../components/LayoutRecordPages';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { NotesCard } from './notes/NotesCard';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { classNames, formatCurrency, formatDate } from '../utils';
 import { ContactFace } from './contacts/contactBits';
@@ -291,6 +292,7 @@ export function DealDetail() {
         {figs}
 
         <div className="deal-grid">{cards.map(card)}</div>
+        <div className="nt-wrap"><NotesCard module="deals" recordId={deal.id} recordName={deal.name} /></div>
         <div className="dk-wrap"><DocumentsCard module="deals" recordId={deal.id} /></div>
       </LayoutRecordPages>
 

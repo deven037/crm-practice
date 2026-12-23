@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUp, Check, ChevronLeft, Clock, Lock, MessageCircle, Paperclip, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { getAll, getAllSync, getById, removeMany } from '../data/store';
 import { apiFetch } from '../data/apiFetch';
@@ -20,6 +20,8 @@ import { policyFor } from './tickets/slaMath';
 import { ChannelMark, LiveTimer, PriorityMark, StatusPill, TimeTrack, UserFace } from './tickets/ticketBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { MentionInput } from './notes/MentionInput';
+import { noteFromHash, segments } from './notes/noteLogic';
 
 const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
@@ -335,9 +337,22 @@ export function TicketDetail() {
 
 function Thread({ items, users, requester }: { items: ThreadItem[]; users: User[]; requester: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  const { user } = useAuth();
+  const target = noteFromHash(hash);
+  const [flash, setFlash] = useState('');
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [items.length]);
+  // Opened from a mention in the bell: bring the internal note into view and highlight it once.
+  useEffect(() => {
+    const el = target ? document.getElementById(`note-${target}`) : null;
+    if (!el) return undefined;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setFlash(target);
+    const t = window.setTimeout(() => setFlash(''), 2200);
+    return () => window.clearTimeout(t);
+  }, [target, items.length]);
   return (
     <div className="tk-thread" ref={box} data-testid="ticket-thread">
       {items.length === 0 && <div className="tk-muted tk-thread-empty">Nothing written yet.</div>}
@@ -348,11 +363,15 @@ function Thread({ items, users, requester }: { items: ThreadItem[]; users: User[
         const mine = m.kind !== 'customer';
         const person = users.find((u) => u.id === m.byId) ?? (mine ? { id: m.by, name: m.by } : null);
         return (
-          <div key={m.id} className={classNames('tk-msg', m.kind)} data-testid={`thread-${m.kind}`}>
+          <div key={m.id} id={`note-${m.id}`} className={classNames('tk-msg', m.kind, flash === m.id && 'flash')} data-testid={`thread-${m.kind}`}>
             {mine && person ? <UserFace user={person} /> : <i className="tk-cav sm">{requester.split(' ').filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</i>}
             <div className="tk-bub">
               <div className="tk-by"><b>{m.by}</b>{m.kind === 'note' && <><Lock size={11} aria-hidden="true" /> internal note</>}<span>{whenText(m.at, Date.now(), true)}</span></div>
-              {m.text}
+              {m.mentions?.length
+                ? segments(m.text, m.mentions.map((id) => ({ id, name: users.find((u) => u.id === id)?.name ?? '' })).filter((p) => p.name)).map((s, i) => ('mention' in s
+                  ? <span key={i} className={classNames('mn-chip', s.id === user?.id && 'me')}>{s.mention}</span>
+                  : <span key={i}>{s.text}</span>))
+                : m.text}
             </div>
           </div>
         );
@@ -368,6 +387,7 @@ function Composer({ ticket, pauseStatuses, onSent }: { ticket: Ticket; pauseStat
   const [text, setText] = useState('');
   const [wait, setWait] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const area = useRef<HTMLTextAreaElement>(null);
   const holdStatus = pauseStatuses.find((s) => nextStatuses(ticket.status === 'New' ? 'Open' : ticket.status).includes(s));
   const canned = cannedReplies();
@@ -378,13 +398,15 @@ function Composer({ ticket, pauseStatuses, onSent }: { ticket: Ticket; pauseStat
     setBusy(true);
     const firstReply = mode === 'reply' && !ticket.firstReplyAt;
     try {
-      const saved = await post<Ticket>(`/tickets/${ticket.id}/comments`, { text: body, kind: mode, ...(mode === 'reply' && wait && holdStatus ? { thenStatus: holdStatus } : {}) });
+      const saved = await post<Ticket>(`/tickets/${ticket.id}/comments`, { text: body, kind: mode, ...(mode === 'note' && picked.length ? { mentions: picked } : {}), ...(mode === 'reply' && wait && holdStatus ? { thenStatus: holdStatus } : {}) });
       onSent(saved);
       setText('');
+      setPicked([]);
       setWait(false);
       const due = ticket.firstReplyDue ? Date.parse(ticket.firstReplyDue) : NaN;
       const late = firstReply && Number.isFinite(due) && Date.parse(saved.firstReplyAt ?? '') > due;
-      toast.push('success', firstReply ? (late ? 'First reply sent, after its SLA.' : 'First reply sent, inside the SLA.') : mode === 'note' ? 'Note added.' : `Reply sent${wait && holdStatus ? ' · clock paused' : ''}.`);
+      const told = (saved.comments[saved.comments.length - 1]?.mentions ?? []).map((id: string) => getAllSync<User>('users').find((u) => u.id === id)?.name).filter(Boolean) as string[];
+      toast.push('success', firstReply ? (late ? 'First reply sent, after its SLA.' : 'First reply sent, inside the SLA.') : mode === 'note' ? `Note added.${told.length ? ` ${told.join(' and ')} ${told.length === 1 ? 'is' : 'are'} told in the bell.` : ''}` : `Reply sent${wait && holdStatus ? ' · clock paused' : ''}.`);
     } catch (e) {
       toast.push('error', (e as Error)?.message || 'That didn’t send. Check your connection and try again.');
     }
@@ -412,14 +434,17 @@ function Composer({ ticket, pauseStatuses, onSent }: { ticket: Ticket; pauseStat
           </div>
         )}
       </div>
-      <textarea
-        ref={area}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); }}
-        placeholder={mode === 'reply' ? `Write to ${ticket.requester.split(' ')[0]}…` : 'Only your team sees this note'}
-        aria-label={mode === 'reply' ? 'Reply to the customer' : 'Internal note'}
-        data-testid="ticket-comment-input"
+      {/* Mentions only in internal notes, never in what the customer sees (decision 1). */}
+      <MentionInput
+        module="tickets" recordId={ticket.id} value={text} picked={mode === 'note' ? picked : []}
+        onChange={(v, p) => { setText(v); setPicked(p); }}
+        onSubmit={send}
+        mentions={mode === 'note'}
+        areaRef={area}
+        maxLength={5000}
+        placeholder={mode === 'reply' ? `Write to ${ticket.requester.split(' ')[0]}…` : 'Only your team sees this note · type @ to ask a colleague'}
+        label={mode === 'reply' ? 'Reply to the customer' : 'Internal note'}
+        testId="ticket-comment-input"
       />
       <div className="tk-crow">
         {mode === 'reply' && isOpenTicket(ticket) && holdStatus && !ticket.pausedAt && (

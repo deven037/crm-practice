@@ -1,7 +1,7 @@
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Building2, Camera, ChevronLeft, ChevronRight, Copy, Mail, Paperclip, Pencil, Phone, Plus, Trash2, X } from 'lucide-react';
-import { getAllSync, getById, newId, removeMany, upsert } from '../data/store';
+import { getAllSync, getById, removeMany, upsert } from '../data/store';
 import { Modal } from '../components/Modal';
 import { useAuth } from '../auth/AuthContext';
 import { Account, Activity, Contact, TaskItem, Ticket } from '../types';
@@ -13,6 +13,7 @@ import { useToast } from '../components/Toast';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { formatDate, formatDateTime } from '../utils';
 import { DocumentsCard } from './documents/DocumentsCard';
+import { NotesCard } from './notes/NotesCard';
 import { allContactTags, ContactFace, hueStyle, TagInput, TagPicker } from './contacts/contactBits';
 import { LayoutRecordPages, layoutOf } from '../components/LayoutRecordPages';
 import { FromLeadLink } from './leads/ConvertLinks';
@@ -25,7 +26,6 @@ export function ContactDetail() {
   const [notFound, setNotFound] = useState(false);
   const [draft, setDraft] = useState<Contact | null>(null);
   const [editing, setEditing] = useState(false);
-  const [noteText, setNoteText] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -133,15 +133,6 @@ export function ContactDetail() {
     const reader = new FileReader();
     reader.onload = () => persist({ ...contact, avatar: String(reader.result) }, 'Avatar updated.');
     reader.readAsDataURL(file);
-  };
-
-  const addNote = async () => {
-    if (!noteText.trim()) return;
-    const saved = await persist(
-      { ...contact, notes: [{ id: newId('note'), text: noteText.trim(), createdAt: new Date().toISOString() }, ...contact.notes] },
-      'Note added.'
-    );
-    if (saved) setNoteText('');
   };
 
   const copy = (text: string, what: string) => {
@@ -310,49 +301,7 @@ export function ContactDetail() {
           <LayoutRecordPages module="contacts" record={contact as unknown as { id: string; [key: string]: unknown }} layout={layoutOf('contacts', contact.layoutName)} user={user}>
             <div className="contact-cols">
               <div className="contact-side">
-                <section className="card contact-box">
-                  <div className="contact-box-head"><h2>Notes</h2><span className="muted">{contact.notes.length}</span></div>
-                  {canWrite && <div className="contact-composer">
-                    <label className="sr-only" htmlFor="contact-note">Note</label>
-                    <textarea
-                      id="contact-note"
-                      disabled={busy}
-                      className="input"
-                      rows={1}
-                      placeholder={`Write a note about ${firstName}…`}
-                      data-testid="note-input"
-                      value={noteText}
-                      onChange={(e) => setNoteText(e.target.value)}
-                    />
-                    <button disabled={busy || !noteText.trim()} className="btn btn-primary contacts-primary" data-testid="add-note-btn" onClick={addNote}>
-                      Add note
-                    </button>
-                  </div>}
-                  {contact.notes.length === 0 && <p className="muted contact-none">No notes yet. Add a note to keep context with this contact.</p>}
-                  <div className="contact-timeline">
-                    {contact.notes.map((note, i) => (
-                      <div key={note.id} className="contact-note" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
-                        <p>{note.text}</p>
-                        <small>
-                          {formatDateTime(note.createdAt)}
-                          {canWrite && <button
-                            disabled={busy}
-                            className="link-btn"
-                            onClick={() =>
-                              persist({ ...contact, notes: contact.notes.filter((n) => n.id !== note.id) }, 'Note deleted.')
-                            }
-                          >
-                            Delete
-                          </button>}
-                        </small>
-                      </div>
-                    ))}
-                    <div className="contact-note start">
-                      <p>Contact created</p>
-                      <small>{formatDateTime(contact.createdAt)}</small>
-                    </div>
-                  </div>
-                </section>
+                <NotesCard module="contacts" recordId={contact.id} recordName={contact.name} />
 
                 <section className="card contact-box" data-testid="contact-activity">
                   <div className="contact-box-head">

@@ -7,7 +7,7 @@ import { starterCards } from '../src/cardSchema.js';
 
 // The tables of the approved design (design/v3/database.html).
 const TABLES = [
-  'users', 'role_defs', 'org_units', 'accounts', 'contacts', 'contact_notes', 'leads', 'deals', 'deal_stage_history',
+  'users', 'role_defs', 'org_units', 'accounts', 'contacts', 'notes', 'leads', 'deals', 'deal_stage_history',
   'products', 'quotes', 'quote_line_items', 'campaigns', 'tickets', 'ticket_comments', 'tasks', 'meetings',
   'meeting_attendees', 'meeting_contacts', 'documents', 'document_contents', 'activities', 'notifications', 'audit_log', 'approvals',
   'recycle_bin', 'search_history', 'ds_datasets', 'ds_runs', 'ds_pins', 'bank_settings',
@@ -172,6 +172,24 @@ for (const [engine, url] of engines) {
       const col = await db.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'banks' AND column_name = 'file_allowance_mb'`);
       assert.equal(col.rows.length, 1);
       await db.query(`DELETE FROM documents WHERE bank_id = 'bank-a'`);
+    });
+
+    it('009 moves contact notes into notes and gives notifications a kind', async () => {
+      assert.equal((await db.query(`SELECT to_regclass('public.contact_notes') AS t`)).rows[0].t, null, 'contact_notes is gone');
+      // Bring back the old table with one note, and run the move again.
+      await db.query(`CREATE TABLE contact_notes (bank_id text NOT NULL, id text NOT NULL, contact_id text NOT NULL, text text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(), position integer NOT NULL DEFAULT 0)`);
+      await db.query(`INSERT INTO contact_notes (bank_id, id, contact_id, text, created_at) VALUES ('bank-a', 'n1', 'c1', 'Met at the branch', '2026-11-01T10:00:00Z')`);
+      const sql = readMigrations().find((m) => m.version === 9)!.sql;
+      await db.tx((_q, exec) => exec(sql.slice(sql.indexOf('-- Contact notes so far'))));
+      const { rows } = await db.query(`SELECT id, record_module, record_id, text, author_id, author_name, mentions FROM notes WHERE bank_id = 'bank-a'`);
+      assert.deepEqual(rows, [{ id: 'n1', record_module: 'contacts', record_id: 'c1', text: 'Met at the branch', author_id: null, author_name: '', mentions: [] }]);
+      assert.equal((await db.query(`SELECT to_regclass('public.contact_notes') AS t`)).rows[0].t, null);
+      for (const col of ['kind', 'actor_id', 'actor_name', 'record_module', 'record_id', 'note_id']) {
+        const c = await db.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'notifications' AND column_name = $1`, [col]);
+        assert.equal(c.rows.length, 1, col);
+      }
+      await db.query(`DELETE FROM notes WHERE bank_id = 'bank-a'`);
     });
 
     it('rolls back a migration that fails, and records nothing', async () => {
