@@ -2,6 +2,8 @@ import { withSystemLists } from '../systemLists.js';
 import { Request, Router } from 'express';
 import { store } from '../db.js';
 import { modulesIn } from '../modules.js';
+import { tellDates } from '../ownRecords.js';
+import { modulesFor } from './ownModule.js';
 import { activityVisible, shapeRecord, viewerOf, visible } from '../access.js';
 import { policies, rulesInForce } from '../ruleEngine.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -36,7 +38,12 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
   const viewer = viewerOf(req.user!);
   const mine = <T extends { id: string }>(module: string, rows: T[]) =>
     visible(viewer, module, rows as never[]).map((r) => shapeRecord(viewer, module, r)) as unknown as T[];
+  tellDates(viewer.id);
+  const modules = modulesFor(req);
   res.json({
+    // The bank's own modules this person may open (and names it gave the built-in ones), then their records.
+    modules,
+    ...Object.fromEntries(modules.filter((m) => m.own).map((m) => [m.id, mine(m.id, store[m.id as 'ownRecords'].all())])),
     bankProfile: bankProfile(req),
     users: store.users.all().map(publicUser),
     // Every module whose records are guarded.

@@ -5,9 +5,10 @@ import { ApiError, notFound } from '../errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import {
-  STANDARD_VIEW_IDS, VIEW_MODULES, bankPrefs, isManager, isStandard, limitProblem, prefsOf, savePrefs, standardModule,
+  bankPrefs, isManager, isStandard, limitProblem, prefsOf, savePrefs, standardModule, standardViewIds,
   viewBodySchema, viewProblems, viewVisible,
 } from '../viewModel.js';
+import { inModules } from '../moduleParam.js';
 import { SavedView, SavedViewBody, User } from '../types.js';
 
 /**
@@ -68,7 +69,7 @@ viewsRouter.post('/', requireAuth, validateBody(viewBodySchema), (req, res) => {
 });
 
 // PUT /api/views/prefs — this person's default view for a module (null = none).
-viewsRouter.put('/prefs', requireAuth, validateBody(z.object({ mod: z.enum(VIEW_MODULES), defaultId: z.string().max(80).nullable() })), (req, res) => {
+viewsRouter.put('/prefs', requireAuth, validateBody(z.object({ mod: inModules('views'), defaultId: z.string().max(80).nullable() })), (req, res) => {
   const u = me(req);
   const { mod, defaultId } = req.body as { mod: string; defaultId: string | null };
   if (defaultId) {
@@ -102,7 +103,7 @@ viewsRouter.put('/standard/:id', requireAuth, requireRole('admin'), validateBody
   if (roles.length) stdHidden[id] = roles; else delete stdHidden[id];
   // Every module keeps at least one standard view for each role.
   for (const r of roles) {
-    if (STANDARD_VIEW_IDS[mod].every((s) => (stdHidden[s] ?? []).includes(r))) throw new ApiError(422, 'view_last_standard', 'Every role keeps at least one standard view in each module.');
+    if (standardViewIds(mod).every((s) => (stdHidden[s] ?? []).includes(r))) throw new ApiError(422, 'view_last_standard', 'Every role keeps at least one standard view in each module.');
   }
   savePrefs({ ...p, stdHidden });
   store.logAudit(req.user!.name, 'view.standard', roles.length ? `Hid the standard view ${id} from ${roles.length} role(s)` : `Showed the standard view ${id} to every role`);

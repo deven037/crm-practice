@@ -1,4 +1,5 @@
-import { SEARCH_ONES, type SearchOne } from '../modules.js';
+import { SEARCH_ONES, type SearchOne, isIn, isOwnKey, moduleOf } from '../modules.js';
+import { ownModules } from '../ownModule.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../db.js';
@@ -21,7 +22,8 @@ export const RECENT_SEARCH_LIMIT = 8;
 
 /** Record types in the order their groups show. */
 export const SEARCH_TYPES = SEARCH_ONES;
-export type SearchType = SearchOne;
+/** The word for one record of a built-in module, or the key of one the bank made (x_lockers). */
+export type SearchType = SearchOne | `x_${string}`;
 
 /** When names tie, customers and people come first: they are what most searches are for. */
 const TYPE_WEIGHT: Partial<Record<SearchType, number>> = { account: 8, contact: 6, lead: 6, deal: 4, ticket: 3 };
@@ -232,6 +234,26 @@ function candidates(): Candidate[] {
       extra: [['Channel', c.channel], ['Audience', c.audience ?? '']], private: [], module: 'campaigns', customFields: c.customFields,
     });
   }
+  for (const m of ownModules()) {
+    if (!m.cfg.search) continue;
+    const defs = store.customFieldDefs.all().filter((d) => (d.module as string) === m.id);
+    const money = defs.find((d) => d.key === m.cfg.sum) ?? defs.find((d) => d.type === 'currency');
+    const links = defs.filter((d) => d.type === 'lookup' && d.target);
+    const nameOf = (target: string, id: unknown) => {
+      const r = id ? (store as unknown as Record<string, { get: (id: string) => Record<string, unknown> | undefined }>)[target].get(String(id)) : undefined;
+      return String(r?.name ?? r?.subject ?? r?.quoteNumber ?? '');
+    };
+    for (const r of store.ownRecords.all()) {
+      if (r.module !== m.id) continue;
+      const linked = links.map((d): [string, string] => [d.label, nameOf(d.target!, r.customFields?.[d.key])]).filter(([, v]) => v);
+      const amount = money ? Number(r.customFields?.[money.key]) : NaN;
+      out.push({
+        type: m.id as SearchType, id: r.id, ref: m.by === 'number' ? r.name : '', title: r.name, sub: linked.map(([, v]) => v).slice(0, 2).join(' · '),
+        ownerId: r.ownerId ?? null, status: r.stage ?? '', at: latest(r.createdAt, r.updatedAt, r.stageAt), amount: Number.isFinite(amount) && amount ? amount : null,
+        extra: [...linked, ['Next step', r.nextStep ?? '']], private: [], module: m.id as CustomFieldModule, customFields: r.customFields as Candidate['customFields'],
+      });
+    }
+  }
   const now = new Date().toISOString();
   for (const m of store.meetings.all()) {
     out.push({
@@ -265,6 +287,7 @@ const typeMatches = (type: SearchType, wanted: string[]) =>
   wanted.length === 0 ||
   wanted.some((w) => {
     const word = w.replace(/s$/, '');
+    if (isOwnKey(type)) return type === w || [moduleOf(type)?.one ?? '', (moduleOf(type)?.name ?? '').toLowerCase()].some((n) => n.startsWith(word));
     return type.startsWith(word) || (word === 'tk' && type === 'ticket') || (word === 'opportunit' && type === 'deal');
   });
 
@@ -301,6 +324,8 @@ export function runSearch(term: string, user: Pick<User, 'id' | 'role'>, options
   for (const c of candidates()) {
     // Only records this person's role lets them see.
     const module = c.module ?? (c.type === 'task' ? 'tasks' : 'meetings');
+    // A module that is switched off is not searched.
+    if (moduleOf(module)?.hidden) continue;
     const row = (store as unknown as Record<string, { get: (id: string) => { id: string } | undefined }>)[module].get(c.id);
     if (row && !can(viewer, module, 'view', row as never)) continue;
     if (!typeMatches(c.type, filters.type)) continue;

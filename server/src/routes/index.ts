@@ -41,6 +41,7 @@ import { approvalsRouter } from './approvals.js';
 import { recordGuard } from '../middleware/recordGuard.js';
 import { platformRouter } from './platform.js';
 import { bankRouter, publicRouter } from './bank.js';
+import { modulesRouter, ownModuleRoutes } from './ownModule.js';
 
 export const apiRouter = Router();
 
@@ -90,3 +91,6 @@ apiRouter.use('/approvals', approvalsRouter);
 apiRouter.use('/platform', platformRouter);
 apiRouter.use('/bank', bankRouter);
 apiRouter.use('/public', publicRouter);
+apiRouter.use('/modules', modulesRouter);
+// Last: the modules a bank made itself, at /api/x_<module>.
+apiRouter.use('/:module', ownModuleRoutes);

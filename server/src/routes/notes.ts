@@ -5,8 +5,8 @@ import { ApiError, forbidden, notFound } from '../errors.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import {
-  DELETE_WHY, EDIT_WHY, MAX_MENTIONS, MAX_NOTE, MENTION_MODULES, MentionProblem, NOTE_MODULES, SINGULAR,
-  canDelete, canEdit, canSee, canWrite, labelOf, mentionsIn, peopleFor, recordOf, tellAboutNote,
+  DELETE_WHY, EDIT_WHY, MAX_MENTIONS, MAX_NOTE, MentionProblem,
+  canDelete, canEdit, canSee, canWrite, hasMentions, hasNotes, labelOf, mentionsIn, peopleFor, recordOf, singular, tellAboutNote,
 } from '../notes.js';
 import type { NoteItem, User } from '../types.js';
 
@@ -22,8 +22,8 @@ const me = (req: Request): User => {
 };
 
 /** The record named in the query or body, checked against the person: they must be able to open it. */
-function recordFor(user: User, module: string, id: string, modules: readonly string[] = NOTE_MODULES) {
-  if (!modules.includes(module) || !id) throw new ApiError(422, 'validation_error', 'Say which record.');
+function recordFor(user: User, module: string, id: string, allowed: (module: string) => boolean = hasNotes) {
+  if (!allowed(module) || !id) throw new ApiError(422, 'validation_error', 'Say which record.');
   const record = recordOf(module, id);
   if (!record || !canSee(user, module, record)) throw notFound('Record');
   return record;
@@ -72,8 +72,8 @@ notesRouter.get('/', requireAuth, (req, res) => {
 notesRouter.get('/people', requireAuth, (req, res) => {
   const u = me(req);
   const module = String(req.query.module ?? '');
-  const record = recordFor(u, module, String(req.query.recordId ?? ''), MENTION_MODULES);
-  res.json({ people: peopleFor(u, module, record), kind: SINGULAR[module] });
+  const record = recordFor(u, module, String(req.query.recordId ?? ''), hasMentions);
+  res.json({ people: peopleFor(u, module, record), kind: singular(module) });
 });
 
 const noteBody = z.object({
@@ -93,7 +93,7 @@ notesRouter.post('/', requireAuth, validateBody(noteBody.extend({ module: z.stri
     mentions, editedAt: null, createdAt: now, updatedAt: now,
   }) as NoteItem;
   tellAboutNote(u, b.module, record, note.id, mentions, true);
-  store.logAudit(u.name, 'note.add', `Added a note on the ${SINGULAR[b.module]} ${labelOf(record)}${mentions.length ? ` mentioning ${names(mentions).join(', ')}` : ''}`);
+  store.logAudit(u.name, 'note.add', `Added a note on the ${singular(b.module)} ${labelOf(record)}${mentions.length ? ` mentioning ${names(mentions).join(', ')}` : ''}`);
   res.status(201).json({ note: view(u, note), told: names(mentions) });
 });
 
@@ -109,7 +109,7 @@ notesRouter.patch('/:id', requireAuth, validateBody(noteBody), (req, res) => {
   const now = new Date().toISOString();
   const updated = store.notes.update(note.id, { text: b.text, mentions, editedAt: now, updatedAt: now }) as NoteItem;
   tellAboutNote(u, note.recordModule, record, note.id, added, false);
-  store.logAudit(u.name, 'note.edit', `Edited a note on the ${SINGULAR[note.recordModule]} ${labelOf(record)}`);
+  store.logAudit(u.name, 'note.edit', `Edited a note on the ${singular(note.recordModule)} ${labelOf(record)}`);
   return res.json({ note: view(u, updated), told: names(added), changed: true });
 });
 
@@ -119,6 +119,6 @@ notesRouter.delete('/:id', requireAuth, (req, res) => {
   if (!canDelete(u, note)) throw forbidden(DELETE_WHY);
   // Its mentions stay in people's bells, shown as "This note was deleted" (decision 4).
   store.notes.remove(note.id);
-  store.logAudit(u.name, 'note.delete', `Deleted ${note.authorId === u.id ? 'their' : `${note.authorName || 'a'}’s`} note on the ${SINGULAR[note.recordModule]} ${labelOf(record)}`);
+  store.logAudit(u.name, 'note.delete', `Deleted ${note.authorId === u.id ? 'their' : `${note.authorName || 'a'}’s`} note on the ${singular(note.recordModule)} ${labelOf(record)}`);
   res.status(204).end();
 });

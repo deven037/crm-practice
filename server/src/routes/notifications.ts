@@ -7,6 +7,7 @@ import { validateBody } from '../middleware/validate.js';
 import { notFound } from '../errors.js';
 import { KEEP_DAYS, NOTIF_KINDS, PER_PERSON, prefsOf, trim } from '../notify.js';
 import { quoteFor } from '../notes.js';
+import { tellDates } from '../ownRecords.js';
 import type { AppNotification, NotifKind, NotifPrefs } from '../types.js';
 
 /** Each person sees and clears only their own bell items, and chooses which kinds arrive. */
@@ -22,6 +23,7 @@ function withQuote(n: AppNotification) {
 notificationsRouter.get('/', requireAuth, asyncRoute(async (req, res) => {
   // Older than 30 days, or past the newest 200, go (decision 8); listRecords saves that first.
   trim(req.user!.id);
+  tellDates(req.user!.id);
   const page = await listRecords<AppNotification>('notifications', { ...(req.query as any), userId: req.user!.id });
   res.json({ ...page, data: page.data.map(withQuote) });
 }));

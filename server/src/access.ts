@@ -9,7 +9,8 @@
  * Fields made in Setup can be Edit, Read, Masked or Hidden per role. Masked values show the
  * last four characters only (XXXXXX471M).
  */
-import { CRM_MODULES, type ModuleIn, moduleOf, modulesIn } from './modules.js';
+import { type ModuleIn, isOwnKey, moduleOf, modulesNow } from './modules.js';
+import { ownModule } from './ownModule.js';
 import { store } from './db.js';
 import { allValues } from './fieldValues.js';
 import { formulaName, formulaRefs, parseFormula } from './formula.js';
@@ -26,8 +27,7 @@ import {
   User,
 } from './types.js';
 
-/** Modules whose records are guarded. Tasks and meetings follow their owner too. */
-export const GUARDED_MODULES = modulesIn('guard');
+/** A module whose records are guarded. Tasks and meetings follow their owner too. */
 export type GuardedModule = ModuleIn<'guard'>;
 
 /** Who is asking: enough to decide access. */
@@ -50,6 +50,8 @@ const BASE: Record<Role, ModuleScopes> = {
   viewer: { view: 'all', create: 'none', edit: 'none', delete: 'none', export: 'none' },
 };
 
+const NOTHING: ModuleScopes = { view: 'none', create: 'none', edit: 'none', delete: 'none', export: 'none' };
+
 const ORDER: ScopeLevel[] = ['none', 'own', 'branch', 'all'];
 const lower = (a: ScopeLevel, b: ScopeLevel) => (ORDER.indexOf(a) <= ORDER.indexOf(b) ? a : b);
 
@@ -65,7 +67,11 @@ export function levelOf(v: Viewer, module: string, action: ScopeAction): ScopeLe
   const row = SCOPE_ROW[module] ?? module;
   const role = store.roleDefs.get(v.roleId) as RoleDef | undefined;
   const base = BASE[role?.baseRole ?? v.role] ?? BASE[v.role];
-  const raw = (a: ScopeAction) => role?.scopes?.[row]?.[a] ?? base[a];
+  // A module the bank made is closed to a role until the bank opens it, and to everyone once it is deleted.
+  const own = isOwnKey(module);
+  if (own && !ownModule(module)) return 'none';
+  const start = own && (role?.baseRole ?? v.role) !== 'admin' ? NOTHING : base;
+  const raw = (a: ScopeAction) => role?.scopes?.[row]?.[a] ?? start[a];
   // The tier still decides what is possible at all (e.g. a viewer never edits).
   if (BASE[v.role][action] === 'none') return 'none';
   return action === 'view' ? raw('view') : lower(raw(action), raw('view'));
@@ -84,7 +90,8 @@ export function ownerOf(module: string, r: Rec): string | null | undefined {
 export const branchOfUser = (id: string | null | undefined) => (id ? (store.users.get(id) as User | undefined)?.branchId ?? null : null);
 
 /** Modules whose records keep a branch of their own (fix batch 4, W2). Contacts follow their account; tasks and meetings their owner. */
-export const BRANCHED_MODULES: readonly string[] = CRM_MODULES.filter((m) => m.branch === 'own').map((m) => m.key);
+export const keepsBranch = (module: string): boolean => moduleOf(module)?.branch === 'own';
+export const branchedModules = (): string[] => modulesNow('guard', true).filter(keepsBranch);
 
 /** The branch a record belongs to: its own when stamped, else its owner's (records made before branches were kept). */
 export function branchOfRecord(module: string, r: Rec): string | null {
@@ -92,7 +99,7 @@ export function branchOfRecord(module: string, r: Rec): string | null {
     const acc = r.accountId ? (store.accounts.get(String(r.accountId)) as Rec | undefined) : undefined;
     return acc ? branchOfRecord('accounts', acc) : null;
   }
-  if (BRANCHED_MODULES.includes(module) && typeof r.branchId === 'string' && r.branchId) return r.branchId;
+  if (keepsBranch(module) && typeof r.branchId === 'string' && r.branchId) return r.branchId;
   const owner = ownerOf(module, r);
   return owner ? branchOfUser(owner) : null;
 }
@@ -104,6 +111,8 @@ export function inScope(v: Viewer, module: string, level: ScopeLevel, r: Rec): b
   const owner = ownerOf(module, r);
   if (owner === undefined) return true;
   if (owner === v.id) return true;
+  // Waiting in a team's queue: everyone who works in the module can see it and take it, in its branch if it has one.
+  if (!owner && ownModule(module)?.cfg.owner === 'team') return !r.branchId || r.branchId === v.branchId;
   if (level === 'own' || !v.branchId) return false;
   return branchOfRecord(module, r) === v.branchId;
 }

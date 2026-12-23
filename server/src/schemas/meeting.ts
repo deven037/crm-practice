@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LINKED_MODULES } from './activity.js';
+import { inModules } from '../moduleParam.js';
 
 export const meetingSchema = z.object({
   id: z.string().optional(),
@@ -10,7 +10,7 @@ export const meetingSchema = z.object({
   ownerId: z.string().optional(),
   attendeeIds: z.array(z.string()).max(50).default([]),
   contactIds: z.array(z.string()).max(50).default([]),
-  recordModule: z.enum(LINKED_MODULES).nullable().optional(),
+  recordModule: inModules('about').nullable().optional(),
   recordId: z.string().nullable().optional(),
   location: z.string().max(300).default(''),
   reminder: z.string().max(40).default('15 minutes before'),

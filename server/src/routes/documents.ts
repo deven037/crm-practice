@@ -1,4 +1,4 @@
-import { moduleOf, oneOf } from '../modules.js';
+import { isIn, moduleOf, oneOf } from '../modules.js';
 import express, { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { newId, store } from '../db.js';
@@ -6,7 +6,7 @@ import { ApiError, forbidden, notFound } from '../errors.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import {
-  CHANGE_WHY, DOC_MODULES, FILE_KINDS, MAX_CATEGORIES, MAX_FILE_CHOICES, MAX_NAME, OTHER_ID, PLATFORM_MAX_FILE_MB,
+  CHANGE_WHY, FILE_KINDS, MAX_CATEGORIES, MAX_FILE_CHOICES, MAX_NAME, OTHER_ID, PLATFORM_MAX_FILE_MB,
   addHistory, allowanceMb, canAdd, canChange, canOpen, canSeeRecord, categoryOf, checkFile, daysLeft, docSettings,
   purgeDocuments, readContent, recordOf, removeContents, roleName, saveContent, saveDocSettings, usage, usedBytes,
 } from '../documents.js';
@@ -140,7 +140,8 @@ documentsRouter.get('/space', requireAuth, requireRole('admin'), wrap(async (req
 
 const categorySchema = z.object({
   name: z.string().trim().min(1, 'Give the category a name.').max(60),
-  modules: z.array(z.enum(DOC_MODULES)).min(1, 'Pick at least one module.'),
+  // Modules that no longer keep files drop out of the list.
+  modules: z.array(z.string().max(80)).max(60).transform((l) => l.filter((m) => isIn('documents', m)) as DocCategory['modules']).refine((l) => l.length > 0, 'Pick at least one module.'),
   restricted: z.boolean(),
   roleIds: z.array(z.string().min(1).max(120)).max(60),
 });
@@ -199,7 +200,7 @@ documentsRouter.delete('/categories/:id', requireAuth, requireRole('admin'), wra
 const recordQuery = (req: Request) => {
   const module = String(req.query.module ?? '');
   const recordId = String(req.query.recordId ?? '');
-  if (!(DOC_MODULES as readonly string[]).includes(module) || !recordId) throw new ApiError(422, 'validation_error', 'Say which record.');
+  if (!isIn('documents', module) || !recordId) throw new ApiError(422, 'validation_error', 'Say which record.');
   return { module, recordId };
 };
 

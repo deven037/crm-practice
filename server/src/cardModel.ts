@@ -5,10 +5,11 @@
  * The server only keeps the settings: cards are worked out in the browser from the records the person
  * already has, so record access and field permissions apply without anything extra here.
  */
-import { LINK_FIELDS } from './modules.js';
+import { LINK_FIELDS, isOwnKey, modulesNow } from './modules.js';
+import { featureOn } from './ownModule.js';
 import { store } from './db.js';
 import { CORE_FIELDS } from './setupModel.js';
-import { CUSTOM_FIELD_MODULES, CardBody, CardDef, CustomFieldDef, CustomFieldModule, RECORD_ONLY_CARD_TYPES } from './types.js';
+import { CardBody, CardDef, CustomFieldDef, CustomFieldModule, RECORD_ONLY_CARD_TYPES } from './types.js';
 import { CARD_KIND_PREFIX, CARD_LIMITS } from './cardSchema.js';
 export { CARD_KIND_PREFIX, CARD_LIMITS, KEEP_CARD_VERSIONS, cardBodySchema, starterCards } from './cardSchema.js';
 
@@ -19,11 +20,14 @@ const OTHER_FIELDS: Record<string, { key: string; type: string }[]> = {
   tasks: [{ key: 'title', type: 'text' }, { key: 'dueDate', type: 'date' }, { key: 'priority', type: 'dropdown' }, { key: 'completed', type: 'checkbox' }, { key: 'ownerId', type: 'lookup' }],
   activities: [{ key: 'text', type: 'text' }, { key: 'type', type: 'dropdown' }, { key: 'when', type: 'date' }, { key: 'userName', type: 'text' }, { key: 'outcome', type: 'text' }],
 };
-export const CARD_COLLECTIONS = [...CUSTOM_FIELD_MODULES, 'tasks', 'activities'] as const;
+/** Modules a card may read: every one, less the bank's own ones it keeps off cards. */
+export const cardModules = (): CustomFieldModule[] => (modulesNow('fields', true) as CustomFieldModule[]).filter((m) => featureOn(m, 'cards'));
 
-function lookupsOf(collection: string): string[] {
-  const core = (CORE_FIELDS as Record<string, { key: string; type: string }[]>)[collection] ?? [];
-  return core.filter((f) => f.type === 'lookup' && LINK_FIELDS[f.key]).map((f) => f.key);
+/** The fields of a module that point at another, with the module each points at; ones made for the bank's own modules are cf.<key>. */
+function lookupsOf(module: string): [string, string][] {
+  const core = ((CORE_FIELDS as Record<string, { key: string; type: string }[]>)[module] ?? []).filter((f) => f.type === 'lookup' && LINK_FIELDS[f.key]).map((f): [string, string] => [f.key, LINK_FIELDS[f.key]]);
+  const made = (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module && d.type === 'lookup' && d.target && (isOwnKey(module) || isOwnKey(d.target)) && d.target !== 'users').map((d): [string, string] => [`cf.${d.key}`, d.target!]);
+  return [...core, ...made];
 }
 
 /**
@@ -32,15 +36,15 @@ function lookupsOf(collection: string): string[] {
  */
 export function recordSources(module: CustomFieldModule): string[] {
   const out = ['self'];
-  for (const c of CUSTOM_FIELD_MODULES) for (const f of lookupsOf(c)) if (LINK_FIELDS[f] === module) out.push(`${c}.${f}`);
+  const modules = cardModules();
+  for (const c of modules) for (const [f, to] of lookupsOf(c)) if (to === module) out.push(`${c}.${f}`);
   out.push('tasks.record', 'activities.record');
-  for (const own of lookupsOf(module)) {
-    const target = LINK_FIELDS[own];
-    for (const c of CUSTOM_FIELD_MODULES) for (const f of lookupsOf(c)) if (LINK_FIELDS[f] === target) out.push(`${c}.${f}@${own}`);
+  for (const [own, target] of lookupsOf(module)) {
+    for (const c of modules) for (const [f, to] of lookupsOf(c)) if (to === target) out.push(`${c}.${f}@${own}`);
   }
   return out;
 }
-export const dashboardSources = (): string[] => [...CARD_COLLECTIONS];
+export const dashboardSources = (): string[] => [...cardModules(), 'tasks', 'activities'];
 
 /** The collection a source reads. */
 export const collectionOf = (source: string, module: CustomFieldModule | null): string => (source === 'self' ? module ?? '' : source.split('.')[0]);
@@ -152,7 +156,7 @@ export function checkCard(body: CardBody, selfId: string | null): CardProblem[] 
     const n = a.label.trim() || `Button ${i + 1}`;
     if (!a.label.trim()) P('actions', `Button ${i + 1} needs a label.`);
     if (a.kind === 'link' && !/^https:\/\/\S+$/i.test(a.url.trim())) P('actions', `“${n}” needs a link starting with https://.`);
-    if (a.kind === 'new' && ![...CUSTOM_FIELD_MODULES, 'tasks'].includes(a.module as CustomFieldModule)) P('actions', `“${n}” needs the form it opens.`);
+    if (a.kind === 'new' && ![...modulesNow('fields', true), 'tasks'].includes(a.module)) P('actions', `“${n}” needs the form it opens.`);
   });
 
   const roles = new Set(store.roleDefs.all().map((r) => r.id));

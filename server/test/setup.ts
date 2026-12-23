@@ -4,6 +4,8 @@
 // while this one waits.
 process.env.NODE_ENV = 'test';
 process.env.BCRYPT_ROUNDS = '4';
+// The practice delay on every request (middleware/latency.ts) only slows tests down.
+process.env.DISABLE_LATENCY = 'true';
 process.env.DATABASE_URL = '';
 process.env.PLATFORM_ADMIN_EMAIL = 'owner@platform.test';
 process.env.PLATFORM_ADMIN_PASSWORD = 'Owner-test-1';

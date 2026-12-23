@@ -6,6 +6,8 @@
  * the same shape, so nothing changes for a bank until it publishes its own.
  */
 import { STAGE_FIELDS } from './modules.js';
+import { ownModule, stageOf } from './ownModule.js';
+import { CORE_FIELDS } from './setupModel.js';
 import { store } from './db.js';
 import { allValues } from './fieldValues.js';
 import { FormulaValue, formulaName, runFormula } from './formula.js';
@@ -69,7 +71,7 @@ const list = (s: string | undefined) => (s ?? '').split(/,|\bor\b/i).map((x) => 
 export function valuesFor(module: CustomFieldModule, r: Rec): Record<string, FormulaValue> {
   const raw = allValues(module, r as never);
   const out: Record<string, FormulaValue> = Object.create(null);
-  const labels = new Map<string, string>();
+  const labels = new Map<string, string>(ownModule(module) ? CORE_FIELDS[module].map((f) => [f.key, f.label]) : []);
   for (const d of store.customFieldDefs.all().filter((x) => x.module === module)) labels.set(d.key, d.label);
   for (const [k, v] of Object.entries(raw)) {
     out[formulaName(k)] = v;
@@ -224,7 +226,8 @@ export function pickOwner(rule: SetupRule, module: CustomFieldModule): string | 
   const rows = (store as unknown as Record<string, { all: () => Rec[] }>)[module].all();
   if (a.method === 'least-busy') {
     const field = STAGE_FIELD[module];
-    const open = (r: Rec) => !field || !/^closed|converted|resolved|completed|cancelled/i.test(String(r[field] ?? ''));
+    const mine = ownModule(module);
+    const open = (r: Rec) => !field || mine ? !mine?.stages.length || stageOf(mine, r.stage)?.kind === 'open' : !/^closed|converted|resolved|completed|cancelled/i.test(String(r[field] ?? ''));
     const load = (id: string) => rows.filter((r) => r.ownerId === id && open(r)).length;
     return [...ids].sort((x, y) => load(x) - load(y) || ids.indexOf(x) - ids.indexOf(y))[0];
   }

@@ -1,3 +1,5 @@
+import { isOwnKey } from './modules.js';
+import { type ModuleDef, setModuleDefs } from './ownModule.js';
 import { buildSeedData } from './seed.js';
 import { sampleDocuments } from './docSamples.js';
 import { currentBankStore } from './context.js';
@@ -29,6 +31,8 @@ import {
   DocSettings,
   NoteItem,
   NotifPrefs,
+  OwnRecord,
+  ModuleCounter,
   DashboardLayout,
   SearchHistory,
   RoleDef,
@@ -188,6 +192,7 @@ export const COLLECTION_NAMES = [
   'dsDatasets', 'dsRuns', 'dsPins',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory', 'cardDefs',
   'savedViews', 'viewPrefs', 'reports', 'documents', 'docSettings', 'notes', 'notifPrefs',
+  'modules', 'moduleCounters', 'ownRecords',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
 
@@ -242,6 +247,12 @@ export class Store {
   docSettings = new Collection<DocSettings>('docSettings', []);
   notes = new Collection<NoteItem>('notes', ['text']);
   notifPrefs = new Collection<NotifPrefs>('notifPrefs', []);
+  /** Modules this bank made, and built-in ones it renamed, moved or hid (ownModule.ts). Published by Setup. */
+  modules = new Collection<ModuleDef>('modules', ['name']);
+  /** The last number each own module gave, so a number is never used twice. */
+  moduleCounters = new Collection<ModuleCounter>('moduleCounters', []);
+  /** Records of every own module. `store.x_lockers` is the part of it that belongs to Lockers. */
+  ownRecords = new Collection<OwnRecord>('ownRecords', ['name', 'nextStep']);
 
   private auditCounter = 0;
 
@@ -298,6 +309,9 @@ export class Store {
     this.docSettings.seed([]);
     this.notes.seed(data.notes);
     this.notifPrefs.seed([]);
+    this.modules.seed([]);
+    this.moduleCounters.seed([]);
+    this.ownRecords.seed([]);
     this.auditCounter = 0;
   }
 
@@ -328,6 +342,7 @@ export class Store {
 export const store: Store = new Proxy({} as Store, {
   get(_target, property) {
     if (typeof property === 'string' && property in collectionHandles) return collectionHandles[property];
+    if (typeof property === 'string' && isOwnKey(property)) return ownCollection(property);
     const real = currentBankStore() as any;
     const value = real[property];
     return typeof value === 'function' ? value.bind(real) : value;
@@ -350,6 +365,41 @@ const collectionHandles: Record<string, unknown> = Object.fromEntries(
     }),
   ])
 );
+
+/**
+ * One own module's records, as a collection of their own: everything that works on `store.leads`
+ * (access, rules, lists, notes, the recycle bin) works on `store.x_lockers` the same way.
+ */
+class OwnCollection extends Collection<OwnRecord> {
+  constructor(private module: string) { super(module, ['name', 'nextStep']); }
+  private get base(): Collection<OwnRecord> { return (currentBankStore() as Store).ownRecords; }
+  private mine(id: string) { const r = this.base.get(id); return r?.module === this.module ? r : undefined; }
+  all() { return this.base.all().filter((r) => r.module === this.module); }
+  get(id: string) { return this.mine(id); }
+  create(item: OwnRecord) { return this.base.create({ ...item, module: this.module }); }
+  update(id: string, patch: Partial<OwnRecord>) { return this.mine(id) ? this.base.update(id, { ...patch, module: this.module }) : undefined; }
+  replace(id: string, item: OwnRecord) { return this.mine(id) ? this.base.replace(id, { ...item, module: this.module }) : undefined; }
+  remove(id: string) { return this.mine(id) ? this.base.remove(id) : false; }
+  removeMany(ids: string[]) { return this.base.removeMany(ids.filter((id) => this.mine(id))); }
+  seed(items: OwnRecord[]) { this.base.seed([...this.base.all().filter((r) => r.module !== this.module), ...items.map((r) => ({ ...r, module: this.module }))]); }
+  list(query: ListQuery = {}, keep?: (item: OwnRecord) => boolean) {
+    const page = new Collection<OwnRecord>(this.module, ['name', 'nextStep']);
+    page.seed(this.all());
+    return page.list(query, keep);
+  }
+}
+const ownCollections = new Map<string, OwnCollection>();
+function ownCollection(module: string): OwnCollection {
+  let c = ownCollections.get(module);
+  if (!c) ownCollections.set(module, (c = new OwnCollection(module)));
+  return c;
+}
+
+// moduleOf() and the rest of modules.ts know the current bank's own modules from here on.
+setModuleDefs(() => {
+  try { return (currentBankStore() as Store).modules.all(); } catch { return NO_MODULES; }
+});
+const NO_MODULES: ModuleDef[] = [];
 
 let idCounter = 0;
 export function newId(prefix: string) {

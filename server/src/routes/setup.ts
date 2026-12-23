@@ -24,6 +24,9 @@ import {
   snapshotSchema,
   stableJson,
 } from '../setupModel.js';
+import { applyModules, carryOwn, moduleFacts, tidySnapshot } from '../ownSetup.js';
+import { withModules } from '../ownModule.js';
+import { isIn } from '../modules.js';
 import { CUSTOM_FIELD_MODULES, CustomFieldModule, SetupDraft, SetupSnapshot, SetupVersion } from '../types.js';
 
 /**
@@ -39,7 +42,10 @@ const KEEP_VERSIONS = 20;
 const revision = z.object({ revision: z.string().min(1) });
 
 // The stored lists only: standard lists added in code must not make an open draft look out of date.
-const liveDigest = () => createHash('sha256').update(stableJson({ ...liveSettings(), statusCodeSets: store.statusCodeSets.all() })).digest('hex');
+// Nor may the modules part, for a bank that has none: its drafts are from before there was one.
+const liveDigest = () => createHash('sha256').update(stableJson({
+  ...liveSettings(), statusCodeSets: store.statusCodeSets.all(), modules: store.modules.all().length ? store.modules.all() : undefined,
+})).digest('hex');
 
 function currentRevision() {
   return store.setupDrafts.get('draft')?.revision ?? `published-${store.setupVersions.all()[0]?.number ?? 0}-${liveDigest()}`;
@@ -53,13 +59,28 @@ function checkRevision(expected: string) {
 export function workingSettings(): SetupSnapshot {
   const draft = store.setupDrafts.get('draft')?.settings;
   // A draft started before a standard list existed gets it too (fix batch 3, P4).
-  return draft ? { ...draft, statusCodeSets: withSystemLists(draft.statusCodeSets) } : liveSettings();
+  return draft ? tidySnapshot({ ...draft, modules: draft.modules ?? [], statusCodeSets: withSystemLists(draft.statusCodeSets) }) : liveSettings();
 }
+
+/**
+ * A change made straight to what is live (a layout renamed, a module restored): a draft that was up to
+ * date with it still is, and gets a new revision so an open Setup reloads.
+ */
+export function whileLive<T>(change: () => T): T {
+  const wasCurrent = store.setupDrafts.get('draft')?.baseDigest === liveDigest();
+  const out = change();
+  const draft = store.setupDrafts.get('draft');
+  if (draft) store.setupDrafts.seed([{ ...draft, revision: randomUUID(), baseDigest: wasCurrent ? liveDigest() : draft.baseDigest }]);
+  return out;
+}
+
+/** Runs fn with the modules being edited: a new module's fields can be read and tested before it is published. */
+const inDraft = <T>(fn: () => T): T => withModules(workingSettings().modules ?? [], fn);
 
 function saveDraft(settings: SetupSnapshot, by: string): SetupDraft {
   const old = store.setupDrafts.get('draft');
   const draft: SetupDraft & { by?: string; at?: string } = {
-    id: 'draft', revision: randomUUID(), settings, baseDigest: old?.baseDigest ?? liveDigest(), by, at: new Date().toISOString(),
+    id: 'draft', revision: randomUUID(), settings: tidySnapshot(settings), baseDigest: old?.baseDigest ?? liveDigest(), by, at: new Date().toISOString(),
   };
   store.setupDrafts.seed([draft]);
   return draft;
@@ -105,7 +126,7 @@ export function renameLayoutInRules(module: CustomFieldModule, from: string, to:
 
 function draftState() {
   const draft = store.setupDrafts.get('draft') as (SetupDraft & { by?: string; at?: string }) | undefined;
-  const settings = draft?.settings ?? liveSettings();
+  const settings = draft ? { ...draft.settings, modules: draft.settings.modules ?? [] } : liveSettings();
   return {
     revision: currentRevision(),
     dirty: Boolean(draft),
@@ -117,7 +138,9 @@ function draftState() {
     /** What is live, so a screen can drop one change from the draft. */
     live: draft ? liveSettings() : null,
     /** Each module's own fields (not made in Setup), for counts and pickers. */
-    core: CORE_FIELDS,
+    core: withModules(settings.modules ?? [], () => Object.fromEntries([...CUSTOM_FIELD_MODULES, ...(settings.modules ?? []).filter((m) => m.own).map((m) => m.id)].map((m) => [m, CORE_FIELDS[m as CustomFieldModule]]))),
+    /** Which own modules are published, how many records each holds and in which stage, and keys already taken. */
+    facts: moduleFacts(settings),
   };
 }
 
@@ -137,7 +160,7 @@ setupRouter.delete('/draft', validateBody(revision), (req, res) => {
   res.sendStatus(204);
 });
 
-function recordVersion(settings: SetupSnapshot, author: string, note: string, changes: SetupVersion['changes']): SetupVersion {
+export function recordVersion(settings: SetupSnapshot, author: string, note: string, changes: SetupVersion['changes']): SetupVersion {
   const number = (store.setupVersions.all()[0]?.number ?? -1) + 1;
   return store.setupVersions.create({
     id: String(number), number, author, note, changes, settings: structuredClone(settings), createdAt: new Date().toISOString(),
@@ -159,6 +182,7 @@ setupRouter.post('/publish', validateBody(revision.extend({ note: z.string().tri
   if (!store.setupVersions.all().length) recordVersion(live, req.user!.name, 'Before first publish', []);
   const version = recordVersion(draft.settings, req.user!.name, req.body.note, diffSnapshots(live, draft.settings));
   applySnapshot(draft.settings);
+  applyModules(draft.settings, live, req.user!.name);
   store.setupDrafts.remove('draft');
   store.setupVersions.removeMany(store.setupVersions.all().slice(KEEP_VERSIONS).map((row) => row.id));
   store.logAudit(req.user!.name, 'setup.publish', `Published Setup version ${version.number}: ${req.body.note}`);
@@ -184,25 +208,25 @@ setupRouter.post('/versions/:id/restore', validateBody(revision), (req, res) => 
   const version = store.setupVersions.get(req.params.id);
   if (!version) throw notFound('Setup version');
   // Versions from before fields, roles etc. were part of Setup keep today's values for those parts.
-  saveDraft({ ...liveSettings(), ...structuredClone(version.settings) }, req.user!.name);
+  saveDraft(carryOwn(structuredClone(version.settings), liveSettings()), req.user!.name);
   res.json(draftState());
 });
 
 /* ---------- helpers for the Setup screens (they read the draft) ---------- */
 
-const moduleParam = z.enum(CUSTOM_FIELD_MODULES);
+const moduleParam = z.string().max(80).refine((m): m is CustomFieldModule => inDraft(() => isIn('fields', m)), 'That module does not exist.');
 
 /** A module's fields (its own and those made in Setup), with where each is used. */
 setupRouter.get('/fields/:module', (req, res) => {
   const module = moduleParam.parse(req.params.module) as CustomFieldModule;
   const s = workingSettings();
-  res.json(
+  res.json(inDraft(() =>
     moduleFields(module, s.customFieldDefs).map((f) => ({
       ...f,
       def: s.customFieldDefs.find((d) => d.module === module && d.key === f.key) ?? null,
       usedIn: fieldUsage(module, f, s),
     }))
-  );
+  ));
 });
 
 const formulaTest = z.object({
@@ -217,7 +241,7 @@ const formulaTest = z.object({
 });
 
 /** The formula editor's live tester. Answers 200 either way: { value } or { error, pos }. */
-setupRouter.post('/formula/test', validateBody(formulaTest), (req, res) => {
+setupRouter.post('/formula/test', validateBody(formulaTest), (req, res) => inDraft(() => {
   const { module, formula, recordId, values, fieldKey } = req.body as z.infer<typeof formulaTest>;
   const defs = workingSettings().customFieldDefs.filter((d) => d.key !== fieldKey || d.module !== module);
   let base: Record<string, string | number | boolean | null> = {};
@@ -238,7 +262,7 @@ setupRouter.post('/formula/test', validateBody(formulaTest), (req, res) => {
   // Labels too, so "Loan amount" and loan_amount both work.
   for (const f of fields) merged[f.label] = merged[f.key];
   res.json(runFormula(formula, merged));
-});
+}));
 
 const ruleTest = z.object({ rule: ruleSchema, recordId: z.string().min(1).max(80) });
 
@@ -246,7 +270,7 @@ const ruleTest = z.object({ rule: ruleSchema, recordId: z.string().min(1).max(80
  * "Test it on a record": how a rule (as drafted) treats a real record. Nothing is saved.
  * A stage rule is tried as if the record were moving into (or out of) its stage.
  */
-setupRouter.post('/rules/test', validateBody(ruleTest), (req, res) => {
+setupRouter.post('/rules/test', validateBody(ruleTest), (req, res) => inDraft(() => {
   const { rule, recordId } = req.body as z.infer<typeof ruleTest>;
   const record = ((store as any)[rule.module] as { get: (id: string) => any }).get(recordId);
   if (!record) throw notFound('Record');
@@ -284,7 +308,7 @@ setupRouter.post('/rules/test', validateBody(ruleTest), (req, res) => {
     }
   }
   res.json({ checks, formula, applies, blocks: applies && Boolean(t.block), verdict });
-});
+}));
 
 /** The checks Review & publish shows, on the current draft. */
 setupRouter.get('/checks', (_req, res) => {

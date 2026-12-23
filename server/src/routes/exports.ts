@@ -4,7 +4,8 @@
  * role may not see are left out and masked ones stay masked. Dates are written as YYYY-MM-DD so the file
  * imports again. Every export is written to the audit log.
  */
-import { oneOf } from '../modules.js';
+import { isIn, oneOf } from '../modules.js';
+import { featureOn, ownCoreFields, ownModule } from '../ownModule.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../db.js';
@@ -20,7 +21,7 @@ interface Column { key: string; label: string; kind: Kind }
 
 const c = (key: string, label: string, kind: Kind = 'text'): Column => ({ key, label, kind });
 /** The built-in columns per list, named as the importer names them. */
-export const EXPORT_COLUMNS: Record<string, Column[]> = {
+const EXPORT_COLUMNS: Record<string, Column[]> = {
   leads: [c('name', 'Name'), c('email', 'Email'), c('phone', 'Phone'), c('company', 'Company'), c('status', 'Status'), c('source', 'Source'), c('value', 'Value', 'number'), c('ownerId', 'Owner', 'owner'), c('campaignId', 'Campaign', 'campaign'), c('productId', 'Product', 'product'), c('createdAt', 'Created', 'date')],
   contacts: [c('name', 'Name'), c('email', 'Email'), c('phone', 'Phone'), c('title', 'Title'), c('accountId', 'Account', 'account'), c('tags', 'Tags', 'list'), c('createdAt', 'Created', 'date')],
   accounts: [c('name', 'Name'), c('industry', 'Industry'), c('phone', 'Phone'), c('website', 'Website'), c('revenue', 'Revenue', 'number'), c('employees', 'Employees', 'number'), c('ownerId', 'Owner', 'owner'), c('createdAt', 'Created', 'date')],
@@ -30,6 +31,12 @@ export const EXPORT_COLUMNS: Record<string, Column[]> = {
   campaigns: [c('name', 'Name'), c('channel', 'Channel'), c('status', 'Status'), c('startDate', 'Start date', 'date'), c('endDate', 'End date', 'date'), c('budget', 'Budget', 'number'), c('spent', 'Spent', 'number'), c('targetLeads', 'Target leads', 'number'), c('ownerId', 'Owner', 'owner'), c('audience', 'Audience')],
   tickets: [c('subject', 'Subject'), c('requester', 'Requester'), c('status', 'Status'), c('priority', 'Priority'), c('category', 'Category'), c('channel', 'Channel'), c('contactId', 'Contact', 'contact'), c('accountId', 'Account', 'account'), c('ownerId', 'Owner', 'owner'), c('slaDue', 'SLA due', 'date'), c('resolvedAt', 'Resolved', 'date'), c('createdAt', 'Created', 'date')],
 };
+
+function columnsOf(module: string): Column[] | undefined {
+  const own = ownModule(module);
+  if (!own) return EXPORT_COLUMNS[module];
+  return ownCoreFields(own).map((f) => c(f.key, f.label, f.key === 'ownerId' ? 'owner' : f.type === 'date' ? 'date' : 'text'));
+}
 
 const col = (module: string) => (store as unknown as Record<string, { all: () => Rec[]; get: (id: string) => Rec | undefined }>)[module];
 const nameIn = (module: string, id: unknown) => {
@@ -80,7 +87,7 @@ export function exportColumns(v: ReturnType<typeof viewerOf>, module: string) {
   const leaks = formulasOnLimitedFields(v, defs);
   const custom = defs.filter((d) => (leaks.get(d.key) ?? fieldAccess(v, d)) !== 'hidden');
   return [
-    ...EXPORT_COLUMNS[module].map((k) => ({ key: k.key, label: k.label, custom: false })),
+    ...columnsOf(module)!.map((k) => ({ key: k.key, label: k.label, custom: false })),
     ...custom.map((d) => ({ key: `cf:${d.key}`, label: d.label, custom: true })),
   ];
 }
@@ -91,7 +98,7 @@ export const csvText = (rows: unknown[][]) => '\uFEFF' + rows.map((r) => r.map(c
 /** Records as CSV, with only the fields this person may export (masked ones stay masked). */
 export function recordsCsv(v: ReturnType<typeof viewerOf>, module: string, rows: Rec[], picked = exportColumns(v, module)): string {
   const defs = new Map((store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module).map((d) => [d.key, d]));
-  const builtIns = new Map(EXPORT_COLUMNS[module].map((k) => [k.key, k]));
+  const builtIns = new Map(columnsOf(module)!.map((k) => [k.key, k]));
   return csvText([picked.map((p) => p.label), ...rows.map((r) => {
     const shaped = shapeRecord(v, module, r);
     const cf = (shaped.customFields ?? {}) as Record<string, unknown>;
@@ -105,7 +112,8 @@ export function recordsCsv(v: ReturnType<typeof viewerOf>, module: string, rows:
 export const exportsRouter = Router();
 exportsRouter.use(requireAuth);
 
-const known = (m: string) => m in EXPORT_COLUMNS;
+// A bank can keep a module of its own from being exported at all.
+const known = (m: string) => Boolean(columnsOf(m)) && featureOn(m, 'export');
 
 // GET /api/exports/:module/columns: what can be picked.
 exportsRouter.get('/:module/columns', (req, res) => {
@@ -137,7 +145,7 @@ exportsRouter.post('/:module', validateBody(bodySchema), (req, res) => {
   const rows = visible(v, module, col(module).all()).filter((r) => (!want || want.has(r.id)) && inScope(v, module, level, r));
   const noun = oneOf(module);
   store.logAudit(req.user!.name, 'export', `Exported ${rows.length} ${noun}${rows.length === 1 ? '' : 's'} (${picked.length} column${picked.length === 1 ? '' : 's'})`);
-  res.json({ filename: `${module}-${new Date().toISOString().slice(0, 10)}.csv`, rows: rows.length, csv: recordsCsv(v, module, rows, picked) });
+  res.json({ filename: `${module.replace(/^x_/, '')}-${new Date().toISOString().slice(0, 10)}.csv`, rows: rows.length, csv: recordsCsv(v, module, rows, picked) });
 });
 
 /**

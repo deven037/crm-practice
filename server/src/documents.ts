@@ -1,10 +1,12 @@
-import { type ModuleIn, modulesIn } from './modules.js';
+import { type ModuleIn, isIn, modulesIn } from './modules.js';
+import { ownModules } from './ownModule.js';
 import { store } from './db.js';
 import { getDb } from './pg.js';
 import { getBank } from './banks.js';
 import { can, ownerOf, viewerOf } from './access.js';
 import { roleIdOf } from './layoutModel.js';
 import { isManager } from './viewModel.js';
+import { findRecord } from './notes.js';
 import { sampleContents } from './docSamples.js';
 import type { DocCategory, DocSettings, DocumentItem, RoleDef, User } from './types.js';
 
@@ -17,6 +19,7 @@ import type { DocCategory, DocSettings, DocumentItem, RoleDef, User } from './ty
 
 /** Modules whose record pages have a Documents card (decision 7). */
 export const DOC_MODULES = modulesIn('documents');
+export const hasDocuments = (module: string): boolean => isIn('documents', module);
 export type DocModule = ModuleIn<'documents'>;
 
 /** File kinds a bank may allow (decision 4). Programs, zips and macro files are never allowed. */
@@ -56,7 +59,8 @@ export const sizeText = (b: number) => (b >= MB ? `${(b / MB).toFixed(b >= 10 * 
 /** The categories a bank starts with. Restricted ones open for admins and reps (not read-only roles) until an admin changes that. */
 export function defaultCategories(): DocCategory[] {
   const roles = (store.roleDefs.all() as RoleDef[]).filter((r) => r.baseRole !== 'viewer' && r.id !== 'role-viewer').map((r) => r.id);
-  const all = [...DOC_MODULES];
+  // The bank's own modules take the kinds of file every module takes.
+  const all = [...DOC_MODULES, ...ownModules().filter((m) => m.cfg.docs).map((m) => m.id as DocModule)];
   const people = ['leads', 'contacts', 'deals'];
   return [
     { id: 'cat-identity', name: 'Identity proof', modules: people, restricted: true, roleIds: roles },
@@ -74,6 +78,14 @@ export function docSettings(): DocSettings {
   const saved = store.docSettings.get(SETTINGS_ID) as DocSettings | undefined;
   if (saved) return saved;
   return { id: SETTINGS_ID, maxFileMb: 5, shrinkPhotos: true, types: [...FILE_KINDS], categories: defaultCategories() };
+}
+
+/** A module that starts to keep files gets the categories that cover every module. */
+export function openCategoriesTo(module: string) {
+  const saved = store.docSettings.get(SETTINGS_ID) as DocSettings | undefined;
+  if (!saved) return;
+  const fits = (c: DocCategory) => !c.modules.includes(module as DocModule) && DOC_MODULES.every((m) => c.modules.includes(m));
+  if (saved.categories.some(fits)) saveDocSettings({ ...saved, categories: saved.categories.map((c) => (fits(c) ? { ...c, modules: [...c.modules, module as DocModule] } : c)) });
 }
 
 export function saveDocSettings(s: DocSettings): DocSettings {
@@ -146,7 +158,7 @@ const isImage = (k: FileKind) => k === 'jpg' || k === 'png' || k === 'webp';
 type Rec = { id: string } & Record<string, unknown>;
 
 export function recordOf(module: string, id: string): Rec | undefined {
-  if (!(DOC_MODULES as readonly string[]).includes(module)) return undefined;
+  if (!hasDocuments(module)) return undefined;
   return (store as unknown as Record<string, { get: (id: string) => Rec | undefined }>)[module].get(id);
 }
 
@@ -248,7 +260,8 @@ export async function purgeDocuments(bankId: string, now = Date.now()): Promise<
   const binned = new Set((store.recycleBin.all() as { module: string; record: { id: string } }[]).map((e) => `${e.module}:${e.record?.id}`));
   const gone = (store.documents.all() as DocumentItem[]).filter((d) =>
     (d.deletedAt && Date.parse(d.deletedAt) < cutoff) ||
-    (!recordOf(d.recordModule, d.recordId) && !binned.has(`${d.recordModule}:${d.recordId}`)),
+    // Files of a module that is switched off, or waiting in the recycle bin, stay.
+    (!findRecord(d.recordModule, d.recordId) && !binned.has(`${d.recordModule}:${d.recordId}`)),
   ).map((d) => d.id);
   if (!gone.length) return [];
   store.documents.removeMany(gone);

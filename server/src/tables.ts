@@ -179,6 +179,11 @@ export const TABLE_MAPS: TableMap[] = [
     collection: 'notes', table: 'notes', custom: false, children: [],
     fields: fields('recordModule', 'recordId', 'text', 'authorId?', 'authorName', 'mentions', 'editedAt?', STAMP, 'updatedAt'),
   },
+  {
+    // Records of the modules a bank made itself (design/v3/modules.html, ownModule.ts).
+    collection: 'ownRecords', table: 'own_records', custom: true, children: [],
+    fields: fields('module', 'name', 'stage?', 'stageAt?', 'ownerId?', 'branchId?', 'layoutName?', 'recordTypeId', 'nextStep=', 'stageHistory', 'createdById?', STAMP, 'updatedAt'),
+  },
 ];
 
 /** Setup collections: whole documents in bank_settings, one row each (kind = collection). */

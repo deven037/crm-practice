@@ -2,15 +2,17 @@ import { moduleOf } from '../modules.js';
 import { NextFunction, Request, Response } from 'express';
 import { newId, store } from '../db.js';
 import { ApiError, conflict, forbidden, notFound } from '../errors.js';
-import { BRANCHED_MODULES, GuardedModule, Viewer, branchOfUser, can, inScope, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
+import { GuardedModule, Viewer, branchOfUser, can, inScope, keepsBranch, levelOf, shapeRecord, viewerOf, writableCustomFields } from '../access.js';
 import { nextAutoNumber } from '../fieldValues.js';
 import { applyLayoutRules, checkCustomFields, checkListRules, checkPicklists, checkPicklistValue, checkRecordType } from '../fieldChecks.js';
 import { Change, STAGE_FIELD, judge } from '../ruleEngine.js';
-import { ApprovalRequest, CustomFieldModule, LinkedModule } from '../types.js';
+import { ApprovalRequest, CustomFieldModule, LinkedModule, User } from '../types.js';
 import { requireAuth } from './auth.js';
 import { recordChanges } from '../fieldHistory.js';
 import { admins, notify, peopleInRoles, recordLink } from '../notify.js';
 import { recordSystemActivity } from '../routes/activities.js';
+import { type OwnModule, ownModule } from '../ownModule.js';
+import { branchFor, checkName, checkStage, checkUnique, clearLinks, keepLocked, refuseIfNeeded, startValues, tellStage } from '../ownRecords.js';
 
 type Rec = { id: string } & Record<string, unknown>;
 
@@ -53,6 +55,16 @@ function afterSave(res: Response, fn: (body: unknown) => void) {
   };
 }
 
+/** Runs `fn` once a delete has gone through, before the answer is sent (so what it changes is saved with it). */
+function afterDelete(res: Response, gone: () => boolean, fn: () => void) {
+  const end = res.end.bind(res) as (...args: unknown[]) => Response;
+  let done = false;
+  res.end = ((...args: unknown[]) => {
+    if (!done && res.statusCode < 400 && gone()) { done = true; try { fn(); } catch (e) { console.error('After-delete step failed', e); } }
+    return end(...args);
+  }) as typeof res.end;
+}
+
 /** Puts a new lead, or a ticket about a customer, on the customer's activity timeline (finding A4). */
 function createdActivity(module: string, r: Rec, req: Request) {
   const who = req.user!.name;
@@ -68,6 +80,7 @@ function createdActivity(module: string, r: Rec, req: Request) {
 function tellNewOwner(module: string, record: Rec, req: Request, byRule: boolean) {
   const owner = record.ownerId as string | null | undefined;
   if (!owner || owner === req.user!.id) return;
+  if (ownModule(module)?.cfg.tellNew === false) return;
   const what = `${moduleOf(module)?.one ?? 'record'} ${label(record)}`;
   notify([owner], byRule ? `New ${what} assigned to you by a rule` : `${req.user!.name} gave you the ${what}`, { link: recordLink(module, record.id), kind: 'assign', actorId: byRule ? null : req.user!.id, actorName: byRule ? null : req.user!.name, recordModule: module, recordId: record.id });
 }
@@ -154,6 +167,9 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   const segs = req.path.split('/').filter(Boolean);
   const col = collection(module);
   const m = module as CustomFieldModule;
+  /** Set for a module the bank made: it has rules of its own (ownRecords.ts). */
+  const own: OwnModule | undefined = ownModule(module);
+  const person = () => store.users.get(v.id) as User;
 
   if (!segs.length) {
     if (req.method === 'GET') {
@@ -166,6 +182,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       const level = levelOf(v, module, 'create');
       if (level === 'none') throw forbidden('Your role cannot create these records.');
       const body = (req.body ?? {}) as Rec;
+      const autoOwner = own ? startValues(own, body, v) : false;
       body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, undefined);
       body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, undefined, 'create');
       if (body.customFields === undefined) delete body.customFields;
@@ -177,24 +194,26 @@ function guard(module: GuardedModule, req: Request, res: Response) {
       const next = { ...body, id: String(body.id ?? '(new)') } as Rec;
       applyLayoutRules(module, v, body, next, undefined);
       checkListRules(module, next);
+      if (own) { checkName(own, next); checkUnique(own, next); checkStage(own, next, undefined, person(), ''); }
       const verdict = applyRules({ module: m, next, kind: 'create' }, v, req, res);
       // An owner picked by hand (the form says so) wins over the assignment rules (fix batch 3, L4).
-      const ownerChosen = body.ownerChosen === true && typeof body.ownerId === 'string' && body.ownerId !== '';
+      const ownerChosen = own ? !autoOwner : body.ownerChosen === true && typeof body.ownerId === 'string' && body.ownerId !== '';
       delete body.ownerChosen;
-      if (verdict.ownerId && !ownerChosen && module !== 'contacts' && module !== 'products') body.ownerId = verdict.ownerId;
-      if (!inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
+      if (verdict.ownerId && !ownerChosen && module !== 'contacts' && module !== 'products' && own?.cfg.owner !== 'none') body.ownerId = verdict.ownerId;
+      // A module that hands new records out may give one to somebody else.
+      if (!autoOwner && !inScope(v, module, level, { ...next, ownerId: body.ownerId as string | null })) throw forbidden('You can only create records you own.');
       if (module === 'leads' && body.status === 'Converted') throw new ApiError(422, 'convert_instead', 'A lead becomes Converted only by converting it (Convert lead), which also makes the contact, account and deal.');
       autoNumbers(m, body);
       req.body = body;
       shapeAnswers(res, v, module);
-      const byRule = Boolean(verdict.ownerId) && !ownerChosen;
+      const byRule = (Boolean(verdict.ownerId) || autoOwner) && !ownerChosen;
       afterSave(res, (saved) => {
         const r = saved as Rec;
         if (!r || typeof r !== 'object' || !('id' in r)) return;
         // The record type is set once, when the record is made (the module routes do not know it).
         if (recordTypeId) { col.update(String(r.id), { recordTypeId }); r.recordTypeId = recordTypeId; }
         // The record belongs to its owner's branch from now on, even if the owner moves later (fix batch 4, W2).
-        if (BRANCHED_MODULES.includes(module)) { const branchId = branchOfUser(r.ownerId as string | null); col.update(String(r.id), { branchId }); r.branchId = branchId; }
+        if (keepsBranch(module)) { const branchId = own ? branchFor(r.ownerId as string | null, v) : branchOfUser(r.ownerId as string | null); col.update(String(r.id), { branchId }); r.branchId = branchId; }
         tellNewOwner(module, r, req, byRule);
         createdActivity(module, r, req);
       });
@@ -208,14 +227,23 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   if (!can(v, module, 'view', record)) throw notFound('Record');
   shapeAnswers(res, v, module);
   if (req.method === 'GET') return;
+  // Taking a record from the team's queue needs no more than being able to work in the module.
+  const taking = own?.cfg.owner === 'team' && segs[1] === 'take' && req.method === 'POST';
 
   if (req.method === 'DELETE') {
-    if (!can(v, module, 'delete', record)) throw forbidden('Your role cannot delete this record.');
+    if (!can(v, module, 'delete', record) || (own?.cfg.owner === 'team' && !record.ownerId && levelOf(v, module, 'delete') === 'own')) throw forbidden('Your role cannot delete this record.');
+    const cascade = module === 'accounts' && req.query.cascade === 'true';
+    const along = (name: 'contacts' | 'deals') => (cascade ? collection(name).all().filter((r) => r.accountId === record.id).map((r) => ({ module: name, id: r.id })) : []);
+    refuseIfNeeded([{ module, id: record.id }, ...along('contacts'), ...along('deals')]);
     applyRules({ module: m, next: record, before: record, kind: 'delete' }, v, req, res);
+    afterDelete(res, () => !col.get(record.id), () => {
+      const entry = store.recycleBin.all().find((e) => (e.module as string) === module && e.record.id === record.id);
+      if (entry) clearLinks(entry);
+    });
     return;
   }
 
-  if (!can(v, module, 'edit', record)) throw forbidden('Your role cannot change this record.');
+  if (taking ? levelOf(v, module, 'edit') === 'none' : !can(v, module, 'edit', record)) throw forbidden('Your role cannot change this record.');
   const body = (req.body ?? {}) as Rec;
   if (module === 'leads' && record.status === 'Converted' && segs.length === 1) {
     throw conflict('converted', 'This lead is converted. It is kept as a record of where the customer came from and cannot be changed.');
@@ -232,7 +260,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
     // the owner changed (fix batch 4, W2). The module routes replace the whole record on PUT.
     const kept: Record<string, unknown> = {};
     if (before.recordTypeId && !after.recordTypeId) kept.recordTypeId = before.recordTypeId;
-    if (BRANCHED_MODULES.includes(module) && after.ownerId === before.ownerId && before.branchId !== undefined && after.branchId !== before.branchId) kept.branchId = before.branchId;
+    if (keepsBranch(module) && after.ownerId === before.ownerId && before.branchId !== undefined && after.branchId !== before.branchId) kept.branchId = before.branchId;
     if (Object.keys(kept).length) {
       after = col.update(String(record.id), kept) ?? after;
       if (saved && typeof saved === "object") Object.assign(saved, kept);
@@ -241,10 +269,19 @@ function guard(module: GuardedModule, req: Request, res: Response) {
     if (after.ownerId !== before.ownerId) {
       tellNewOwner(module, after, req, false);
       // Given to someone else: it goes to their branch (W2).
-      if (BRANCHED_MODULES.includes(module)) col.update(String(after.id), { branchId: branchOfUser(after.ownerId as string | null) });
+      // Put back in a team's queue, a record stays with the branch it was in.
+      if (keepsBranch(module) && !(own && !after.ownerId)) col.update(String(after.id), { branchId: branchOfUser(after.ownerId as string | null) });
     }
+    if (own) tellStage(own, before, after, req.user!);
   });
   if (segs.length === 1 && (req.method === 'PUT' || req.method === 'PATCH')) {
+    if (own) {
+      if (own.cfg.owner === 'none') delete body.ownerId;
+      else if (typeof body.ownerId === 'string' && body.ownerId && body.ownerId !== record.ownerId && !store.users.get(body.ownerId)) throw new ApiError(422, 'invalid_value', 'Pick an owner from the list.', { field: 'ownerId' });
+      else if ('ownerId' in body && !body.ownerId && own.cfg.owner === 'one') delete body.ownerId;
+      if (!body.stage) delete body.stage;
+      keepLocked(own, body, record);
+    }
     body.customFields = writableCustomFields(v, module, body.customFields as Record<string, unknown>, record.customFields as Record<string, unknown>);
     body.customFields = checkCustomFields(m, body.customFields as Record<string, unknown> | undefined, record.customFields as Record<string, unknown> | undefined, 'update');
     if (body.customFields === undefined) delete body.customFields;
@@ -256,6 +293,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
     const next = { ...record, ...body, id: record.id } as Rec;
     checkListRules(module, next, record);
     if (!can(v, module, 'edit', next)) throw forbidden('You cannot give this record to someone outside what you may change.');
+    if (own) { checkName(own, next); checkUnique(own, next, record); checkStage(own, next, record, person(), String(body.reason ?? '')); }
     applyRules({ module: m, next, before: record, kind: 'update' }, v, req, res);
     req.body = body;
     return;
@@ -264,6 +302,7 @@ function guard(module: GuardedModule, req: Request, res: Response) {
   const field = STAGE_FIELD[m];
   if (req.method === 'POST' && field && typeof body.status === 'string' && ['transition', 'status'].includes(segs[1] ?? '')) {
     checkPicklistValue(module, field, body.status);
+    if (own) checkStage(own, { ...record, [field]: body.status }, record, person(), String(body.reason ?? ''));
     applyRules({ module: m, next: { ...record, [field]: body.status }, before: record, kind: 'update' }, v, req, res);
   }
 }

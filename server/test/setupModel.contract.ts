@@ -55,7 +55,7 @@ const field = (over: Record<string, unknown>) => ({ module: 'deals', required: f
 describe('Setup 3.0 snapshot', () => {
   it('holds every part of Setup, seeded for the demo bank', async () => {
     const s = (await call('GET', '/setup/draft')).body.settings;
-    assert.deepEqual(Object.keys(s).sort(), ['customFieldDefs', 'orgUnits', 'recordTypes', 'roleDefs', 'setupRules', 'statusCodeSets']);
+    assert.deepEqual(Object.keys(s).sort(), ['customFieldDefs', 'modules', 'orgUnits', 'recordTypes', 'roleDefs', 'setupRules', 'statusCodeSets']);
     assert.ok(s.recordTypes.some((r: any) => r.code === 'RB'));
     assert.deepEqual(s.orgUnits.map((u: any) => u.kind), ['region', 'branch', 'team']);
     assert.equal(s.roleDefs.find((r: any) => r.id === 'role-viewer').scopes.deals.create, 'none');
