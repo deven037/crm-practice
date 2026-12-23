@@ -62,7 +62,7 @@ a.own-card[draggable='true'] { cursor: grab; }
 .own-path .done { background: color-mix(in srgb, var(--c) 17%, var(--surface)); color: color-mix(in srgb, var(--c) 62%, var(--text)); }
 .own-path .now { background: var(--bank-primary); color: var(--bank-on); }
 .own-ends { display: flex; flex-wrap: wrap; gap: 8px; }
-.own3 .own-good { color: var(--tone-success-text, #14703f); }
+.own3 .own-good { color: var(--tone-ok-text); }
 .own3 .own-bad { color: var(--text-muted); }
 .own-out { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 9px; padding: 2px 6px; }
 .own-out > svg { color: var(--c); }

@@ -56,7 +56,7 @@ export function OwnList({ m }: { m: OwnModule }) {
     <div className="pq-card-box pq-empty own-empty" data-testid="own-empty">
       <OwnCrest m={m} big />
       <b>{rows.length ? 'Nothing matches.' : `No ${many} yet`}</b>
-      {rows.length ? 'Change the search or the filter to see more.' : canMake ? 'Add the first one, or bring them in from a file in Setup › Import.' : ''}
+      {rows.length ? 'Change the search or the filter to see more.' : !canMake ? 'You will see them here when someone adds one.' : user?.role === 'admin' ? 'Add the first one, or bring them in from a file in Setup › Import.' : 'Add the first one.'}
       {!rows.length && canMake && <button type="button" className="btn btn-primary contacts-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> New {one}</button>}
       {rows.length > 0 && (q || owner || stage) && <button type="button" className="btn" onClick={() => { setQ(''); setOwner(''); setStage(''); }}>Clear filters</button>}
     </div>
