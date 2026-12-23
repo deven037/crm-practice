@@ -406,8 +406,9 @@ textarea.pq-note { width: 100%; min-height: 70px; margin-top: 10px; background: 
 
 /* Print or PDF: only the paper. */
 @media print {
-  body * { visibility: hidden !important; }
-  .pq-paper, .pq-paper * { visibility: visible !important; }
+  /* Only while a quote is on screen: other pages print themselves. */
+  body:has(.pq-paper) * { visibility: hidden !important; }
+  body .pq-paper, body .pq-paper * { visibility: visible !important; }
   .pq-paper { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; --pq-paper: #fff; --pq-paper-ink: #111; --pq-paper-muted: #555; --pq-paper-line: #ddd; }
 }
 

@@ -23,7 +23,7 @@ import {
   Quote,
   QuoteSettings,
   CardDef,
-  SavedView,
+  SavedReport, SavedView,
   ViewPrefs,
   DocumentItem,
   DocSettings,
@@ -187,7 +187,7 @@ export const COLLECTION_NAMES = [
   'setupDrafts', 'setupVersions', 'recordTypes', 'orgUnits', 'setupRules', 'recycleBin', 'layoutCategories', 'layoutVersions', 'approvals', 'policies',
   'dsDatasets', 'dsRuns', 'dsPins',
   'dedupeRules', 'statusCodeSets', 'slaConfigs', 'slaRules', 'quoteSettings', 'dashboardLayouts', 'searchHistory', 'autoFlowProcesses', 'audit', 'fieldHistory', 'cardDefs',
-  'savedViews', 'viewPrefs', 'documents', 'docSettings', 'notes', 'notifPrefs',
+  'savedViews', 'viewPrefs', 'reports', 'documents', 'docSettings', 'notes', 'notifPrefs',
 ] as const;
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
 
@@ -237,6 +237,7 @@ export class Store {
   cardDefs = new Collection<CardDef>('cardDefs', []);
   savedViews = new Collection<SavedView>('savedViews', ['name']);
   viewPrefs = new Collection<ViewPrefs>('viewPrefs', []);
+  reports = new Collection<SavedReport>('reports', ['name']);
   documents = new Collection<DocumentItem>('documents', ['name']);
   docSettings = new Collection<DocSettings>('docSettings', []);
   notes = new Collection<NoteItem>('notes', ['text']);
@@ -291,6 +292,7 @@ export class Store {
     this.cardDefs.seed(data.cardDefs);
     this.savedViews.seed([]);
     this.viewPrefs.seed([]);
+    this.reports.seed([]);
     // Tiny sample files on a few demo records (decision 8). Made after the seed, so its rand() order is unchanged.
     this.documents.seed(sampleDocuments(data));
     this.docSettings.seed([]);

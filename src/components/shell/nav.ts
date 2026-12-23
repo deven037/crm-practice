@@ -1,5 +1,5 @@
 import {
-  Activity as ActivityIcon, Building2, CalendarDays, CheckSquare, Database, LayoutDashboard, Megaphone, Package, Receipt, Stamp, Target, Ticket, TrendingUp, User,
+  Activity as ActivityIcon, BarChart3, Building2, CalendarDays, CheckSquare, Database, LayoutDashboard, Megaphone, Package, Receipt, Stamp, Target, Ticket, TrendingUp, User,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -50,7 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/tickets', label: 'Tickets', icon: Ticket },
     ],
   },
-  { label: 'Insights', items: [{ to: '/data-studio', label: 'Data Studio', icon: Database }] },
+  { label: 'Insights', items: [{ to: '/reports', label: 'Reports', icon: BarChart3 }, { to: '/data-studio', label: 'Data Studio', icon: Database }] },
 ];
 
 /** Pages that are not in the side menu but still need a name in the top bar. */
@@ -79,7 +79,7 @@ export function placeForPath(pathname: string): PagePlace {
   for (const group of NAV_GROUPS) {
     const item = group.items.find((i) => i.to === `/${section}`);
     if (item) {
-      const recordId = second && second !== 'new' && section !== 'data-studio' ? second : null;
+      const recordId = second && second !== 'new' && !['data-studio', 'reports'].includes(section) ? second : null;
       return { group: group.label, label: item.label, recordId, to: item.to };
     }
   }

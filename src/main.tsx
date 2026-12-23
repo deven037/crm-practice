@@ -26,6 +26,7 @@ import './styles/setup.css';
 import './styles/layout-editor.css';
 import './styles/cards.css';
 import './styles/views.css';
+import './styles/reports.css';
 import './styles/documents.css';
 import './styles/notes.css';
 import './styles/front-door.css';

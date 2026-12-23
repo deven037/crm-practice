@@ -85,6 +85,23 @@ export function exportColumns(v: ReturnType<typeof viewerOf>, module: string) {
   ];
 }
 
+/** Rows as CSV text a spreadsheet opens safely (reports use it for their totals). */
+export const csvText = (rows: unknown[][]) => '\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
+
+/** Records as CSV, with only the fields this person may export (masked ones stay masked). */
+export function recordsCsv(v: ReturnType<typeof viewerOf>, module: string, rows: Rec[], picked = exportColumns(v, module)): string {
+  const defs = new Map((store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module).map((d) => [d.key, d]));
+  const builtIns = new Map(EXPORT_COLUMNS[module].map((k) => [k.key, k]));
+  return csvText([picked.map((p) => p.label), ...rows.map((r) => {
+    const shaped = shapeRecord(v, module, r);
+    const cf = (shaped.customFields ?? {}) as Record<string, unknown>;
+    return picked.map((p) => {
+      if (p.custom) { const key = p.key.slice(3); return customCell(defs.get(key)!, cf[key]); }
+      return builtIn(r, builtIns.get(p.key)!);
+    });
+  })]);
+}
+
 export const exportsRouter = Router();
 exportsRouter.use(requireAuth);
 
@@ -118,20 +135,9 @@ exportsRouter.post('/:module', validateBody(bodySchema), (req, res) => {
   if (!picked.length) throw forbidden('None of those columns can be exported.');
   const want = ids ? new Set(ids) : null;
   const rows = visible(v, module, col(module).all()).filter((r) => (!want || want.has(r.id)) && inScope(v, module, level, r));
-  const defs = new Map((store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === module).map((d) => [d.key, d]));
-  const builtIns = new Map(EXPORT_COLUMNS[module].map((k) => [k.key, k]));
-  const lines = [picked.map((p) => cell(p.label)).join(',')];
-  for (const r of rows) {
-    const shaped = shapeRecord(v, module, r);
-    const cf = (shaped.customFields ?? {}) as Record<string, unknown>;
-    lines.push(picked.map((p) => {
-      if (p.custom) { const key = p.key.slice(3); return cell(customCell(defs.get(key)!, cf[key])); }
-      return cell(builtIn(r, builtIns.get(p.key)!));
-    }).join(','));
-  }
   const noun = NOUN[module];
   store.logAudit(req.user!.name, 'export', `Exported ${rows.length} ${noun}${rows.length === 1 ? '' : 's'} (${picked.length} column${picked.length === 1 ? '' : 's'})`);
-  res.json({ filename: `${module}-${new Date().toISOString().slice(0, 10)}.csv`, rows: rows.length, csv: '\uFEFF' + lines.join('\r\n') });
+  res.json({ filename: `${module}-${new Date().toISOString().slice(0, 10)}.csv`, rows: rows.length, csv: recordsCsv(v, module, rows, picked) });
 });
 
 /**

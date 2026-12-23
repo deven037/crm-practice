@@ -120,3 +120,10 @@ Locate these by role, text content, CSS, or position:
 - `toolbox-panel` is restored above the Leads list for all roles, with Recently Accessed and six ToolBox links: Assignment Rules (`/setup/assignment-rules`), Dedupe Rule (`/setup/dedupe-rules`), Status Codes (`/setup/status-codes`), Import Data (`/setup/import`), Custom Fields (`/admin/objects/leads`), and Customise Page Layout (`/setup/layouts/leads`). The temporary two-link navigation is removed.
 - In `filter-panel`, Status uses labelled checkboxes (New, Contacted, Qualified, Unqualified, Converted, or configured names). Source and Owner retain labelled dropdowns; `Clear filters` resets all filters.
 - Retained hooks also include `view-table`, `view-triage`, `mass-update-btn`, `lead-triage-mode`, `triage-qualify`, `triage-disqualify`, `triage-skip`, `lead-campaign`, `duplicate-warning`, `lead-form-layout-tabs`, `autoflow-next-btn`, `autoflow-wizard-subtitle`, `autoflow-blocked-banner`, `leads-load-error`, `clear-created-filter` and `lead-save-error`.
+
+## Reports (CRM 3.0)
+
+- `/reports`: `reports-page`, `reports-new`, `reports-pin` (cards already on the Dashboard), `reports-table` with `reports-row`, `reports-delete-confirm`. Row buttons by name: `Pin to Dashboard: <report>`, `Take off Dashboard: <report>`, `Edit <report>`, `Copy <report>`, `Delete <report>`.
+- `/reports/:id`: `report-page`, `report-period`, `report-compare`, `report-reset` (only after a change), `report-figure`, `report-table` (every number is a button), `report-pin`, `report-export` (menu items by name), `report-edit` or `report-copy`, `report-error`. The drawer behind a number is `report-records`; `report-open-list` shows only when the module's list can show the same records.
+- `/reports/new` and `/reports/:id/edit`: `report-builder`, `rb-mod-<module>`, `rb-link`, `rb-period`, `rb-add-filter`, `rb-cond`, `rb-row`, `rb-col`, `rb-figure`, `rb-add-figure`, `rb-show-<bar|column|line|donut|table>`, `rb-name`, `rb-share-some`, `rb-problems`, `rb-count`, `rb-save`.
+- Dashboard: `dash-report-<id>` for a pinned report, `dash-add-report` in the Customise tray.

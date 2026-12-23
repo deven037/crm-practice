@@ -1,5 +1,6 @@
 import { Campaign, DashboardCard, Deal, Lead, Meeting, Quote, QuoteSettings, TaskItem, Ticket, User } from '../../types';
 import { isCardKind, liveCard } from '../cards/cardLogic';
+import { isReportCard, reportOfCard } from '../reports/reportStore';
 import { stageKind, StageInfo } from '../deals/dealLogic';
 import { isOpenTicket, leftMs, slaState, ticketRef, usedShare } from '../tickets/ticketLogic';
 import { needsApproval } from '../quotes/quoteMath';
@@ -397,8 +398,8 @@ const isCard = (id: string): id is CardId => id in CARD_TITLES;
 /** A card made in Setup › Cards for the Dashboard (card:<id>), while it is published. */
 export const bankCardOf = (id: string) => { const c = isCardKind(id) ? liveCard(id) : undefined; return c?.place === 'dashboard' ? c : undefined; };
 /** Smallest size of any Dashboard card. */
-export const minOf = (id: string): [number, number] => (isCard(id) ? CARD_MIN[id] : [3, 3]);
-export const titleOf = (id: string) => (isCard(id) ? CARD_TITLES[id] : bankCardOf(id)?.name ?? 'Card');
+export const minOf = (id: string): [number, number] => (isCard(id) ? CARD_MIN[id] : isReportCard(id) ? [3, 5] : [3, 3]);
+export const titleOf = (id: string) => (isCard(id) ? CARD_TITLES[id] : bankCardOf(id)?.name ?? reportOfCard(id)?.name ?? (isReportCard(id) ? 'Report' : 'Card'));
 /** May this person see a bank card at all (its roles and branches)? */
 export function cardAllowed(id: string, me: { role?: string; roleId?: string; branchId?: string | null } | null | undefined): boolean {
   const c = bankCardOf(id);
@@ -413,7 +414,8 @@ export function cleanLayout(saved: DashboardCard[] | null | undefined): Dashboar
   const seen = new Set<string>();
   const out: DashboardCard[] = [];
   for (const c of saved) {
-    if ((!isCard(c.id) && !bankCardOf(c.id)) || seen.has(c.id)) continue;
+    // Pinned reports are kept as they are: the Dashboard shows the ones this person may open once they have loaded.
+    if ((!isCard(c.id) && !bankCardOf(c.id) && !isReportCard(c.id)) || seen.has(c.id)) continue;
     seen.add(c.id);
     const [minC, minR] = minOf(c.id);
     out.push({ id: c.id, span: Math.max(minC, Math.min(12, Math.round(c.span) || 12)), rows: c.rows == null ? null : Math.max(minR, Math.min(80, Math.round(c.rows))), hidden: !!c.hidden });

@@ -67,6 +67,10 @@ import { LayoutEditor } from './pages/setup/LayoutEditor';
 import { SetupCards } from './pages/cards/SetupCards';
 import { ViewsPage } from './pages/views/ViewsPage';
 import { ViewForm } from './pages/views/ViewForm';
+import { ReportsPage } from './pages/reports/ReportsPage';
+import { SavedReportPage } from './pages/reports/SavedReportPage';
+import { ReportBuilder } from './pages/reports/ReportBuilder';
+import { resetReports } from './pages/reports/reportStore';
 import { leaveModulesBut, resetViews } from './pages/views/viewStore';
 import { moduleOfPath } from './pages/views/viewLogic';
 import { CardEditor } from './pages/cards/CardEditor';
@@ -114,7 +118,7 @@ function ViewSessionKeeper() {
   const { user } = useAuth();
   // The Views pages are part of the trip: Save as new view and Cancel come back to the same changes.
   useEffect(() => { if (!pathname.startsWith('/views')) leaveModulesBut(moduleOfPath(pathname)); }, [pathname]);
-  useEffect(() => { if (user === null) resetViews(); }, [user]);
+  useEffect(() => { if (user === null) { resetViews(); resetReports(); } }, [user]);
   return null;
 }
 
@@ -153,6 +157,10 @@ export function App() {
             <Route path="/views" element={<Protected><ViewsPage /></Protected>} />
             <Route path="/views/new" element={<Protected><ViewForm /></Protected>} />
             <Route path="/views/:id/edit" element={<Protected><ViewForm /></Protected>} />
+            <Route path="/reports" element={<Protected><ReportsPage /></Protected>} />
+            <Route path="/reports/new" element={<Protected><ReportBuilder /></Protected>} />
+            <Route path="/reports/:id" element={<Protected><SavedReportPage /></Protected>} />
+            <Route path="/reports/:id/edit" element={<Protected><ReportBuilder /></Protected>} />
             <Route path="/leads" element={<Protected><Leads /></Protected>} />
             <Route path="/leads/new" element={<Protected><LeadForm /></Protected>} />
             <Route path="/leads/:id" element={<Protected><LeadDetail /></Protected>} />

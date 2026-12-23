@@ -1083,6 +1083,62 @@ paths:
       summary: Delete a view (its owner or an admin). People who had it as their default go back to the standard one.
       responses:
         '204': { description: Deleted. }
+  /reports:
+    get:
+      tags: [Reports]
+      summary: The reports this person may open (ready-made ones first), and the modules, links and fields they may report on
+      responses:
+        '200': { description: '{ reports[], modules[{ key, canExport, links[{ key, module, kind }], fields[{ key, label, type, options? }] }], canShare, canShareAll, limits }. Fields hidden from or masked for the role are left out.' }
+    post:
+      tags: [Reports]
+      summary: Save a new report. Everyone may keep private reports; managers and admins share with roles and branches; admins with the whole bank.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [mod, name, ms], description: 'name, desc, mod, link, also, conds[{ f, op, v }], dateF, period (all, month, quarter, fy, lastfy, d90), cmp, row, rowBy, col, colBy, ms[{ op, f, v }], sort, top, show (bar, column, line, donut, table), share { mode (me, some, all), roles[], branches[] }.' }
+      responses:
+        '201': { description: The report. }
+        '422': { description: 'report_problems (details.problems) or report_limit: 30 private reports per person and 50 shared per bank.' }
+  /reports/run:
+    post:
+      tags: [Reports]
+      summary: Work a report out from the records this person may see. Send id (with period or cmp to look at it another way), or report for one not saved yet.
+      responses:
+        '200': { description: '{ range, compared, count, groups, cols[], moreCols, rows[{ key, label, n, v[], chg, cells[] }], total[], chg[] }. Totals only, no records.' }
+        '422': { description: 'report_run: details.problems says what cannot be worked out for this person.' }
+  /reports/records:
+    post:
+      tags: [Reports]
+      summary: The records behind a number (row and col are group keys from run), 50 at a time
+      responses:
+        '200': { description: '{ total, columns[{ key, label, type }], rows[{ id, name, cells[] }] }' }
+  /reports/export:
+    post:
+      tags: [Reports]
+      summary: The totals or the records behind them as CSV. Needs Export on the module; only records the role may export are counted. Written to the audit log.
+      responses:
+        '200': { description: '{ filename, rows, csv }' }
+        '403': { description: The role cannot export these records. }
+  /reports/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Reports]
+      summary: One report this person may open
+      responses:
+        '200': { description: The report. }
+        '404': { description: No such report, or not shared with this person. }
+    put:
+      tags: [Reports]
+      summary: Change a report (its owner or an admin). Ready-made reports can be copied, not changed.
+      responses:
+        '200': { description: The report. }
+        '403': { description: 'not_your_report or report_ready: copy it instead.' }
+    delete:
+      tags: [Reports]
+      summary: Delete a report (its owner or an admin). It also leaves every Dashboard it was pinned to.
+      responses:
+        '204': { description: Deleted. }
   /views/prefs:
     put:
       tags: [Views]

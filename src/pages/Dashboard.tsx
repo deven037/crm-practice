@@ -27,6 +27,8 @@ import {
 import { bankLocale } from '../bankFormat';
 import { CardView } from './cards/CardView';
 import { evaluate, liveCards } from './cards/cardLogic';
+import { ReportDashCard } from './reports/ReportCard';
+import { isReportCard, loadReports, REPORT_CARD, reportOfCard, useReports } from './reports/reportStore';
 
 const LOAD_TIMEOUT_MS = 10_000;
 type DataKey = 'leads' | 'deals' | 'tasks' | 'tickets' | 'activities' | 'meetings' | 'quotes' | 'campaigns';
@@ -98,6 +100,8 @@ export function Dashboard() {
   const [gridRef, gridWidth] = useWidth<HTMLDivElement>();
   // Changes the bank's approval rules hold for me (a ref, so the page's state order stays as its tests expect).
   const ruleApprovals = useRef<ApprovalRow[]>([]);
+  const { reports } = useReports();
+  useEffect(() => { loadReports(); }, []);
 
   const load = useCallback(async (only?: DataKey[]) => {
     const id = ++loadId.current;
@@ -470,6 +474,8 @@ export function Dashboard() {
         );
       default: {
         // A card made in Setup › Cards, worked out from the records in this view.
+        const rep = reportOfCard(c.id);
+        if (rep) return <ReportDashCard report={rep} controls={controls(c)} />;
         const bc = bankCardOf(c.id);
         return bc ? <CardView card={bc} ctx={{ module: null, scope, me: user }} ghost={edit} extra={controls(c)} testId={`dash-card-${bc.id}`} /> : null;
       }
@@ -480,12 +486,15 @@ export function Dashboard() {
   // A bank card shows to the roles and branches it is set for; one with nothing to show steps aside outside Customise.
   const offered = (c: DashboardCard) => {
     if (c.id === 'studio') return pins.length > 0;
+    // A pinned report shows to the people it is shared with.
+    if (isReportCard(c.id)) return !!reportOfCard(c.id);
     const bc = bankCardOf(c.id);
     return !bc || cardAllowed(c.id, user);
   };
   const shows = (c: DashboardCard) => { const bc = bankCardOf(c.id); return !bc || edit || evaluate(bc, { module: null, scope, me: user }).hidden === undefined; };
   const hidden = cards.filter((c) => c.hidden && offered(c));
   // Dashboard cards the bank made in Setup › Cards that this person may add.
+  const addReports = reports.filter((r) => !cards.some((c) => c.id === REPORT_CARD + r.id));
   const addable = liveCards().filter((x) => x.place === 'dashboard' && !cards.some((c) => c.id === x.kind) && cardAllowed(x.kind, user));
   return (
     <div className="db3" data-testid="dashboard-page">
@@ -516,10 +525,16 @@ export function Dashboard() {
           <span>Grab a card anywhere to move it. Drag its right edge, bottom edge or corner to make it any size; double-click the corner to fit the content. Saved for you on every device.</span>
           <button type="button" className="btn" onClick={resetLayout}>Reset to the {bankLayout ? 'bank’s' : 'standard'} layout</button>
           {user?.role === 'admin' && <button type="button" className="btn" onClick={makeBankLayout} data-testid="dashboard-bank-layout">Make this the bank’s layout</button>}
-          {(hidden.length > 0 || addable.length > 0) && (
+          {(hidden.length > 0 || addable.length > 0 || addReports.length > 0) && (
             <div className="db-tray" data-testid="dashboard-add-card"><span className="db-lab">Add a card</span>
               {addable.map((x) => <button key={x.kind} type="button" className="db-add" data-testid={`dash-add-${x.id}`} onClick={() => setCards([...cards, { id: x.kind, span: x.size, rows: null, hidden: false }])}><Plus size={12} aria-hidden="true" />{x.name}</button>)}
               {hidden.map((c) => <button key={c.id} type="button" className="db-add" onClick={() => setCard(c.id, { hidden: false })}><Plus size={12} aria-hidden="true" />{titleOf(c.id)}</button>)}
+              {addReports.length > 0 && (
+                <select className="input db-add-report" aria-label="Add a report" value="" data-testid="dash-add-report" onChange={(e) => e.target.value && setCards([...cards, { id: REPORT_CARD + e.target.value, span: 6, rows: null, hidden: false }])}>
+                  <option value="">A report…</option>
+                  {addReports.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              )}
             </div>
           )}
         </div>

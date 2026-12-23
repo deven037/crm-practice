@@ -13,6 +13,7 @@ import { quotesRouter, quoteSettingsRouter } from './quotes.js';
 import { dashboardRouter } from './dashboard.js';
 import { cardsRouter } from './cards.js';
 import { viewsRouter } from './views.js';
+import { reportsRouter } from './reports.js';
 import { documentsRouter } from './documents.js';
 import { notesRouter } from './notes.js';
 import { usersRouter } from './users.js';
@@ -72,6 +73,7 @@ apiRouter.use('/quoteSettings', quoteSettingsRouter);
 apiRouter.use('/dashboard', dashboardRouter);
 apiRouter.use('/cards', cardsRouter);
 apiRouter.use('/views', viewsRouter);
+apiRouter.use('/reports', reportsRouter);
 apiRouter.use('/documents', documentsRouter);
 apiRouter.use('/notes', notesRouter);
 // 3.0 layout routes first: they replace the 2.x DELETE and add pages, versions and Choose a layout.
