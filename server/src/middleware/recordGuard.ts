@@ -1,3 +1,4 @@
+import { moduleOf } from '../modules.js';
 import { NextFunction, Request, Response } from 'express';
 import { newId, store } from '../db.js';
 import { ApiError, conflict, forbidden, notFound } from '../errors.js';
@@ -41,11 +42,6 @@ function shapeAnswers(res: Response, v: Viewer, module: string) {
 
 const label = (r: Rec) => String(r.name ?? r.subject ?? r.title ?? r.quoteNumber ?? r.id);
 
-const SINGULAR: Record<string, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', tickets: 'ticket',
-  campaigns: 'campaign', quotes: 'quote', tasks: 'task', meetings: 'meeting',
-};
-
 /** Runs `fn` with the answer once the route has saved without an error, before it is sent (so it is saved too). */
 function afterSave(res: Response, fn: (body: unknown) => void) {
   const send = res.json.bind(res);
@@ -72,7 +68,7 @@ function createdActivity(module: string, r: Rec, req: Request) {
 function tellNewOwner(module: string, record: Rec, req: Request, byRule: boolean) {
   const owner = record.ownerId as string | null | undefined;
   if (!owner || owner === req.user!.id) return;
-  const what = `${SINGULAR[module] ?? 'record'} ${label(record)}`;
+  const what = `${moduleOf(module)?.one ?? 'record'} ${label(record)}`;
   notify([owner], byRule ? `New ${what} assigned to you by a rule` : `${req.user!.name} gave you the ${what}`, { link: recordLink(module, record.id), kind: 'assign', actorId: byRule ? null : req.user!.id, actorName: byRule ? null : req.user!.name, recordModule: module, recordId: record.id });
 }
 

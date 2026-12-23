@@ -1,4 +1,5 @@
 /** Setup › Picklists & stages: every list of choices, a colour per value, drag to reorder, won/lost, per record type, dependent lists. */
+import { modulesIn, oneOf } from '../../modules';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GripVertical, Plus, Trash2, X } from 'lucide-react';
@@ -9,7 +10,7 @@ import { keyFor, moduleName, newSetupId, plural, STAGE_FIELD } from './setupLogi
 import { getAllSync } from '../../data/store';
 
 const COLOURS = ['#2f6fe0', '#0f97a8', '#1f9d63', '#6d4fd6', '#d9467a', '#d33a3a', '#c98a12', '#b8860b', '#0e7c8a', '#8a93a6'];
-const LIST_MODULES: StatusCodeModule[] = ['leads', 'deals', 'campaigns', 'activities', 'tickets', 'products', 'quotes', 'accounts', 'tasks'];
+const LIST_MODULES = modulesIn('lists');
 
 /**
  * Notes a rename for publishing (fix batch 3, P7): the live name it started as, the newest name, and
@@ -230,7 +231,7 @@ export function Picklists() {
                   return (
                     <label key={from} className="su-rename">
                       <input type="checkbox" checked={r.move} onChange={(e) => put((x) => ({ ...x, renames: { ...(x.renames ?? {}), [from]: { ...r, move: e.target.checked } } }))} />
-                      <span><b>{from}</b> → <b>{r.to}</b>: move {n ? plural(n, moduleName(list.module).toLowerCase().replace(/s$/, '')) : 'the records'} that {n === 1 ? 'has' : 'have'} {from} to {r.to} when Setup is published.{!r.move && ' They keep the old name, which is no longer in the list.'}</span>
+                      <span><b>{from}</b> → <b>{r.to}</b>: move {n ? plural(n, oneOf(list.module)) : 'the records'} that {n === 1 ? 'has' : 'have'} {from} to {r.to} when Setup is published.{!r.move && ' They keep the old name, which is no longer in the list.'}</span>
                     </label>
                   );
                 })}

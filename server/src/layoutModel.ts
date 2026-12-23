@@ -1,4 +1,5 @@
 /** Customise page layout: page shapes, the checks before publishing, and keeping 2.x form tabs in step. */
+import { ALWAYS_NEEDED } from './modules.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import { moduleFields } from './setupModel.js';
@@ -56,12 +57,6 @@ export const pagesSchema = z
     if (new Set(names).size !== names.length) ctx.addIssue({ code: 'custom', message: 'Two pages have the same name.' });
   });
 
-/** Fields a record cannot be saved without, beyond those marked required in Setup. */
-const ALWAYS_REQUIRED: Record<CustomFieldModule, string[]> = {
-  leads: ['name'], contacts: ['name'], accounts: ['name'], deals: ['name'], products: ['name'],
-  tickets: ['subject'], campaigns: ['name'], quotes: [],
-};
-
 export interface LayoutProblem {
   level: 'error' | 'warning';
   page: string;
@@ -78,7 +73,7 @@ export function checkLayout(layout: PageLayout, pages: LayoutPage[]): LayoutProb
   const form = pages.find((p) => p.kind === 'form');
   if (form) {
     const onForm = new Set(form.tabs.flatMap((t) => (t.sections ?? []).flatMap((s) => s.fields.map((f) => f.key))));
-    const required = [...ALWAYS_REQUIRED[layout.module], ...defs.filter((d) => d.module === layout.module && d.required).map((d) => d.key)];
+    const required = [...ALWAYS_NEEDED[layout.module], ...defs.filter((d) => d.module === layout.module && d.required).map((d) => d.key)];
     for (const k of required) if (!onForm.has(k)) out.push({ level: 'error', page: form.name, message: `${label(k)} is required but is not on the form, so records could not be saved.` });
     for (const t of form.tabs) {
       for (const s of t.sections ?? []) {

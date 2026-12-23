@@ -2,6 +2,7 @@
  * The rule form (Setup › Rules › a module › New rule): the draft being filled in, what is still
  * missing, and the rule in plain words. Kept free of React so it can be tested.
  */
+import { oneOf } from '../../modules';
 import type { CustomFieldDef, CustomFieldModule, PageLayout, RuleCondition, RuleEvent, SetupRule, SetupRuleKind, SetupSnapshot } from '../../types';
 import { moduleName, newRule, stagesOf } from './setupLogic';
 import { amount } from '../../utils/rules';
@@ -32,7 +33,7 @@ export function eventsFor(kind: SetupRuleKind, hasStages: boolean): RuleEvent[] 
   return all[kind].filter((e) => hasStages || !e.startsWith('stage'));
 }
 
-export const one = (module: CustomFieldModule) => moduleName(module).toLowerCase().replace(/s$/, '');
+export const one = oneOf;
 
 /** The form's copy of a rule: the kind can still be unchosen, and "applies to" is a choice. */
 export interface RuleDraft extends Omit<SetupRule, 'kind'> {

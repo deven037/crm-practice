@@ -1,3 +1,4 @@
+import { SEARCH_ONES, type SearchOne } from '../modules.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../db.js';
@@ -19,8 +20,8 @@ const MAX_PAGE_SIZE = 60;
 export const RECENT_SEARCH_LIMIT = 8;
 
 /** Record types in the order their groups show. */
-export const SEARCH_TYPES = ['lead', 'contact', 'account', 'deal', 'ticket', 'quote', 'product', 'campaign', 'meeting', 'task'] as const;
-export type SearchType = (typeof SEARCH_TYPES)[number];
+export const SEARCH_TYPES = SEARCH_ONES;
+export type SearchType = SearchOne;
 
 /** When names tie, customers and people come first: they are what most searches are for. */
 const TYPE_WEIGHT: Partial<Record<SearchType, number>> = { account: 8, contact: 6, lead: 6, deal: 4, ticket: 3 };

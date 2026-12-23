@@ -4,6 +4,7 @@
  * Only a report's settings are kept, never its results: each reader's numbers come from the records and
  * fields their own role may see.
  */
+import { LINK_FIELDS, moduleOf } from './modules.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import {
@@ -33,7 +34,7 @@ const by = z.enum(['month', 'quarter', 'fy']).default('month');
 export const reportBodySchema = z.object({
   name: z.string().trim().max(60).default(''),
   desc: z.string().trim().max(200).default(''),
-  mod: z.enum(REPORT_MODULES as unknown as [ReportModule, ...ReportModule[]]),
+  mod: z.enum(REPORT_MODULES),
   /** One linked module (decision 3), as one of LINKS[mod]; '' = none. */
   link: key.default(''),
   /** With a "has many" link: keep records that have none. */
@@ -106,8 +107,6 @@ export interface RField {
   get: (r: Rec) => unknown;
 }
 
-const LOOKUP: Record<string, string> = { accountId: 'accounts', contactId: 'contacts', dealId: 'deals', productId: 'products', campaignId: 'campaigns' };
-const BRANCHED = ['leads', 'contacts', 'accounts', 'deals', 'tickets', 'campaigns', 'quotes'];
 /** Fields reports can use that Setup's own list leaves out. */
 const EXTRA: Partial<Record<ReportModule, { key: string; label: string; type: string }[]>> = {
   leads: [{ key: 'productId', label: 'Product', type: 'lookup' }, { key: 'campaignId', label: 'Campaign', type: 'lookup' }],
@@ -148,7 +147,7 @@ export function reportFields(v: Viewer, module: ReportModule): RField[] {
     seen.add(f.key);
     const get = (r: Rec) => r[f.key];
     if (f.key === 'ownerId') add(f.key, f.label, f.type, get, { type: 'user' });
-    else if (f.type === 'lookup') add(f.key, f.label, f.type, get, { target: LOOKUP[f.key] });
+    else if (f.type === 'lookup') add(f.key, f.label, f.type, get, { target: LINK_FIELDS[f.key] });
     else if (f.type === 'checkbox') add(f.key, f.label, f.type, (r) => yesNo(r[f.key]), { options: ['Yes', 'No'] });
     else if (f.type === 'dropdown') add(f.key, f.label, f.type, get, { options: allowedValues(module, f.key) ?? distinct(visible(v, module, collection(module).all()), f.key) });
     else if (module === 'quotes' && f.key === 'total') {
@@ -164,7 +163,7 @@ export function reportFields(v: Viewer, module: ReportModule): RField[] {
       get: (r) => { const h = (Date.parse(String(r.resolvedAt ?? '')) - Date.parse(String(r.createdAt ?? ''))) / 3_600_000; return Number.isFinite(h) && h >= 0 ? h : null; },
     });
   }
-  if (BRANCHED.includes(module)) out.push({ key: 'branch', label: 'Branch', type: 'branch', get: (r) => branchOfRecord(module, r) });
+  if (moduleOf(module)?.branch !== 'none') out.push({ key: 'branch', label: 'Branch', type: 'branch', get: (r) => branchOfRecord(module, r) });
   const layouts = (store.pageLayouts.all() as PageLayout[]).filter((l) => l.module === module);
   if (layouts.length > 1) {
     const usual = (layouts.find((l) => l.isDefault) ?? layouts[0]).name;

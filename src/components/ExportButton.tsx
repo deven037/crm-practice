@@ -3,6 +3,7 @@
  * fields included; the server writes the file for the records on screen that the role may export,
  * and notes the export in the audit log. Hidden when the role's Export is None.
  */
+import { type ModuleIn, oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { apiFetch, ApiError } from '../data/apiFetch';
@@ -12,11 +13,8 @@ import { SlideOver } from './SlideOver';
 import { useToast } from './Toast';
 
 interface ExportColumn { key: string; label: string; custom: boolean }
-type ExportModule = 'leads' | 'contacts' | 'accounts' | 'deals' | 'products' | 'quotes' | 'campaigns' | 'tickets';
+type ExportModule = ModuleIn<'fields'>;
 
-const NOUN: Record<ExportModule, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', quotes: 'quote', campaigns: 'campaign', tickets: 'ticket',
-};
 const memoryKey = (m: string) => `crm.export.${m}`;
 
 /** The columns picked last time on this device, or null for all of them. */
@@ -45,7 +43,7 @@ export function ExportButton({ module, ids, label = 'Export' }: { module: Export
   const [columns, setColumns] = useState<ExportColumn[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const noun = NOUN[module];
+  const noun = oneOf(module);
 
   useEffect(() => {
     if (!open) return;

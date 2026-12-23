@@ -9,6 +9,7 @@
  * Fields made in Setup can be Edit, Read, Masked or Hidden per role. Masked values show the
  * last four characters only (XXXXXX471M).
  */
+import { CRM_MODULES, type ModuleIn, moduleOf, modulesIn } from './modules.js';
 import { store } from './db.js';
 import { allValues } from './fieldValues.js';
 import { formulaName, formulaRefs, parseFormula } from './formula.js';
@@ -26,8 +27,8 @@ import {
 } from './types.js';
 
 /** Modules whose records are guarded. Tasks and meetings follow their owner too. */
-export const GUARDED_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes', 'tasks', 'meetings'] as const;
-export type GuardedModule = (typeof GUARDED_MODULES)[number];
+export const GUARDED_MODULES = modulesIn('guard');
+export type GuardedModule = ModuleIn<'guard'>;
 
 /** Who is asking: enough to decide access. */
 export interface Viewer {
@@ -74,19 +75,20 @@ type Rec = { id: string; ownerId?: string | null; accountId?: string | null } & 
 
 /** The owner a record counts as belonging to; undefined = nobody's (everyone's). */
 export function ownerOf(module: string, r: Rec): string | null | undefined {
-  if (module === 'contacts') return r.accountId ? store.accounts.get(r.accountId)?.ownerId ?? null : null;
-  if (module === 'products') return undefined;
+  const owner = moduleOf(module)?.owner;
+  if (owner === 'account') return r.accountId ? store.accounts.get(r.accountId)?.ownerId ?? null : null;
+  if (owner === 'none') return undefined;
   return (r.ownerId as string | null | undefined) ?? null;
 }
 
 export const branchOfUser = (id: string | null | undefined) => (id ? (store.users.get(id) as User | undefined)?.branchId ?? null : null);
 
 /** Modules whose records keep a branch of their own (fix batch 4, W2). Contacts follow their account; tasks and meetings their owner. */
-export const BRANCHED_MODULES: readonly string[] = ['leads', 'accounts', 'deals', 'quotes', 'campaigns', 'tickets'];
+export const BRANCHED_MODULES: readonly string[] = CRM_MODULES.filter((m) => m.branch === 'own').map((m) => m.key);
 
 /** The branch a record belongs to: its own when stamped, else its owner's (records made before branches were kept). */
 export function branchOfRecord(module: string, r: Rec): string | null {
-  if (module === 'contacts') {
+  if (moduleOf(module)?.branch === 'account') {
     const acc = r.accountId ? (store.accounts.get(String(r.accountId)) as Rec | undefined) : undefined;
     return acc ? branchOfRecord('accounts', acc) : null;
   }

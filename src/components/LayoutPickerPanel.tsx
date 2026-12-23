@@ -1,3 +1,4 @@
+import { oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllSync } from '../data/store';
@@ -13,10 +14,6 @@ export interface LayoutChoices {
   /** Only one choice: the form opens straight away. */
   skip: boolean;
 }
-
-const NOUN: Record<CustomFieldModule, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', tickets: 'ticket', campaigns: 'campaign', quotes: 'quote',
-};
 
 /** The store's layouts as one group: used when the server cannot be asked (offline or an older server). */
 export function choicesFromStore(module: CustomFieldModule): LayoutChoices {
@@ -50,7 +47,7 @@ export function LayoutPickerPanel({
   const autoFlows = getAllSync<AutoFlowProcess>('autoFlowProcesses').filter(
     (p) => p.targetModule === module && p.status === 'published' && (!user || p.allowedRoles.includes(user.role))
   );
-  const noun = NOUN[module];
+  const noun = oneOf(module);
   // Record types the admin made for this module (Setup › Record types), fix batch 3 P9.
   const recordTypes = getAllSync<RecordType>('recordTypes').filter((r) => r.module === module && r.active !== false).sort((a, b) => a.order - b.order);
   const [recordTypeId, setRecordTypeId] = useState<string>('');

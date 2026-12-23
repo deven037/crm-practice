@@ -2,6 +2,7 @@
  * What a custom field holds and how it reads: choices for picklists (their own or a shared Setup list),
  * records a lookup can point to, and the value as text for record pages, lists and exports.
  */
+import { isIn, moduleOf } from '../modules';
 import { getAllSync } from '../data/store';
 import type { CustomFieldDef, CustomFieldModule, LookupTarget, StatusCodeSet } from '../types';
 import { formatCurrency, formatDate } from '../utils';
@@ -49,16 +50,10 @@ export function fittingChoices(def: Pick<CustomFieldDef, 'options' | 'listId'>, 
   return [...opts, ...kept];
 }
 
-const NAME_FIELD: Partial<Record<LookupTarget, string>> = { tickets: 'subject', quotes: 'quoteNumber' };
-const BASE: Partial<Record<LookupTarget, string>> = {
-  leads: '/leads', contacts: '/contacts', accounts: '/accounts', deals: '/deals', products: '/products',
-  campaigns: '/campaigns', tickets: '/tickets', quotes: '/quotes',
-};
-
 /** Records a lookup may point to, by name. */
 export function lookupChoices(def: Pick<CustomFieldDef, 'target'>): { value: string; label: string }[] {
   if (!def.target) return [];
-  const field = NAME_FIELD[def.target] ?? 'name';
+  const field = moduleOf(def.target)?.title ?? 'name';
   return getAllSync<Record<string, unknown> & { id: string }>(def.target)
     .map((r) => ({ value: r.id, label: String(r[field] ?? r.id) }))
     .sort((a, b) => a.label.localeCompare(b.label));
@@ -66,7 +61,8 @@ export function lookupChoices(def: Pick<CustomFieldDef, 'target'>): { value: str
 
 /** Where a lookup's value opens, or null. */
 export function lookupLink(def: Pick<CustomFieldDef, 'target'>, value: unknown): string | null {
-  return def.target && typeof value === 'string' && value && BASE[def.target] ? `${BASE[def.target]}/${value}` : null;
+  const path = isIn('fields', def.target) ? moduleOf(def.target)?.path : undefined;
+  return path && typeof value === 'string' && value ? `${path}/${value}` : null;
 }
 
 /** The value as people read it ('' when empty). */

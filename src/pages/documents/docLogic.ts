@@ -4,16 +4,14 @@
  * straight away and keep the screens honest about what will happen.
  */
 
-export const DOC_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'tickets', 'quotes', 'products', 'campaigns'] as const;
-export type DocModule = (typeof DOC_MODULES)[number];
-export const isDocModule = (m: string): m is DocModule => (DOC_MODULES as readonly string[]).includes(m);
+import { isIn, type ModuleIn, moduleOf, modulesIn } from '../../modules';
 
-export const MODULE_NAMES: Record<DocModule, string> = {
-  leads: 'Leads', contacts: 'Contacts', accounts: 'Accounts', deals: 'Deals', tickets: 'Tickets', quotes: 'Quotes', products: 'Products', campaigns: 'Campaigns',
-};
-export const SINGULAR: Record<DocModule, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', tickets: 'ticket', quotes: 'quote', products: 'product', campaigns: 'campaign',
-};
+export const DOC_MODULES = modulesIn('documents');
+export type DocModule = ModuleIn<'documents'>;
+export const isDocModule = (m: string): m is DocModule => isIn('documents', m);
+
+export const MODULE_NAMES = Object.fromEntries(DOC_MODULES.map((m) => [m, moduleOf(m)!.name])) as Record<DocModule, string>;
+export const SINGULAR = Object.fromEntries(DOC_MODULES.map((m) => [m, moduleOf(m)!.one])) as Record<DocModule, string>;
 
 export interface DocHistory { at: string; by: string; text: string }
 export interface DocCategory { id: string; name: string; modules: string[]; restricted: boolean; roleIds: string[]; roleNames: string[] }

@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor Modules 3.0</title>
+<meta name="claude:search" content="An interactive design for a bank adding its own modules, such as Lockers or Collateral, to its CRM. Screens: the Modules page in Setup, a module builder, the module page with ToolBox, saved views, table and board, the full-page form, the record page, the six ToolBox pages, a contact with linked records, and nine decisions.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* A bank's own modules. Base tokens and controls are copied from saved-views.html, which mirrors src/styles/v3.css. */
+:root {
+  --bank-primary: #1d3a6e; --bank-on: #ffffff; --bank-ink-light: #1d3a6e; --bank-ink-dark: #9db8ee;
+  --bank-ink: var(--bank-ink-light);
+  --bg: color-mix(in srgb, var(--bank-primary) 4%, #f5f6f8);
+  --surface: #ffffff;
+  --surface-2: color-mix(in srgb, var(--bank-primary) 4%, #f3f4f6);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 7%, #e8eaee);
+  --border: color-mix(in srgb, var(--bank-primary) 8%, #e2e5ea);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 10%, #cfd4dc);
+  --text: #171b26; --text-muted: #5a6272;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 10%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 26%, var(--surface));
+  --chrome-bg: color-mix(in srgb, var(--bank-primary) 26%, #0a0d15);
+  --chrome-line: color-mix(in srgb, var(--bank-primary) 30%, #1c2331);
+  --chrome-active: color-mix(in srgb, var(--bank-primary) 55%, #1a2030);
+  --chrome-muted: #98a1b6; --chrome-strong: #ffffff;
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 9%, transparent);
+  --scrim: color-mix(in srgb, var(--bank-primary) 18%, rgba(9, 12, 20, 0.5));
+  --warn-bg: #fdf0d5; --warn-text: #8a5300; --danger-bg: #fde7e7; --danger-text: #a12626; --ok-bg: #dcf5ea; --ok-text: #0c6b47;
+  --shadow: 0 1px 2px rgba(16, 22, 38, 0.05), 0 4px 12px -2px rgba(16, 22, 38, 0.07);
+  --shadow-lg: 0 4px 8px rgba(16, 22, 38, 0.05), 0 24px 48px -12px rgba(16, 22, 38, 0.24);
+  --shadow-dock: 0 18px 40px -16px color-mix(in srgb, var(--bank-primary) 70%, rgba(0, 0, 0, 0.6));
+  --shadow-bank: 0 6px 18px -6px color-mix(in srgb, var(--bank-primary) 60%, transparent);
+  --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --fast: 150ms; --base: 220ms; --slow: 350ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bank-ink: var(--bank-ink-dark);
+  --bg: color-mix(in srgb, var(--bank-primary) 7%, #0d1119);
+  --surface: color-mix(in srgb, var(--bank-primary) 5%, #171c28);
+  --surface-2: color-mix(in srgb, var(--bank-primary) 7%, #1f2533);
+  --surface-3: color-mix(in srgb, var(--bank-primary) 9%, #293041);
+  --border: color-mix(in srgb, var(--bank-primary) 10%, #2c3445);
+  --border-strong: color-mix(in srgb, var(--bank-primary) 12%, #3a4358);
+  --text: #e9ecf3; --text-muted: #9aa3b6;
+  --bank-soft: color-mix(in srgb, var(--bank-primary) 22%, var(--surface));
+  --bank-soft-line: color-mix(in srgb, var(--bank-primary) 42%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-line: color-mix(in srgb, #fff 9%, transparent);
+  --warn-bg: #3d2c0b; --warn-text: #f7cf7d; --danger-bg: #431417; --danger-text: #ffb1b1; --ok-bg: #0f3327; --ok-text: #86e3b9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.45;
+  padding-block: 16px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--bank-ink); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+h2, h3, h4 { font-family: var(--font-display); margin: 0; letter-spacing: -0.01em; }
+i { font-style: normal; }
+p { margin: 0; }
+
+.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; max-width: 1320px; margin: 0 auto 14px; }
+.deck h1 { font-family: var(--font-display); font-size: 20px; font-weight: 650; margin: 0; flex: 1 1 260px; }
+.deck h1 small { display: block; font-family: var(--font-sans); font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; background: var(--surface-3); border-radius: 999px; }
+.seg button { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; transition: background var(--fast), color var(--fast); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+.stage { container-type: inline-size; max-width: 1320px; margin: 0 auto; }
+.app { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: 760px; border-radius: 20px; border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+  background: radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--bank-primary) 13%, transparent), transparent 70%), radial-gradient(50% 50% at 0% 100%, color-mix(in srgb, var(--bank-primary) 8%, transparent), transparent 70%), var(--bg); }
+.rail { width: 60px; margin: 10px 0 10px 10px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; color: var(--chrome-muted); border: 1px solid var(--chrome-line); box-shadow: var(--shadow-dock);
+  background: radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--bank-primary) 62%, transparent), transparent 72%), var(--chrome-bg); position: sticky; top: 10px; height: calc(100vh - 40px); max-height: 740px; }
+.rail .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 8px; background: var(--bank-primary); color: var(--bank-on); font-family: var(--font-display); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.rail span { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.rail span.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.main { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.tb { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; margin: 10px 12px 0; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.crumb { display: flex; gap: 7px; color: var(--text-muted); font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; }
+.crumb b { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.chip-me { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--bank-primary); color: var(--bank-on); }
+.av.big { width: 52px; height: 52px; font-size: 18px; font-family: var(--font-display); }
+.page { flex: 1; padding: 22px 24px 60px; animation: enter var(--slow) var(--ease-out); min-width: 0; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 12px; font-weight: 550; white-space: nowrap; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
+  transition: transform var(--fast) var(--ease-spring), border-color var(--fast), filter var(--fast), background var(--fast), color var(--fast); }
+.btn:hover { transform: translateY(-1px); border-color: var(--bank-soft-line); }
+.btn:active { transform: scale(.97); }
+.btn.pri { color: var(--bank-on); border-color: transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--bank-primary) 90%, #fff), var(--bank-primary)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--shadow-bank); }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--text-muted); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn.danger { color: var(--danger-text); }
+.btn.sq { width: 38px; padding: 0; }
+.btn.xs { height: 28px; padding: 0 9px; font-size: 12.5px; border-radius: 9px; gap: 5px; }
+.btn.sq.xs { width: 28px; padding: 0; }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, var(--c, var(--bank-primary)) 14%, var(--surface)); color: color-mix(in srgb, var(--c, var(--bank-primary)) 62%, var(--text)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--bank-primary)) 26%, transparent); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--bank-primary)); }
+.eyebrow { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--bank-ink); margin-bottom: 4px; }
+.eyebrow i { width: 18px; height: 2px; border-radius: 2px; background: var(--bank-ink); }
+.ph { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 18px; }
+.ph > div:first-child { flex: 1 1 420px; min-width: 0; }
+.ph h2 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.ph p { margin-top: 4px; color: var(--text-muted); max-width: 760px; }
+.ph .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.muted { color: var(--text-muted); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.sp { flex: 1; }
+.lab { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.tbx { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-3); margin-bottom: 16px; }
+.tbx button { height: 32px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 550; color: var(--text-muted); display: inline-flex; align-items: center; gap: 7px; }
+.tbx button[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* form controls */
+.f { display: grid; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.fl { font-size: 12.5px; font-weight: 600; }
+.fl small { font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+.hint { font-size: 12px; color: var(--text-muted); }
+input:not([type]), input[type="text"], input[type="number"], select, textarea { width: 100%; min-width: 0; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); transition: border-color var(--fast), box-shadow var(--fast); }
+textarea { height: auto; min-height: 76px; padding: 9px 11px; resize: vertical; line-height: 1.45; }
+input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bank-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 12.5px; font-weight: 500; transition: background var(--fast), border-color var(--fast), color var(--fast); }
+.chip:hover { border-color: var(--bank-soft-line); }
+.chip[aria-pressed="true"] { background: var(--bank-soft); border-color: var(--bank-soft-line); color: var(--bank-ink); font-weight: 600; }
+.chip.add { border-style: dashed; color: var(--text-muted); }
+.sub { padding: 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 12px; }
+.sub-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sub-h b { font-size: 13px; }
+.cond { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.cond select, .cond input { height: 34px; font-size: 13px; }
+.unit { display: flex; align-items: center; gap: 6px; }
+.unit i { font-size: 12.5px; color: var(--text-muted); }
+.conds-l { font-size: 12px; color: var(--text-muted); margin: 0 0 6px; }
+.note { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-size: 12.5px; margin-bottom: 14px; }
+.note svg { color: var(--bank-ink); margin-top: 1px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+
+/* ---------- saved views ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+input[type="date"], input[type="search"] { width: 100%; min-width: 0; height: 38px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); }
+.rail button { width: 40px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: inherit; }
+.rail button.on { color: var(--chrome-strong); background: var(--chrome-active); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.rail button:hover { color: var(--chrome-strong); }
+.rail span.dim { opacity: .45; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; display: flex; gap: 14px; align-items: center; padding: 11px 16px; border-radius: 12px; background: var(--chrome-bg); color: #fff; box-shadow: var(--shadow-lg); transition: opacity var(--base), transform var(--base); z-index: 60; font-size: 13.5px; max-width: calc(100vw - 32px); }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { color: #9db8ee; font-weight: 600; min-height: 32px; }
+
+.vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.vpick { position: relative; min-width: 0; }
+.vbtn { display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 12px 0 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow); font-family: var(--font-display); font-size: 18px; font-weight: 650; max-width: 100%; color: var(--text); }
+.vbtn:hover { border-color: var(--bank-soft-line); }
+.vbtn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vbtn small { font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--bank-ink); background: var(--bank-soft); padding: 2px 9px; border-radius: 999px; }
+.vbtn > svg:first-child { color: var(--bank-ink); }
+.pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(350px, calc(100vw - 40px)); max-height: 480px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 8px; }
+.pop.anim { animation: pop var(--base) var(--ease-out); }
+.pop.r { left: auto; right: 0; width: min(290px, calc(100vw - 40px)); }
+.pop .grp { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 10px 4px; }
+.it { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 10px; text-align: left; }
+.it:hover:not(:disabled), .it:focus-visible { background: var(--surface-2); }
+.it[aria-current="true"] { background: var(--bank-soft); color: var(--bank-ink); font-weight: 600; }
+.it .t { flex: 1; min-width: 0; }
+.it .t small { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.it .n { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.it:disabled { opacity: .5; cursor: not-allowed; }
+.it.lead { color: var(--bank-ink); font-weight: 650; }
+.it .star { color: #c98a06; }
+.pop hr { border: 0; border-top: 1px solid var(--border); margin: 6px 4px; }
+.vmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--text-muted); font-size: 13px; margin-bottom: 12px; }
+.vmeta span { display: inline-flex; gap: 5px; align-items: center; }
+.vtools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.qs { position: relative; display: block; }
+.qs input { padding-left: 34px; width: 230px; height: 42px; }
+.qs svg { position: absolute; left: 11px; top: 13px; color: var(--text-muted); }
+.cbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.cchip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 4px 2px 11px; border-radius: 999px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-size: 12.5px; color: var(--bank-ink); }
+.cchip.lay { background: var(--surface); border-style: dashed; }
+.cchip .no { font-weight: 700; margin-right: 2px; }
+.cchip button { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.cchip button:hover { background: color-mix(in srgb, var(--bank-primary) 18%, transparent); }
+.lg { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 0 4px; }
+.dirty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 14px; background: var(--warn-bg); color: var(--warn-text); margin-bottom: 12px; font-size: 13px; animation: fade var(--base); }
+.dirty > span { flex: 1 1 220px; }
+.dirty .btn { box-shadow: none; }
+.fpanel { padding: 14px; margin-bottom: 12px; animation: pop var(--base) var(--ease-out); }
+.tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface-2); }
+th button { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; min-height: 28px; }
+th button:hover { color: var(--text); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.gh td { background: var(--surface-2); font-weight: 600; font-size: 12.5px; color: var(--bank-ink); }
+tr.tot td { font-weight: 700; background: var(--bank-soft); border-top: 1px solid var(--bank-soft-line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.num button { flex-direction: row-reverse; }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.col { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 8px; min-height: 110px; }
+.col h4 { font-size: 13px; display: flex; justify-content: space-between; gap: 8px; padding: 4px 4px 8px; }
+.col h4 span:last-child { font-family: var(--font-sans); font-weight: 500; color: var(--text-muted); font-size: 12px; }
+.bc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 12.5px; box-shadow: var(--shadow); }
+.bc b { display: block; font-size: 13px; }
+.bc span { color: var(--text-muted); display: block; }
+.empty { padding: 36px 16px; text-align: center; color: var(--text-muted); display: grid; justify-items: center; gap: 8px; }
+
+.vtabs { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; }
+.vtabs .tbx { margin: 0; flex-wrap: wrap; }
+.tbx button small { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+.vname b { display: inline-flex; gap: 6px; align-items: center; }
+.vname small { display: block; color: var(--text-muted); font-size: 12.5px; margin-top: 2px; }
+.vname .star { color: #c98a06; }
+.ra { display: flex; gap: 4px; justify-content: flex-end; }
+.vt td:nth-child(5) { white-space: nowrap; }
+.cl { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12.5px; }
+.cl li { display: flex; gap: 6px; }
+.cl li i { font-weight: 700; color: var(--bank-ink); }
+
+.form { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.sec { padding: 18px; margin-bottom: 14px; scroll-margin-top: 80px; }
+.sec h3 { font-size: 17px; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sec h3 i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--bank-soft); color: var(--bank-ink); font-size: 13px; font-weight: 700; font-family: var(--font-sans); flex: none; }
+.sec > p { color: var(--text-muted); font-size: 13px; margin-bottom: 14px; }
+.g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.prev { position: sticky; top: 74px; padding: 16px; }
+.prev .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.prev td, .prev th { white-space: nowrap; }
+.prev .head select { width: auto; max-width: 100%; height: 34px; font-size: 13px; }
+.big { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; color: var(--bank-ink); }
+.crow { display: grid; grid-template-columns: 26px minmax(0, 1.1fr) minmax(0, .95fr) minmax(0, 1.35fr) 30px; grid-template-areas: "no f o v x"; gap: 6px; align-items: start; padding: 8px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 6px; }
+.crow .no { grid-area: no; height: 34px; display: grid; place-items: center; font-weight: 700; color: var(--bank-ink); font-size: 12.5px; background: var(--bank-soft); border-radius: 8px; }
+.crow .cf { grid-area: f; } .crow .co { grid-area: o; } .crow .cv { grid-area: v; min-width: 0; } .crow .cx { grid-area: x; width: 30px; height: 34px; }
+.crow select, .crow input { height: 34px; font-size: 13px; }
+.crow .chips .chip { height: 28px; font-size: 12px; padding: 0 9px; }
+.crow .hint { line-height: 34px; }
+.lmsg { font-size: 12.5px; margin-top: 4px; }
+.lmsg.bad { color: var(--danger-text); } .lmsg.ok { color: var(--ok-text); }
+.colrow { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 6px; }
+.colrow > span { flex: 1; min-width: 0; font-weight: 500; }
+.colrow > span small { color: var(--text-muted); font-weight: 400; margin-left: 6px; }
+.colrow > span.no { flex: none; width: 22px; color: var(--text-muted); font-size: 12px; }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--border-strong); margin-bottom: 8px; cursor: pointer; background: var(--surface); }
+.opt:has(input:checked) { border-color: var(--bank-ink); background: var(--bank-soft); }
+.opt:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.opt input, .chk input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--bank-primary); flex: none; }
+.opt b { display: block; }
+.opt small, .chk small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.chk { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+.chk:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.shr { margin: 4px 0 8px 30px; }
+.probs { padding: 12px 14px; border-radius: 14px; margin-bottom: 10px; font-size: 13px; }
+.probs.bad { background: var(--danger-bg); color: var(--danger-text); }
+.probs.warn { background: var(--warn-bg); color: var(--warn-text); }
+.probs.ok { background: var(--ok-bg); color: var(--ok-text); display: flex; gap: 8px; align-items: center; }
+.probs ul { margin: 4px 0 0; padding-left: 18px; }
+.foot { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.foot .hint { margin-right: auto; }
+.jump { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; }
+.jump a { flex: none; font-size: 12.5px; font-weight: 550; color: var(--text-muted); text-decoration: none; padding: 6px 11px; border-radius: 999px; background: var(--surface-3); }
+.jump a:hover { color: var(--text); }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 22px; }
+.how .card { padding: 16px; }
+.how h4 { font-size: 15px; margin: 8px 0 4px; display: flex; gap: 8px; align-items: center; }
+.how h4 svg { color: var(--bank-ink); }
+.how p { color: var(--text-muted); font-size: 13px; }
+.dec { display: grid; gap: 10px; }
+.dc { display: flex; gap: 14px; padding: 16px; }
+.dc .n { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: var(--bank-primary); color: var(--bank-on); }
+.dc p { color: var(--text-muted); margin-top: 3px; font-size: 13.5px; }
+.rec { display: flex; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-text); font-size: 13px; }
+.rec svg { margin-top: 2px; }
+.sech { margin: 6px 0 12px; }
+.sech h3 { font-size: 20px; }
+.sech p { color: var(--text-muted); }
+
+@container (max-width: 960px) { .form { grid-template-columns: minmax(0, 1fr); } .prev { position: static; } }
+@container (max-width: 640px) {
+  .crow { grid-template-columns: 26px minmax(0, 1fr) 30px; grid-template-areas: "no f x" ". o ." ". v ."; }
+  .g2 { grid-template-columns: minmax(0, 1fr); }
+  .vtools { margin-left: 0; width: 100%; }
+  .vtools .qs { flex: 1; }
+  .qs input { width: 100%; }
+  .ph h2 { font-size: 24px; line-height: 30px; }
+}
+@media (max-width: 700px) {
+  .rail { display: none; }
+  .app { grid-template-columns: minmax(0, 1fr); border-radius: 16px; }
+  .page { padding: 16px 12px 40px; }
+  .tb { margin: 8px 8px 0; }
+  .chip-me > span:last-child { display: none; }
+  .chip-me { padding: 4px; }
+  input, select, textarea { font-size: 16px !important; }
+}
+@media (max-width: 600px) {
+  table { font-size: 13px; }
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--border); }
+  .stack td { display: flow-root; border: 0; padding: 3px 12px; padding-inline-start: calc(8em + 12px); text-align: start !important; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -8em; white-space: normal; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+  .stack td:empty { display: none; }
+  .stack tr.gh td, .stack tr.tot td:first-child { padding-inline-start: 12px; }
+  .stack tr.gh td::before, .stack tr.tot td:first-child::before { display: none; }
+  .ra { justify-content: flex-start; }
+}
+
+.deck select { width: auto; height: 34px; border-radius: 999px; font-size: 12.5px; }
+.deck label { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+.libbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.libbar .tbx { margin: 0; flex-wrap: wrap; } .libbar select { width: auto; } .libbar .qs { margin-left: auto; } .libbar .qs input { height: 38px; } .libbar .qs svg { top: 11px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px; border-radius: 999px; font-size: 12.5px; background: var(--surface-3); }
+.tag.b { background: var(--bank-soft); color: var(--bank-ink); font-weight: 550; }
+td.num { white-space: nowrap; } .z { color: var(--text-muted); }
+.scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); animation: fade var(--base); }
+.drawer { position: fixed; z-index: 41; top: 10px; right: 10px; bottom: 10px; width: min(620px, calc(100vw - 20px)); display: flex; flex-direction: column; background: var(--surface); border-radius: 20px; border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); animation: slide var(--slow) var(--ease-out); }
+@keyframes slide { from { transform: translateX(40px); opacity: 0; } }
+.drawer header { display: flex; gap: 12px; align-items: flex-start; padding: 18px 18px 12px; } .drawer header > div { flex: 1; min-width: 0; } .drawer h3 { font-size: 19px; }
+.drawer .body { overflow: auto; flex: 1; border-top: 1px solid var(--border); } .drawer footer { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* ---------- own modules ---------- */
+.foot { position: static; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 4px 0; }
+.rail { overflow-y: auto; scrollbar-width: none; } .rail hr { width: 24px; height: 1px; border: 0; background: var(--chrome-line); margin: 2px 0; flex: none; } .rail button, .rail .logo { flex: none; }
+.rail button.new { animation: pop 500ms var(--ease-spring); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px 10px 16px; margin-bottom: 18px; border-color: var(--bank-soft-line); background: var(--bank-soft); } .bar span { flex: 1 1 220px; }
+.mg { margin-bottom: 18px; } .mg > h3 { font-size: 13px; font-family: var(--font-sans); font-weight: 600; color: var(--text-muted); margin: 0 0 6px 4px; }
+.mr { display: grid; grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); } .mr:first-child { border-top: 0; }
+.mr.off > :not(.ra) { opacity: .5; } .mr b { font-size: 14.5px; } .mr small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.mic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 15%, var(--surface)); color: color-mix(in srgb, var(--c) 72%, var(--text)); flex: none; }
+.ra { display: flex; gap: 2px; justify-content: flex-end; } .ra .btn { width: 34px; height: 34px; padding: 0; }
+.tpls { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .tpl { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 14px; text-align: left; font-weight: 600; } .tpl small { font-weight: 400; color: var(--text-muted); font-size: 12.5px; }
+.tpl[aria-pressed="true"] { border-color: var(--bank-ink); background: var(--bank-soft); }
+.ics { display: flex; flex-wrap: wrap; gap: 6px; } .ics button { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; border: 1px solid var(--border-strong); } .ics button[aria-pressed="true"] { border-color: var(--bank-ink); background: var(--bank-soft); color: var(--bank-ink); }
+.dots button { width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); } .ics.dots button[aria-pressed="true"] { background: var(--c); border-color: var(--surface); box-shadow: 0 0 0 2px var(--bank-ink); }
+.fr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); margin-bottom: 6px; }
+.fr select, .fr input:not([type="checkbox"]) { height: 34px; font-size: 13px; } .fr .full { grid-column: 1 / -1; } .fr label.ck { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; } .fr input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--bank-primary); }
+.fr .btn { width: 30px; height: 34px; padding: 0; } .fr.st { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; }
+.acc { width: 100%; border-collapse: collapse; font-size: 13px; } .acc th { text-align: left; font-size: 12px; color: var(--text-muted); font-weight: 600; padding: 4px 6px; } .acc td { padding: 4px 6px; border-top: 1px solid var(--border); } .acc select { height: 32px; font-size: 12.5px; padding: 0 6px; min-width: 82px; }
+.mini { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 14px; background: var(--chrome-bg); color: var(--chrome-muted); margin-bottom: 12px; font-size: 12.5px; } .mini span { display: inline-flex; gap: 7px; align-items: center; padding: 5px 10px; border-radius: 9px; } .mini .on { background: var(--chrome-active); color: #fff; font-weight: 600; }
+.path { display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; padding: 2px; } .path button, .path span { flex: 1 0 auto; min-width: 92px; min-height: 36px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; background: var(--surface-3); color: var(--text-muted); border-radius: 10px; text-align: center; }
+.path .done { background: color-mix(in srgb, var(--c) 18%, var(--surface)); color: color-mix(in srgb, var(--c) 62%, var(--text)); } .path .now { background: var(--bank-primary); color: var(--bank-on); }
+.rh { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 16px; } .rh > div { flex: 1 1 240px; min-width: 0; } .rh h2 { font-size: 26px; } .rh .mic { width: 52px; height: 52px; border-radius: 16px; }
+.two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; } .cd { padding: 16px 18px; margin-bottom: 14px; } .cd > h3 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; } .cd > h3 .btn { margin-left: auto; }
+.dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; } .dl dt { font-size: 12px; color: var(--text-muted); } .dl dd { margin: 1px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.lk { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 0; text-align: left; border-top: 1px solid var(--border); } .lk:first-of-type { border-top: 0; } .lk b { color: var(--bank-ink); display: block; } .lk small { color: var(--text-muted); } .lk > span:nth-child(2) { flex: 1; min-width: 0; }
+.nt { padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; } .nt small { color: var(--text-muted); display: block; }
+.nname { font-weight: 600; color: var(--bank-ink); text-align: left; min-height: 28px; } .nname:hover, .lk:hover b { text-decoration: underline; }
+.lc { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px; min-height: 130px; } .lc h4 { font-size: 13px; display: flex; gap: 7px; align-items: center; margin-bottom: 8px; font-family: var(--font-sans); } .lc h4 i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .lc h4 small { margin-left: auto; color: var(--text-muted); font-weight: 500; }
+.bc { display: grid; gap: 3px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 8px; box-shadow: var(--shadow); font-size: 12.5px; } .bc:hover { border-color: var(--bank-soft-line); } .bc b { font-size: 13.5px; }
+.dlg { position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 20px; padding: 20px; box-shadow: var(--shadow-lg); } .dlg h3 { font-size: 19px; margin-bottom: 6px; } .dlg p { margin-bottom: 14px; color: var(--text-muted); } .dlg .foot { padding: 10px 0 0; }
+.drawer .in { padding: 16px 18px; } .err { color: var(--danger-text); font-size: 12px; }
+.free { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-bottom: 22px; } .free div { padding: 12px 14px; font-size: 13px; } .free b { display: flex; gap: 7px; align-items: center; margin-bottom: 2px; } .free svg { color: var(--ok-text); } .free .later svg { color: var(--text-muted); } .free span { color: var(--text-muted); }
+@container (max-width: 960px) { .form .prev { order: -1; } .prev .tw { max-height: 230px; overflow: auto; } }
+@container (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } .mr { grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; } .mr > :nth-child(3), .mr > .ra { grid-column: 2; justify-content: flex-start; } .page { padding-inline: 14px; } }
+@container (max-width: 560px) { .fr .btn { justify-self: end; } .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .fr.st { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .g2 { grid-template-columns: minmax(0, 1fr); } .acc { display: block; overflow-x: auto; } .chip-me { display: none; } }
+/* ---------- the same shell and pages as every module ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sp { flex: 1; } .rel { position: relative; display: inline-flex; }
+.rail { width: 212px; align-items: stretch; padding: 12px 10px; gap: 2px; } .rail p { font-size: 11.5px; font-weight: 600; margin: 10px 0 2px; padding: 0 10px; opacity: .75; } .rail .bk { display: flex; gap: 10px; align-items: center; padding: 0 6px 4px; color: var(--chrome-strong); } .rail .logo { margin: 0; font-style: normal; }
+.rail button { width: 100%; height: 34px; display: flex; align-items: center; justify-content: flex-start; gap: 11px; padding: 0 10px; font-size: 13.5px; font-weight: 550; text-align: left; } .rail button span.nl { width: auto; height: auto; display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 0; } .rail button svg { flex: none; } .rail button:hover { background: var(--chrome-active); }
+.menu { display: none; } .gs { position: relative; flex: 0 1 340px; margin: 0 auto; min-width: 0; } .gs .qs input { width: 100%; height: 36px; } .gs .qs svg { top: 10px; } .gs .pop { width: 100%; min-width: 260px; }
+.chip-me { border: 0; padding: 0; background: none; margin: 0; gap: 4px; } .mebox { display: flex; gap: 8px; align-items: center; padding: 4px 12px 4px 5px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; }
+.back { display: inline-flex; gap: 4px; align-items: center; color: var(--text-muted); font-size: 13.5px; font-weight: 550; margin-bottom: 10px; min-height: 28px; } .back:hover { color: var(--text); }
+.vb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; } .vb .tbx { margin: 0; } .vw { height: 42px; border-radius: 13px; font-size: 16px; } .cnt { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--bank-soft); color: var(--bank-ink); } .btn.on { background: var(--bank-soft); border-color: var(--bank-soft-line); color: var(--bank-ink); }
+.vi { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-muted); font-size: 12.5px; margin-bottom: 14px; } .vi span { display: inline-flex; gap: 5px; align-items: center; }
+.chg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 10px 9px 14px; border-radius: 13px; background: var(--warn-bg); color: var(--warn-text); font-size: 13px; margin-bottom: 14px; } .chg > span { flex: 1 1 200px; } .chg .btn { color: var(--text); } .chg .btn.pri { color: var(--bank-on); } .chg select { width: auto; height: 30px; font-size: 12.5px; padding-block: 0; color: var(--text); } .blk { background: var(--bank-soft); color: var(--bank-ink); } .chg .danger { color: var(--danger-text); }
+.flt { padding: 12px; margin-bottom: 14px; } .cnd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 38px; gap: 8px; margin-bottom: 8px; } .acts2 { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.hf { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 12px; color: var(--text-muted); font-size: 13.5px; } .hf b { color: var(--text); font-family: var(--font-display); font-size: 17px; } .libbar .qs.l { margin: 0; } .drag { margin-bottom: 8px; }
+.ckc { width: 34px; padding-inline-end: 0 !important; } .ckc input, .ck input, .yn input, .tk input { width: 17px; height: 17px; accent-color: var(--bank-primary); flex: none; } .sorth { font: inherit; color: inherit; display: inline-flex; gap: 4px; align-items: center; min-height: 26px; } .sorth:hover { color: var(--text); }
+.board { grid-auto-columns: minmax(196px, 1fr); } .lc { transition: border-color var(--fast), background var(--fast); padding: 8px; } .lc.over { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--surface-2)); } .lh { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; background: color-mix(in srgb, var(--c) 14%, var(--surface)); } .lh small { display: flex; gap: 7px; align-items: center; font-weight: 600; font-size: 12.5px; color: color-mix(in srgb, var(--c) 60%, var(--text)); } .lh i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .lh b { display: block; font-family: var(--font-display); font-size: 20px; } .lh span { font-size: 12px; color: var(--text-muted); }
+.bc { gap: 4px; } .bc strong { font-size: 16px; font-family: var(--font-display); } .bc[draggable="true"] { cursor: grab; } .bc .bft { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-top: 1px solid var(--border); padding-top: 6px; margin-top: 3px; color: var(--text-muted); } .bft em { font-style: normal; display: inline-flex; gap: 4px; align-items: center; color: var(--warn-text); font-weight: 600; } .av.xs { width: 22px; height: 22px; font-size: 9px; font-style: normal; }
+.fcols { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; } .fcard { overflow: hidden; } .fhd { padding: 20px 22px 14px; } .fhd h2 { font-size: 24px; } .fhd p { color: var(--text-muted); font-size: 13px; } .fbd { padding: 14px 22px; border-top: 1px solid var(--border); } .fbd h4, .fside h4 { font-size: 13px; font-family: var(--font-sans); color: var(--text-muted); margin-bottom: 12px; } .fbd .g2 { gap: 0 14px; } .fft { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; background: var(--surface-2); border-top: 1px solid var(--border); }
+.fside { padding: 16px; } .fside .lc { min-height: 0; margin-bottom: 16px; } .fside .bc { margin: 0; } .wh { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13px; } .wh li { display: flex; gap: 8px; } .wh svg { flex: none; margin-top: 2px; color: var(--text-muted); } .yn { display: flex; gap: 8px; align-items: center; height: 38px; }
+.dz { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; min-height: 46px; border: 1px dashed var(--border-strong); border-radius: 12px; color: var(--text-muted); font-size: 13px; margin-bottom: 8px; } .dz:hover { border-color: var(--bank-ink); color: var(--text); } .dz.big { flex-direction: column; min-height: 130px; background: var(--surface); }
+.hero { --h: var(--bank-primary); position: relative; overflow: hidden; display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: center; padding: 18px 20px; margin-bottom: 14px; background: radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--h) 20%, transparent), transparent 70%), var(--surface); } .mic.big { width: 50px; height: 50px; border-radius: 15px; } .hid { flex: 1 1 220px; min-width: 0; } .hid h2 { font-size: 26px; overflow-wrap: anywhere; } .hid p { display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: center; color: var(--text-muted); font-size: 13.5px; margin-top: 4px; } .lnk { color: var(--bank-ink); font-weight: 600; min-height: 24px; } .lnk:hover { text-decoration: underline; } .hac { display: flex; flex-wrap: wrap; gap: 8px; } .btn.red { background: #cf2f35; border-color: transparent; color: #fff; }
+.pathc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 14px; margin-bottom: 14px; } .pathc .path { flex: 1 1 340px; margin: 0; } .path { gap: 3px; } .path button, .path span { min-height: 42px; border-radius: 0; padding: 0 20px 0 24px; display: flex; gap: 5px; align-items: center; justify-content: center; white-space: nowrap; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); } .path .first, .path span:first-child { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); border-radius: 11px 0 0 11px; } .path button.now { background: color-mix(in srgb, var(--c) 82%, #000); color: #fff; } .path button:focus-visible { outline: 0; text-decoration: underline; } .btn.good { color: var(--ok-text); }
+.outc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--surface-2); min-height: 44px; } .outc.good { background: var(--ok-bg); color: var(--ok-text); } .outc .btn { color: var(--text); }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 14px; overflow: hidden; } .figs > div { padding: 14px 18px; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); } .figs b { display: block; font-family: var(--font-display); font-size: 21px; white-space: nowrap; } .figs small { color: var(--text-muted); font-size: 12.5px; }
+.cd > h3 small { font: 500 12.5px var(--font-sans); color: var(--text-muted); } .nx { display: flex; gap: 9px; align-items: center; padding: 10px 12px; border-radius: 11px; background: var(--bank-soft); border: 1px solid var(--bank-soft-line); font-weight: 550; } .nx svg { color: var(--bank-ink); } .row { display: flex; gap: 8px; margin-top: 10px; } .row input { flex: 1; min-width: 0; } .row.end { justify-content: flex-end; margin: 8px 0; }
+.hs { list-style: none; margin: 0; padding: 0; } .hs li { position: relative; padding: 0 0 14px 22px; } .hs li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--bank-primary); box-shadow: 0 0 0 3px var(--bank-soft); } .hs li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 20px; bottom: -4px; width: 1px; background: var(--border-strong); } .hs b { display: block; font-size: 13.5px; } .hs small { color: var(--text-muted); }
+.tk { display: flex; gap: 10px; padding: 7px 0; } .tk small { display: block; color: var(--text-muted); } .tk .dn { text-decoration: line-through; color: var(--text-muted); } .mt { color: var(--bank-ink); } .lk > span:nth-child(2) { flex: 1; } .lk > span:first-child:not(.av):not(.muted) { flex: 1; } .lk > .pill { flex: none !important; }
+.mch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; } .dt { width: 8px; height: 8px; border-radius: 50%; } .tr { display: flex; gap: 6px 8px; align-items: center; min-height: 40px; border-top: 1px solid var(--border); padding: 4px 0; } .tr > b, .tr > .ck { flex: 1; } .tr select { width: auto; height: 32px; font-size: 12.5px; padding-block: 0; } .tr small { color: var(--text-muted); } .ck { display: flex; gap: 9px; align-items: center; } .two.eq { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; } .lgc { padding: 16px; } .lgc h3 { font-size: 17px; margin: 8px 0 2px; } .lgc dl { display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; margin: 12px 0; font-size: 13px; } .lgc dt { color: var(--text-muted); } .lgc dd { margin: 0; }
+.pls { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; } .pll { padding: 6px; } .rl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 12px 14px; margin-bottom: 8px; } .rl > div { flex: 1 1 200px; } .rl small { display: block; color: var(--text-muted); }
+.stp { list-style: none; display: flex; gap: 6px; margin: 0 0 16px; padding: 0; } .stp li { flex: 1; display: flex; gap: 8px; align-items: center; padding: 0 0 9px; border-bottom: 2px solid var(--border-strong); color: var(--text-muted); font-size: 13px; font-weight: 550; } .stp i { font-style: normal; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; border: 1px solid var(--border-strong); flex: none; } .stp .on { color: var(--text); border-color: var(--bank-ink); } .stp .on i, .stp .dn i { background: var(--bank-primary); color: var(--bank-on); border-color: transparent; }
+.tw .acc th, .tw .acc td { padding: 8px 10px; } .acc td, .acc th { vertical-align: middle; } .sec .tw .acc td, .sec .tw .acc th { padding: 6px 5px; } .sec .tw .acc :is(td, th):first-child { padding-left: 10px; } .sec .acc select { min-width: 0; width: 70px; padding: 0 2px 0 6px; } .hl { background: var(--bank-soft); } .same { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 24px; } .same .card { padding: 14px 16px; } .same h4 { font-size: 15px; margin-bottom: 8px; } .same span { display: flex; gap: 8px; font-size: 13px; padding: 3px 0; } .same svg { color: var(--ok-text); flex: none; margin-top: 3px; }
+.drawer.slim { width: min(430px, calc(100vw - 20px)); } .lpk { width: 100%; text-align: left; align-items: center; } .lpk > span { flex: 1; } code { font-size: 12.5px; color: var(--text-muted); }
+@container (max-width: 1100px) { .two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+@container (max-width: 900px) { .app { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } .app.nav .rail { display: flex; position: absolute; z-index: 45; left: 0; top: 0; width: 240px; max-height: calc(100vh - 40px); } .menu { display: inline-flex; } .crumb > :not(b) { display: none; } .fcols { grid-template-columns: minmax(0, 1fr); } .fside { order: 2; } }
+@container (max-width: 760px) { .two, .two.eq, .pls { grid-template-columns: minmax(0, 1fr); } .pll { max-height: 230px; overflow: auto; } }
+@container (max-width: 560px) { .chip-me { display: flex; } .mebox { padding: 4px; } .mebox > span:last-child { display: none; } .crumb { display: none; } .gs { flex: 1; } .vb .tbx { flex: 1; } .vb .tbx button { flex: 1; justify-content: center; padding: 0 6px; } .libbar > select { flex: 1 1 40%; } .libbar .sp { display: none; } .ph .acts > *, .hac > .btn:not(.sq) { flex: 1; } .ph .acts, .hac { width: 100%; } .ph .rel .btn { width: 100%; } .ph .acts .pop.r { right: auto; left: 0; } .vb .sp { display: none; } .cnd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px; } .cnd > :nth-child(3) { grid-column: 1 / 3; grid-row: 2; } .drag { display: none; } .fhd, .fbd, .fft { padding-inline: 16px; } .fft .btn { flex: 1; } .stp li { font-size: 0; justify-content: center; } .stp i { font-size: 12px; } .libbar .qs { width: 100%; } .board { grid-auto-columns: 78%; } .tw .acc { display: table; } .dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 600px) { .stack td.ckc { position: absolute; right: 8px; padding: 0; width: auto; } .stack td.ckc::before { display: none; } .stack tr { position: relative; } }
+
+/* features and ToolBox steps */
+.pre { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; } .acd { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; } .ac + .ac { border-top: 1px solid var(--border); } .ac > button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; text-align: left; } .ac > button:hover { background: var(--surface-2); } .ac > button > span { flex: 1; min-width: 0; } .ac small { display: block; color: var(--text-muted); font-size: 12.5px; font-weight: 400; } .ac.op > button { background: var(--bank-soft); } .acb { padding: 4px 14px 14px; }
+.swr { display: flex; gap: 14px; align-items: center; min-height: 48px; padding: 7px 0; border-bottom: 1px solid var(--border); } .swr > span { flex: 1; min-width: 0; } .swr b { font-weight: 550; font-size: 13.5px; } .swr small { display: block; color: var(--text-muted); font-size: 12.5px; } .swr select { width: auto; max-width: 48%; height: 34px; font-size: 13px; padding-block: 0; } .swr.col { display: block; } .swr.col .chips { margin-top: 8px; } .nb { width: 84px !important; height: 34px; } .acb > .hint { margin-top: 10px; }
+.sw { appearance: none; -webkit-appearance: none; flex: none; width: 40px !important; height: 24px !important; min-height: 0; border: 0 !important; padding: 0 !important; border-radius: 999px !important; background: var(--text-muted) !important; opacity: .75; position: relative; cursor: pointer; transition: background var(--fast), opacity var(--fast); } .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--fast); } .sw:checked { background: var(--bank-primary) !important; opacity: 1; } .sw:checked::after { transform: translateX(16px); } .sw:disabled { opacity: .35; cursor: not-allowed; } .sw:focus-visible { outline: 2px solid var(--bank-ink); outline-offset: 2px; }
+.tbg { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin: 14px 0; font-size: 13.5px; } .lh4 { font-size: 13.5px; font-family: var(--font-sans); margin-bottom: 2px; } .fr.lkr { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; } .fr .lnk.mo { justify-self: start; font-size: 12.5px; width: auto; height: auto; padding: 0; } .mob { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; padding-top: 4px; } .mob .f { margin: 0 0 6px; }
+.pvb { margin-bottom: 10px; } .pvb .chip { height: 26px; font-size: 12px; cursor: default; } .stk, .stk b { color: var(--warn-text) !important; } h4.fs { margin: 6px 0 10px; } .in.one .g2 { grid-template-columns: minmax(0, 1fr); } .bdg { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; border-radius: 999px; background: #cf2f35; color: #fff; font: 700 10px/16px var(--font-sans); text-align: center; padding: 0 4px; } .chip-me .pop .t { white-space: normal; font-weight: 500; } .chip-me .pop { width: min(290px, calc(100vw - 60px)); }
+@container (max-width: 560px) { .fr.lkr { grid-template-columns: minmax(0, 1fr) auto; } .fr.lkr > :nth-child(2) { grid-column: 1 / 3; grid-row: 2; } .fr .lnk.mo { justify-self: start; } }
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="deck">
+  <h1>Your own modules <small>Harbor CRM 3.0 design for your review, with sample data. Lockers is a module a bank made. It has the same pages, ToolBox and options as Leads or Deals. To make another: Setup: Modules › New module.</small></h1>
+  <div class="seg" id="screens" role="group" aria-label="Screen"></div>
+  <label>Viewing as <select id="who" data-k="who"></select></label>
+  <div class="seg"><button data-a="theme">Light / dark</button></div>
+</div>
+<div class="stage"><div class="app">
+  <aside class="rail" id="rail" aria-label="Modules"></aside>
+  <div class="main">
+    <div class="tb"><button class="btn sq ghost menu" data-a="navo" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="crumb" id="crumb"></div><div class="gs rel2" id="gs"></div><div class="chip-me" id="me"></div></div>
+    <main class="page" id="page"></main>
+  </div>
+</div></div>
+<div id="over"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const I = {
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  deal: '<path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/>',
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  more: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  up: '<path d="M18 15l-6-6-6 6"/>',
+  star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  filter: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+  warn: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  sort: '<path d="M3 6h13M3 12h9M3 18h5M18 8v12M15 17l3 3 3-3"/>',
+  cols: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
+  arrowL: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+};
+Object.assign(I, {
+  chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V7M18 17v-8"/>', pinI: '<path d="M12 17v5M9 3h6l-1 7 4 4H6l4-4z"/>',
+  down2: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  bar: '<path d="M3 3v18M7 6h12M7 12h8M7 18h5"/>', column: '<path d="M3 21h18M7 17V9M12 17V4M17 17v-6"/>', line: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 6-8"/>',
+  donut: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5"/>', figure: '<path d="M5 9l3-3v12M13 8a3 3 0 1 1 5 2l-5 8h6"/>', studio: '<path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2L14 9V3"/>',
+});
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
+const COLORS = ['#2f6fe0', '#1f9d63', '#c98a12', '#6d4fd6', '#0f97a8', '#d33a3a', '#d9467a', '#7a8699'];
+const color = (i) => COLORS[i % COLORS.length];
+
+/* more icons */
+Object.assign(I, {
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>', left: '<path d="M15 18l-6-6 6-6"/>', right: '<path d="M9 18l6-6-6-6"/>', wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.770-3.770a6 6 0 0 1-7.940 7.940l-6.910 6.910a2.120 2.120 0 0 1-3-3l6.910-6.910a6 6 0 0 1 7.940-7.940l-3.760 3.760z"/>', download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>', flag: '<path d="M5 21V4h13l-3 4.500L18 13H5"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L20 3M16 7l3 3M14 9l2 2"/>', shield: '<path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  car: '<path d="M5 17H3v-5l2-6h14l2 6v5h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.500 17h5M3 12h18"/>', card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>', phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>', megaphone: '<path d="M3 11v3l14 5V6zM17 8a4 4 0 0 1 0 8M7 15v4a2 2 0 0 0 4 0v-2"/>', target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', eyeoff: '<path d="M3 3l18 18M10.600 6.100A11 11 0 0 1 12 6c7 0 11 6 11 6a18 18 0 0 1-3 3.500M6.500 7.600A18 18 0 0 0 1 12s4 7 11 7a11 11 0 0 0 5-1.200"/>', quote: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>',
+});
+const ICONS = ['key', 'shield', 'file', 'home', 'car', 'card', 'box', 'phone', 'star'];
+
+/* ---------- sample data ---------- */
+const GROUPS = ['Customers', 'Sales', 'Service'];
+const ROLES = [['admin', 'Admin'], ['manager', 'Branch manager'], ['officer', 'Relationship officer'], ['viewer', 'Viewer']];
+const SCOPE = [['none', 'None'], ['own', 'Own'], ['branch', 'Branch'], ['all', 'All']];
+const WHO = { asha: { n: 'Asha Rane', i: 'AR', role: 'admin', b: 'Pune Baner' }, meera: { n: 'Meera Joshi', i: 'MJ', role: 'manager', b: 'Pune Baner' }, ravi: { n: 'Ravi Deshmukh', i: 'RD', role: 'officer', b: 'Pune Baner' }, omkar: { n: 'Omkar Jadhav', i: 'OJ', role: 'viewer', b: 'Nashik' } };
+const TYPES = { text: 'Text', long: 'Long text', number: 'Number', money: 'Money', date: 'Date', pick: 'Dropdown', yes: 'Yes or no' };
+const F = (l, t, o = {}) => ({ k: 'f' + ++uid, l, t, o: o.o ?? [], req: !!o.req, list: o.list !== false, def: '', sec: '', uniq: false, lock: false });
+let uid = 0;
+const ACT = [['view', 'View'], ['create', 'Create'], ['edit', 'Edit'], ['del', 'Delete'], ['export', 'Export']];
+const five = (...a) => Object.fromEntries(ACT.map(([k], i) => [k, a[i]]));
+const ACC = () => ({ admin: five('all', 'all', 'all', 'all', 'all'), manager: five('branch', 'branch', 'branch', 'none', 'branch'), officer: five('own', 'own', 'own', 'none', 'none'), viewer: five('none', 'none', 'none', 'none', 'none') });
+const CARDS = [['figures', 'Key figures'], ['next', 'Next step'], ['linked', 'Linked records'], ['history', 'History'], ['details', 'Details'], ['tasks', 'Tasks and activity'], ['notes', 'Notes'], ['docs', 'Documents']];
+const LAY = (id, name, def, desc) => ({ id, name, def: !!def, desc, off: [], cards: CARDS.map((c) => c[0]), hid: [] });
+const CFG = () => ({ views: true, modes: { page: true, table: true, board: true }, first: 'page', figs: true, sum: '', sortK: '', sortD: 1, filter: true, bulk: true, export: true, form: 'page', split: 'one', next: true, tasks: true, notes: true, docs: true, top: [], under: [], back: true, reason: false, warn: '', own: 'one', give: 'maker', branch: true, nNew: true, nStage: true, dateF: '', dateD: 7, search: true, reports: true, cards: true, flow: true, studio: true, cal: '', tb: true, tools: { settings: true, layouts: true, fields: true, picklists: true, rules: true, import: true, access: true }, links: [] });
+const own = (id, one, many, icn, c, group, o) => ({ id, one, many, ic: icn, c, group, built: false, hidden: false, name: 'num', nameL: `${one} number`, fmt: '', fields: [], links: [], stages: [], layouts: [LAY('std', 'Default', true, 'Any record no other layout covers.')], rtypes: [], rules: [], cfg: CFG(), access: ACC(), tpl: '', ...o });
+const built = (id, one, many, icn, c, group, keep) => ({ id, one, many, ic: icn, c, group, built: true, hidden: false, keep: !!keep });
+const TPL = {
+  blank: ['Start empty', 'You add everything', 'plus', () => own('new', '', '', 'box', COLORS[0], 'Customers', { name: 'text', nameL: 'Name', access: ACC() })],
+  locker: ['Locker', 'Rent, keys, nominee', 'key', () => own('lockers', 'Locker', 'Lockers', 'key', COLORS[4], 'Service', { fmt: 'LK-0000', fields: [F('Size', 'pick', { o: ['Small', 'Medium', 'Large'], req: true }), F('Yearly rent', 'money', { req: true }), F('Rent due on', 'date'), F('Nominee', 'text', { list: false }), F('Joint holders', 'yes', { list: false })], links: [{ to: 'contacts', req: true, del: 'block' }], stages: [['Requested', 'open'], ['Agreement signed', 'open'], ['In use', 'good'], ['Surrendered', 'bad']].map(([n, kind]) => ({ n, kind })) })],
+  collateral: ['Collateral', 'Security for a loan', 'shield', () => own('collateral', 'Collateral', 'Collateral items', 'shield', COLORS[3], 'Sales', { fmt: 'COL-0000', nameL: 'Collateral number', fields: [F('Type', 'pick', { o: ['Property', 'Vehicle', 'Gold', 'Fixed deposit'], req: true }), F('Value', 'money', { req: true }), F('Valued on', 'date'), F('Valuer', 'text', { list: false }), F('Description', 'long', { list: false })], links: [{ to: 'deals', req: true, del: 'block' }, { to: 'contacts', req: false, del: 'clear' }], stages: [['Submitted', 'open'], ['Valued', 'open'], ['Accepted', 'good'], ['Released', 'bad']].map(([n, kind]) => ({ n, kind })) })],
+  loan: ['Loan application', 'From form to sanction', 'file', () => own('loan-applications', 'Loan application', 'Loan applications', 'file', COLORS[2], 'Sales', { fmt: 'LA-0000', nameL: 'Application number', fields: [F('Loan type', 'pick', { o: ['Home loan', 'Car loan', 'Gold loan', 'Personal loan'], req: true }), F('Amount asked', 'money', { req: true }), F('Months to repay', 'number'), F('Received on', 'date')], links: [{ to: 'contacts', req: true, del: 'block' }], stages: [['Received', 'open'], ['Documents checked', 'open'], ['Credit review', 'open'], ['Sanctioned', 'good'], ['Declined', 'bad']].map(([n, kind]) => ({ n, kind })) })],
+};
+const BASE = [built('leads', 'Lead', 'Leads', 'target', COLORS[0], 'Customers'), built('contacts', 'Contact', 'Contacts', 'user', COLORS[4], 'Customers', true), built('accounts', 'Account', 'Accounts', 'building', COLORS[3], 'Customers', true), built('deals', 'Deal', 'Deals', 'deal', COLORS[1], 'Sales'), built('quotes', 'Quote', 'Quotes', 'quote', COLORS[2], 'Sales'), built('products', 'Product', 'Products', 'box', COLORS[0], 'Sales'), built('campaigns', 'Campaign', 'Campaigns', 'megaphone', COLORS[6], 'Sales'), built('tickets', 'Ticket', 'Tickets', 'ticket', COLORS[5], 'Service')];
+const CONTACTS = ['Kavya Menon', 'Rohan Shetty', 'Isha Pawar', 'Manish Gupta', 'Divya Nair', 'Farhan Mistry', 'Pooja Kale', 'Sameer Bhatt'];
+const NAMES = { contacts: CONTACTS, deals: ['Menon home loan', 'Shetty car loan', 'Gupta shop loan', 'Nair gold loan', 'Bhatt home loan'], accounts: ['Mistry Traders', 'Kale Dairy', 'Gupta Stores'], leads: ['Tara Sethi', 'Nikhil Desai'], tickets: ['Card blocked', 'Wrong charge'], products: ['Home loan', 'Savings Plus'], campaigns: ['Diwali offer'], quotes: ['Q-2026-0008'] };
+const LOCK = TPL.locker[3](), [SZ, RENT, DUE, NOM, JT] = LOCK.fields.map((f) => f.k);
+const TODAY = '23 Dec 2026';
+const PEOPLE = [['Ravi Deshmukh', 'Pune Baner'], ['Meera Joshi', 'Pune Baner'], ['Sana Khan', 'Pune Baner'], ['Neha Kulkarni', 'Nashik'], ['Imran Shaikh', 'Nashik']];
+const DATA0 = { lockers: Array.from({ length: 14 }, (_, i) => { const s = ['Small', 'Medium', 'Large', 'Small'][i % 4], p = PEOPLE[[0, 1, 0, 2, 3, 0, 4][i % 7]]; return { id: 'l' + i, name: `LK-${String(101 + i).padStart(4, '0')}`, stage: ['In use', 'In use', 'Requested', 'Agreement signed', 'In use', 'Surrendered', 'In use'][i % 7], owner: p[0], branch: p[1], links: { contacts: CONTACTS[(i * 3) % 8] }, v: { [SZ]: s, [RENT]: { Small: 2500, Medium: 4500, Large: 9000 }[s], [DUE]: `2027-${String(1 + (i * 5) % 12).padStart(2, '0')}-${String(5 + (i * 7) % 20).padStart(2, '0')}`, [NOM]: ['Leena Menon', 'Asif Mistry', '', 'Gauri Kale'][i % 4], [JT]: i % 3 === 0 }, notes: i === 0 ? [{ t: 'Customer asked for a second key. Form signed at the branch.', by: 'Meera Joshi', on: '12 Dec 2026' }] : [] }; }) };
+const START = [...BASE, LOCK];
+LOCK.rules = [{ id: 'r1', kind: 'stage', name: 'Nominee before use', f: NOM, v: 'In use', on: true }, { id: 'r2', kind: 'appr', name: 'Surrender needs a manager', f: '', v: 'Surrendered', on: true }];
+Object.assign(LOCK.cfg, { split: 'sections', reason: true, warn: 14, dateF: DUE, dateD: 14, cal: DUE, under: [SZ], links: [{ l: 'Locker policy', u: 'https://intranet.example/lockers' }] });
+LOCK.fields.forEach((f) => { if ([NOM, JT].includes(f.k)) f.sec = 'Nominee'; });
+const HIST = (r, stages) => { const at = stages.findIndex((s) => s.n === r.stage), out = [{ t: at >= 0 ? `Created in ${stages[0].n}` : 'Created', by: r.owner, on: r.on }]; for (let i = 1; i <= at; i++) out.unshift({ t: `Moved to ${stages[i].n}`, by: r.owner, on: '12 Dec 2026' }); return out; };
+const REC = (o) => ({ next: '', tasks: [], notes: [], files: [], chg: [], lay: 'Default', rt: '', wait: '', on: TODAY, ...o });
+DATA0.lockers = DATA0.lockers.map((r, i) => { const q = REC({ ...r, on: `${2 + i} ${i % 3 ? 'Nov' : 'Dec'} 2026`, next: ['Hand over the second key', '', 'Collect the signed form', ''][i % 4], files: i % 4 === 0 ? ['Locker agreement.pdf'] : [], tasks: i % 5 === 0 ? [{ t: 'Call about the rent due date', due: '30 Dec 2026', done: false }] : [] }); return { ...q, hist: HIST(q, LOCK.stages) }; });
+const SCREENS = [['modules', 'Setup: Modules'], ['builder', 'Module builder'], ['list', 'Module page'], ['form', 'New record'], ['record', 'Record page'], ['tools', 'ToolBox pages'], ['contact', 'On a contact'], ['decisions', 'Your decisions']];
+const LV = () => ({ view: 'all', mode: '', own: '', stg: '', q: '', lay: 'board', conds: [], filt: false, sort: undefined, sel: [], cols: null });
+let S = { ver: 3, bell: [], grp: 'page', more: '', ft: '', side: false, screen: 'list', who: 'asha', mods: clone(START), pub: clone(START), data: DATA0, d: null, isNew: false, prev: 'list', mod: 'lockers', rec: 'l0', lv: LV(), saved: {}, contact: CONTACTS[0], dlg: null, fo: null, pick: null, rp: 'overview', tool: { mod: 'lockers', page: 'layouts', lay: '', tab: 'fields', pl: 'stages', role: 'officer', step: 1, kind: '' }, pop: '', gq: '', note: '', task: '', nxt: null, val: '', fresh: '' };
+
+/* ---------- helpers ---------- */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const nice = (d) => /^\d{4}-/.test(d) ? `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : '';
+const me = () => WHO[S.who];
+const pubOf = (id) => S.pub.find((m) => m.id === id), modOf = (id) => S.mods.find((m) => m.id === id);
+const low = (s) => s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
+const show = (f, v) => v === '' || v == null ? '<span class="muted">–</span>' : f.t === 'money' ? '₹' + Number(v).toLocaleString('en-IN') : f.t === 'number' ? Number(v).toLocaleString('en-IN') : f.t === 'date' ? nice(v) : f.t === 'yes' ? (v ? 'Yes' : 'No') : esc(v);
+const sc = (s) => s.kind === 'good' ? COLORS[1] : s.kind === 'bad' ? COLORS[7] : COLORS[2];
+const stagePill = (m, n) => { const s = m.stages.find((x) => x.n === n); return s ? `<span class="pill" style="--c:${sc(s)}"><i></i>${esc(n)}</span>` : ''; };
+const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`;
+const sel = (id, k, list, cur, label, off) => `<select id="${id}" data-k="${k}" aria-label="${esc(label)}" ${off ? 'disabled' : ''}>${list.map(([v, l]) => opt(v, l, cur)).join('')}</select>`;
+const mic = (m) => `<span class="mic" style="--c:${m.c}">${ic(m.ic, 20)}</span>`;
+const strip = (m) => JSON.stringify(m);
+const changes = () => [...S.mods.filter((m) => strip(m) !== strip(pubOf(m.id) ?? {})).map((m) => pubOf(m.id) ? `${pubOf(m.id).many}: ${m.hidden !== pubOf(m.id).hidden ? (m.hidden ? 'hidden' : 'shown again') : m.many !== pubOf(m.id).many ? `renamed to ${m.many}` : 'changed'}` : `${m.many}: new module`), ...S.pub.filter((p) => !modOf(p.id)).map((p) => `${p.many}: deleted`), ...(S.pub.filter((p) => modOf(p.id)).map((p) => p.id).join() !== S.mods.filter((m) => pubOf(m.id)).map((m) => m.id).join() ? ['Side menu order'] : [])];
+const linkName = (id) => (modOf(id) ?? pubOf(id))?.one ?? 'Record';
+const sample = (f, i) => f.t === 'pick' ? f.o[i % (f.o.length || 1)] ?? '' : f.t === 'money' ? (/rent|fee|charge/i.test(f.l) ? [2500, 4500, 9000] : [250000, 480000, 1200000])[i % 3] : f.t === 'number' ? [12, 24, 60][i % 3] : f.t === 'date' ? `2027-0${1 + i % 3}-1${4 + i % 5}` : f.t === 'yes' ? i % 2 === 0 : f.t === 'long' ? 'A few lines of text' : ['Suresh Kale', 'Anita Rao', 'Vijay Shah'][i % 3];
+const numb = (m, n) => (m.fmt || 'A-0000').replace(/0+$/, (z) => String(n).padStart(z.length, '0'));
+const examples = (m) => [0, 1, 2].map((i) => ({ id: 'x' + i, name: m.name === 'num' ? numb(m, i + 1) : ['First example', 'Second example', 'Third example'][i], stage: m.stages[i % (m.stages.length || 1)]?.n, owner: PEOPLE[i][0], branch: PEOPLE[i][1], links: Object.fromEntries(m.links.map((l) => [l.to, (NAMES[l.to] ?? ['Example record'])[i % (NAMES[l.to]?.length ?? 1)]])), v: Object.fromEntries(m.fields.map((f) => [f.k, sample(f, i)])), notes: [] }));
+const lvl = (m, a) => m.built ? 'all' : m.access[me().role][a];
+const may = (m, r, a) => { const s = lvl(m, a); return s === 'all' || (s === 'branch' && r.branch === me().b) || (s === 'own' && (r.owner === me().n || (!m.built && r.owner === queue(m)))); };
+const recs = (m) => (S.data[m.id] ?? []).filter((r) => may(m, r, 'view'));
+const can = (m, a) => lvl(m, a) !== 'none';
+const canMake = (m) => can(m, 'create');
+const isAdmin = () => me().role === 'admin';
+const stamp = (r, t) => r.hist.unshift({ t, by: me().n, on: TODAY });
+const layOf = (m, n) => m.layouts.find((l) => l.name === n) ?? m.layouts.find((l) => l.def) ?? m.layouts[0];
+/* every column of a module, for tables, filters and choosing columns */
+const COLS = (m) => [{ k: 'name', l: m.nameL || 'Name', t: 'text', g: (r) => r.name, on: 1 }, ...m.links.map((l) => ({ k: 'l-' + l.to, l: linkName(l.to), t: 'text', g: (r) => r.links[l.to] ?? '', on: 1 })), ...(m.stages.length ? [{ k: 'stage', l: 'Stage', t: 'pick', o: m.stages.map((s) => s.n), g: (r) => r.stage, on: 1 }] : []), ...m.fields.filter((f) => f.l.trim()).map((f) => ({ k: f.k, l: f.l, t: f.t, o: f.o, f, g: (r) => r.v[f.k] ?? '', on: f.list })), ...(hasOwner(m) ? [{ k: 'owner', l: 'Owner', t: 'pick', o: PEOPLE.map((p) => p[0]).concat('Asha Rane'), g: (r) => r.owner, on: 1 }] : []), ...(m.cfg.branch ? [{ k: 'branch', l: 'Branch', t: 'pick', o: ['Pune Baner', 'Nashik'], g: (r) => r.branch, on: 0 }] : []), { k: 'on', l: 'Created', t: 'day', g: (r) => r.on, on: 0 }];
+const cell = (m, c, r) => c.k === 'stage' ? stagePill(m, r.stage) : c.f ? show(c.f, r.v[c.k]) : esc(c.g(r)) || '<span class="muted">–</span>';
+const isNum = (t) => t === 'money' || t === 'number';
+const OPS = (t) => isNum(t) ? [['more', 'is more than'], ['less', 'is less than'], ['empty', 'is empty']] : t === 'date' ? [['more', 'is after'], ['less', 'is before'], ['empty', 'is empty']] : t === 'pick' ? [['is', 'is'], ['not', 'is not'], ['empty', 'is empty']] : t === 'yes' ? [['yes', 'is yes'], ['no', 'is no']] : [['has', 'contains'], ['is', 'is'], ['empty', 'is empty']];
+const hit = (m, r, c) => { const col = COLS(m).find((x) => x.k === c.f); if (!col) return true; const v = col.g(r); if (c.op === 'empty') return v === '' || v == null; if (c.op === 'yes') return !!v; if (c.op === 'no') return !v; if (c.v === '') return true; const n = isNum(col.t); return c.op === 'more' ? v !== '' && (n ? +v > +c.v : v > c.v) : c.op === 'less' ? v !== '' && (n ? +v < +c.v : v < c.v) : c.op === 'has' ? String(v).toLowerCase().includes(c.v.toLowerCase()) : c.op === 'is' ? String(v).toLowerCase() === c.v.toLowerCase() : String(v) !== c.v; };
+const stdViews = (m) => [{ id: 'all', name: `All ${low(m.many)}`, d: `Every ${low(m.one)} you can open.`, t: () => true }, ...(hasOwner(m) ? [{ id: 'my', name: `My ${low(m.many)}`, d: `The ones you own.`, t: (r) => r.owner === me().n }] : []), { id: 'new', name: 'Added this month', d: 'Made in December 2026.', t: (r) => / Dec 2026$/.test(r.on) }];
+const views = (m) => [...stdViews(m), ...(S.saved[m.id] ?? [])];
+const viewNow = (m) => views(m).find((v) => v.id === S.lv.view) ?? views(m)[0];
+const useView = (m, id) => { const v = views(m).find((x) => x.id === id) ?? {}; S.lv = { ...LV(), view: id, ...(v.set ? clone(v.set) : {}) }; };
+const base = (v, m) => ({ mode: firstMode(m), conds: [], sort: sortOf(m), cols: null, ...(v.set ?? {}) });
+const changed = (m) => { const v = base(viewNow(m), m), l = S.lv; return strip([v.mode, v.conds, v.sort, v.cols]) !== strip([l.mode, l.conds, l.sort, l.cols]); };
+function rowsOf(m) {
+  const l = S.lv, v = viewNow(m), q = l.q.trim().toLowerCase(), page = l.mode === 'page';
+  let out = recs(m).filter((r) => (!v.t || v.t(r)) && l.conds.every((c) => hit(m, r, c)));
+  if (page) out = out.filter((r) => (!q || COLS(m).some((c) => String(c.g(r)).toLowerCase().includes(q))) && (!l.own || r.owner === l.own) && (!l.stg || r.stage === l.stg));
+  if (l.sort) { const c = COLS(m).find((x) => x.k === l.sort.k); if (c) out = [...out].sort((a, b) => { const x = c.g(a), y = c.g(b); return (isNum(c.t) ? x - y : c.k === 'on' ? new Date(x) - new Date(y) : String(x).localeCompare(String(y))) * l.sort.d; }); }
+  return out;
+}
+/* rules, run where the app would run them */
+const KINDS = { assign: ['Assignment', COLORS[0]], dup: ['Duplicate check', COLORS[4]], valid: ['Validation', COLORS[5]], stage: ['Stage control', COLORS[2]], appr: ['Approval', COLORS[3]] };
+const colL = (m, k) => COLS(m).find((c) => c.k === k)?.l ?? 'field';
+const ruleText = (m, r) => r.kind === 'assign' ? `New ${low(m.many)} go to ${r.v}` : r.kind === 'dup' ? `Refuse a second ${low(m.one)} with the same ${low(colL(m, r.f))}` : r.kind === 'valid' ? `${colL(m, r.f)} must be at least ${Number(r.v || 0).toLocaleString('en-IN')}` : r.kind === 'stage' ? `${colL(m, r.f)} must be filled in before ${r.v}` : `Moving to ${r.v} needs a manager’s approval`;
+const rulesOf = (m, k) => (m.rules ?? []).filter((r) => r.on && r.kind === k);
+function moveTo(m, r, s, why) {
+  if (r.stage === s || !may(m, r, 'edit')) return false;
+  const at = (n) => m.stages.findIndex((x) => x.n === n), to = m.stages[at(s)];
+  if (!m.cfg.back && at(s) < at(r.stage)) { toast(`${m.many} only move forward`); return false; }
+  if (to.who === 'mgr' && !isMgr()) { toast(`Only managers and admins can move to ${s}`); return false; }
+  const nf = to.need && m.fields.find((f) => f.k === to.need); if (nf && (r.v[nf.k] ?? '') === '') { toast(`Fill in ${low(nf.l)} before ${s}`); return false; }
+  const stop = rulesOf(m, 'stage').find((q) => q.v === s && !COLS(m).find((c) => c.k === q.f)?.g(r)); if (stop) { toast(`${ruleText(m, stop)}. That is your rule “${stop.name}”`); return false; }
+  if (m.cfg.reason && to.kind === 'bad' && why === undefined) { S.dlg = { k: 'reason', id: r.id, to: s, name: '' }; return false; }
+  if (rulesOf(m, 'appr').some((q) => q.v === s) && !isMgr()) { r.wait = s; stamp(r, `Asked to move to ${s}${why ? `: ${why}` : ''}`); toast('Sent to Meera Joshi for approval'); return false; }
+  r.stage = s; r.wait = ''; stamp(r, `Moved to ${s}${why ? `: ${why}` : ''}`); tell(m, r, 'nStage', `${r.name} moved to ${s} by ${me().n}`); return true;
+}
+
+/* ---------- features a bank switches on or off for each module ---------- */
+const isMgr = () => ['admin', 'manager'].includes(me().role);
+const hasOwner = (m) => m.cfg.own !== 'none', queue = (m) => `${m.one} team`;
+const modesOf = (m) => [['page', 'Page'], ['table', 'Table'], ['board', 'Board']].filter(([k]) => m.cfg.modes[k] && (k !== 'board' || m.stages.length));
+const firstMode = (m) => { const l = modesOf(m).map((x) => x[0]); return l.includes(m.cfg.first) ? m.cfg.first : l[0] ?? 'table'; };
+const monOf = (m) => m.fields.find((f) => f.k === m.cfg.sum && isNum(f.t)) ?? m.fields.find((f) => f.t === 'money');
+const sortOf = (m) => m.cfg.sortK && COLS(m).some((c) => c.k === m.cfg.sortK) ? { k: m.cfg.sortK, d: +m.cfg.sortD } : null;
+const stageOn = (r) => r.hist?.find((h) => h.t.includes(r.stage))?.on ?? r.on;
+const stuck = (m, r) => { const s = m.stages.find((x) => x.n === r.stage), n = Math.round((new Date(TODAY) - new Date(stageOn(r))) / 864e5); return s?.kind === 'open' && +m.cfg.warn > 0 && n > +m.cfg.warn ? n : 0; };
+const tell = (m, r, key, t) => { if (m.cfg[key] && hasOwner(m) && r.owner !== me().n) S.bell.unshift({ to: r.owner, mod: m.id, id: r.id, t }); };
+const bells = () => [...S.pub.filter((m) => !m.built && !m.hidden && can(m, 'view') && m.cfg.dateF).flatMap((m) => { const f = m.fields.find((x) => x.k === m.cfg.dateF); return !f ? [] : recs(m).filter((r) => r.owner === me().n && r.v[f.k]).map((r) => [r, Math.round((new Date(r.v[f.k]) - new Date('2026-12-23')) / 864e5)]).filter(([, n]) => n >= 0 && n <= +m.cfg.dateD).map(([r, n]) => ({ mod: m.id, id: r.id, t: `${r.name}: ${low(f.l)} ${nice(r.v[f.k])}, ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}` })); }), ...S.bell.filter((b) => b.to === me().n)];
+const covers = (k) => S.pub.filter((m) => !m.built && !m.hidden && m.cfg[k]).map((m) => m.many);
+const giveTo = (m) => { const g = m.cfg.give; if (m.cfg.own === 'team') return queue(m); if (g === 'turns') { const n = (p) => (S.data[m.id] ?? []).filter((r) => r.owner === p).length; return PEOPLE.map((p) => p[0]).filter((p) => p !== 'Meera Joshi').sort((a, b) => n(a) - n(b))[0]; } return g && g !== 'maker' ? g : me().n; };
+
+/* the two extra steps of the builder */
+const swr = (k, l, h, on, off) => `<label class="swr"><span><b>${l}</b>${h ? `<small>${h}</small>` : ''}</span><input type="checkbox" class="sw" id="w-${k.replace(/\./g, '-')}" data-k="d.cfg.${k}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
+const slr = (k, l, list, cur, h) => `<div class="swr"><span><b>${l}</b>${h ? `<small>${h}</small>` : ''}</span>${sel(`w-${k}`, `d.cfg.${k}`, list, cur, l)}</div>`;
+const togs = (p, l, h, list, max, cur) => `<div class="swr col"><span><b>${l}</b><small>${h}</small></span><div class="chips">${list.map((f) => `<button class="chip" data-a="tog" data-p="${p}" data-max="${max}" data-v="${f.k}" aria-pressed="${cur.includes(f.k)}">${cur.includes(f.k) ? ic('check', 13) : ''}${esc(f.l)}</button>`).join('') || '<span class="hint">Add fields first.</span>'}</div></div>`;
+const TK = [['settings', 'Module settings'], ['layouts', 'Customise page layout'], ['fields', 'Fields'], ['picklists', 'Picklists & stages'], ['rules', 'Rules'], ['import', 'Import'], ['access', 'Who can do what']];
+function cfgSteps(d, step) {
+  const c = d.cfg, F = d.fields.filter((f) => f.l.trim()), one = low(d.one) || 'record', many = low(d.many) || 'records', nums = F.filter((f) => isNum(f.t)), dates = F.filter((f) => f.t === 'date'), md = modesOf(d), P = (l) => l.map((x) => [x.k, x.l]), on = (o) => Object.entries(o).filter(([k]) => c[k]).map(([, l]) => l).join(', ') || 'All off';
+  const G = [
+    ['page', 'Module page', `${md.map((x) => x[1]).join(', ')}. Opens on ${md.find((x) => x[0] === firstMode(d))?.[1]}`, `${swr('views', 'Saved views', 'People save their own filters and columns, and share them', c.views)}
+      ${[['page', 'Page', 'Key figures, search and a board or list'], ['table', 'Table', 'Rows and columns'], ['board', 'Board', d.stages.length ? 'A column for each stage' : 'Needs stages (step 5)']].map(([k, l, h]) => swr(`modes.${k}`, `Show as ${low(l)}`, h, c.modes[k] && (k !== 'board' || d.stages.length), (k === 'board' && !d.stages.length) || (md.length === 1 && md[0][0] === k))).join('')}
+      ${slr('first', 'Opens on', md, firstMode(d))}${swr('figs', 'Key figures at the top', 'Totals above the records', c.figs)}${nums.length ? slr('sum', 'Add up', P(nums), monOf(d)?.k ?? '', 'Used in the totals and on each board column') : ''}
+      ${slr('sortK', 'Sort by', [['', 'Newest first'], ...COLS(d).map((x) => [x.k, x.l])], c.sortK)}${c.sortK ? slr('sortD', 'Order', [[1, 'Lowest or A first'], [-1, 'Highest or Z first']], c.sortD) : ''}
+      ${swr('filter', 'Filter', '', c.filter)}${swr('bulk', 'Change many at once', 'Tick records, then change owner or stage', c.bulk)}${swr('export', 'Export', 'For roles that may export (step 6)', c.export)}<p class="hint">Columns: tick “Show in the list” on each field in step 3.</p>`],
+    ['form', 'New and Edit form', `${c.form === 'page' ? 'Full page' : 'Side panel'}, ${{ one: 'one part', sections: 'sections', tabs: 'tabs' }[c.split]}`, `${slr('form', 'Opens as', [['page', 'A full page'], ['panel', 'A quick side panel']], c.form, 'A side panel suits short forms')}${slr('split', 'Fields shown', [['one', 'All together'], ['sections', 'In sections'], ['tabs', 'In tabs']], c.split, 'Name each field’s section under More options in step 3')}<p class="hint">Default values, no duplicates and locking after saving are set on each field: step 3, More options.</p>`],
+    ['rec', 'Record page', on({ next: 'Next step', tasks: 'Tasks', notes: 'Notes', docs: 'Documents' }), `${swr('next', 'Next step', 'What happens next, in one line', c.next)}${swr('tasks', 'Tasks, calls and meetings', '', c.tasks)}${swr('notes', 'Notes with @mentions', '', c.notes)}${swr('docs', 'Documents', 'On the record and the new form', c.docs)}${togs('top', 'Figures at the top', 'Up to 4. With none picked, the first numbers and dates show', F.filter((f) => isNum(f.t) || f.t === 'date'), 4, c.top)}${togs('under', 'Shown under the name', 'Up to 3', F.filter((f) => f.t !== 'long'), 3, c.under)}`],
+    ...(d.stages.length ? [['stg', 'Stages', `${c.back ? 'Forward and back' : 'Forward only'}${c.reason ? ', ask why when closing' : ''}${+c.warn ? `, warn after ${c.warn} days` : ''}`, `${swr('back', 'Can move back', `Off: a ${esc(one)} only moves forward`, c.back)}${swr('reason', 'Ask for a reason when closing', 'For stages marked Closed', c.reason)}<div class="swr"><span><b>Warn when stuck</b><small>Days in one open stage. Empty means no warning</small></span><input type="number" min="0" class="nb" id="w-warn" data-k="d.cfg.warn" value="${esc(c.warn)}" aria-label="Days before a warning"></div><p class="hint">Who may move to a stage, and what must be filled in first: step 5, More options.</p>`]] : []),
+    ['own', 'Ownership', { one: 'One owner', team: 'A team queue', none: 'No owner' }[c.own] + (c.branch ? ', in a branch' : ', shared by all branches'), `${slr('own', `Who owns a ${esc(one)}`, [['one', 'One person'], ['team', 'A team queue first, then a person'], ['none', 'Nobody']], c.own)}${c.own === 'one' ? slr('give', 'New ones go to', [['maker', 'Whoever makes it'], ['turns', 'Staff in turn'], ...PEOPLE.map((p) => [p[0], p[0]])], c.give, 'An assignment rule can still decide first') : ''}${swr('branch', 'Belongs to a branch', `Off: ${esc(many)} are shared by all branches`, c.branch)}`],
+    ['bell', 'Notifications', [c.nNew && 'New', c.nStage && 'Stage changes', c.dateF && 'Dates'].filter(Boolean).join(', ') || 'All off', `${c.own === 'none' ? '<p class="hint">Notifications go to the owner, and this module has none.</p>' : `${swr('nNew', `A new ${esc(one)} is given to someone`, '', c.nNew)}${d.stages.length ? swr('nStage', 'Someone moves it to another stage', '', c.nStage) : ''}${slr('dateF', 'A date is coming up', [['', 'Off'], ...P(dates)], c.dateF, dates.length ? '' : 'Needs a date field')}${c.dateF ? `<div class="swr"><span><b>Days before</b></span><input type="number" min="0" class="nb" id="w-dd" data-k="d.cfg.dateD" value="${esc(c.dateD)}" aria-label="Days before"></div>` : ''}`}`],
+    ['crm', 'Rest of the CRM', on({ search: 'Search', reports: 'Reports', cards: 'Cards', flow: 'AutoFlow', studio: 'Data Studio', cal: 'Calendar' }), `${swr('search', 'Top-bar search', '', c.search)}${swr('reports', 'Reports', '', c.reports)}${swr('cards', 'Dashboard cards', '', c.cards)}${swr('flow', 'AutoFlow', 'Guided, step-by-step forms', c.flow)}${swr('studio', 'Data Studio', '', c.studio)}${slr('cal', 'Calendar', [['', 'Not shown'], ...P(dates)], c.cal, 'Shows each record on the date you pick')}`],
+  ];
+  return `${step(7, 'Features', 'Optional. Everything useful is already on. Switching something off hides it and keeps the data.', `<div class="pre"><button class="btn xs" data-a="preset" data-v="full">Full module</button><button class="btn xs" data-a="preset" data-v="simple">Simple list</button><span class="hint">Quick starts: they set the switches below.</span></div><div class="acd">${G.map(([k, t, s, b]) => `<div class="ac ${S.grp === k ? 'op' : ''}"><button data-a="grp" data-v="${k}" id="grp-${k}" aria-expanded="${S.grp === k}"><span><b>${t}</b><small>${esc(s)}</small></span>${ic(S.grp === k ? 'up' : 'down', 16)}</button>${S.grp === k ? `<div class="acb">${b}</div>` : ''}</div>`).join('')}</div><p class="hint" style="margin-top:10px">Always on, for safety: role access, history, audit log and Recycle Bin.</p>`)}
+  ${step(8, 'ToolBox', 'The shortcuts menu on the module page. Setup always keeps every option, so nobody is locked out.', `${swr('tb', 'Show the ToolBox', 'Setup options show to admins only', c.tb)}${c.tb ? `<div class="tbg">${TK.map(([k, l]) => `<label class="ck"><input type="checkbox" id="w-t-${k}" data-k="d.cfg.tools.${k}" ${c.tools[k] ? 'checked' : ''}>${l}</label>`).join('')}</div><h4 class="lh4">Your own links</h4><p class="hint" style="margin-bottom:8px">For example your locker policy. Everyone who can open the module sees these.</p>${c.links.map((l, i) => `<div class="fr lkr"><input id="kl${i}" type="text" maxlength="40" data-k="d.cfg.links.${i}.l" value="${esc(l.l)}" placeholder="Name" aria-label="Link ${i + 1} name"><input id="ku${i}" type="text" data-k="d.cfg.links.${i}.u" value="${esc(l.u)}" placeholder="https://…" aria-label="Link ${i + 1} address"><button class="btn ghost" data-a="rmk" data-i="${i}" aria-label="Remove link">${ic('x', 15)}</button></div>`).join('')}${c.links.length < 5 ? `<button class="btn xs" data-a="addk">${ic('plus', 14)}Add link</button>` : ''}` : ''}`)}`;
+}
+const more = (id, open, b) => `<button class="lnk full mo" data-a="more" data-v="${id}" id="mo-${id}" aria-expanded="${open}">${open ? 'Fewer options' : 'More options'}</button>${open ? `<div class="full mob">${b}</div>` : ''}`;
+const fMore = (d, f, i) => more('f' + i, S.more === 'f' + i, `<div class="f"><label class="fl" for="fd${i}">Default value</label>${f.t === 'pick' ? sel(`fd${i}`, `d.fields.${i}.def`, [['', 'None'], ...f.o.map((o) => [o, o])], f.def, 'Default value') : f.t === 'yes' ? sel(`fd${i}`, `d.fields.${i}.def`, [['', 'No'], ['yes', 'Yes']], f.def, 'Default value') : f.t === 'date' ? sel(`fd${i}`, `d.fields.${i}.def`, [['', 'None'], ['today', 'The day it is made']], f.def, 'Default value') : `<input id="fd${i}" type="${isNum(f.t) ? 'number' : 'text'}" data-k="d.fields.${i}.def" value="${esc(f.def)}">`}</div><div class="f"><label class="fl" for="fz${i}">Section or tab</label><input id="fz${i}" type="text" maxlength="30" data-k="d.fields.${i}.sec" value="${esc(f.sec)}" placeholder="Basics"></div><label class="ck"><input type="checkbox" id="fu${i}" data-k="d.fields.${i}.uniq" ${f.uniq ? 'checked' : ''} ${f.t === 'yes' ? 'disabled' : ''}>No duplicates</label><label class="ck"><input type="checkbox" id="fk${i}" data-k="d.fields.${i}.lock" ${f.lock ? 'checked' : ''}>Lock after saving</label>`);
+const sMore = (d, s, i) => more('s' + i, S.more === 's' + i, `<div class="f"><label class="fl" for="sw${i}">Who can move here</label>${sel(`sw${i}`, `d.stages.${i}.who`, [['', 'Everyone who can edit'], ['mgr', 'Managers and admins']], s.who ?? '', 'Who can move here')}</div><div class="f"><label class="fl" for="sq${i}">Must be filled in first</label>${sel(`sq${i}`, `d.stages.${i}.need`, [['', 'Nothing'], ...d.fields.filter((f) => f.l.trim() && f.t !== 'yes').map((f) => [f.k, f.l])], s.need ?? '', 'Must be filled in first')}</div>`);
+const pvBar = (d) => { const c = d.cfg, b = (x, i) => `<span class="chip">${i ? ic(i, 13) : ''}${x}</span>`; return `<div class="chips pvb">${c.views ? b(`All ${esc(low(d.many) || 'records')}`, 'list') : ''}${modesOf(d).length > 1 ? modesOf(d).map((x) => b(x[1])).join('') : ''}${c.filter ? b('Filter', 'filter') : ''}${c.tb ? b('ToolBox', 'wrench') : ''}${c.export ? b('Export', 'download') : ''}</div>${c.figs && monOf(d) && c.modes.page ? `<div class="hf"><span><b>${show(monOf(d), examples(d).reduce((a, r) => a + (+r.v[monOf(d).k] || 0), 0))}</b> ${esc(low(monOf(d).l))}</span></div>` : ''}`; };
+const pvCards = (d) => `<div class="chips pvb" style="margin:14px 0 0">${[['next', 'Next step'], ['tasks', 'Tasks'], ['notes', 'Notes'], ['docs', 'Documents']].filter(([k]) => d.cfg[k]).map(([, l]) => `<span class="chip">${l}</span>`).join('')}<span class="chip">History</span></div>`;
+
+const path = (m, r, live) => m.stages.length ? `<div class="path" role="group" aria-label="Stage">${m.stages.map((s, i) => { const at = m.stages.findIndex((x) => x.n === r.stage), c = i === at ? 'now' : i < at ? 'done' : ''; return live ? `<button class="${c}" style="--c:${sc(s)}" data-a="stage" data-v="${esc(s.n)}" ${i === at ? 'aria-current="step"' : ''}>${esc(s.n)}</button>` : `<span class="${c}" style="--c:${sc(s)}">${esc(s.n)}</span>`; }).join('')}</div>` : '';
+const linkable = (id) => NAMES[id] ?? (S.data[id] ?? []).map((r) => r.name);
+const boxOf = (m) => { const c = m.cfg; return !c.tb ? [] : [...(isAdmin() ? TK.filter(([k]) => c.tools[k]) : []), ...c.links.filter((l) => l.l.trim()).map((l) => ['url', l.l, l.u])]; };
+const TOOLS = [['layouts', 'Customise page layout'], ['fields', 'Fields'], ['picklists', 'Picklists & stages'], ['rules', 'Rules'], ['import', 'Import'], ['access', 'Who can do what']];
+const crest = (m, big) => `<span class="mic ${big ? 'big' : ''}" style="--c:${m.c}">${ic(m.ic, big ? 24 : 20)}</span>`;
+const back = (to, l) => `<button class="back" data-s="${to}">${ic('left', 15)}${esc(l)}</button>`;
+
+
+const bar = () => { const ch = changes(); return `${ch.length ? `<div class="card bar"><span><b>${ch.length} ${ch.length === 1 ? 'change' : 'changes'} not published.</b> Staff still see the old side menu.</span><button class="btn xs" data-a="undo">Discard</button><button class="btn pri" data-a="dlg" data-v="publish">Review and publish</button></div>` : ''}`; };
+/* ---------- screens ---------- */
+function pageModules() {
+  if (me().role !== 'admin') return `<div class="empty card"><b>Only admins can open Setup.</b><span>${esc(me().n)} sees the modules their role allows in the side menu.</span></div>`;
+  const mine = S.mods.filter((m) => !m.built).length;
+  return `<div class="ph"><div><h2>Modules</h2><p>Everything in the side menu. Rename it, move it, hide what your bank does not use, or add a module of your own.</p></div><div class="acts"><button class="btn pri" data-a="new">${ic('plus')}New module</button></div></div>
+  ${bar()}
+  ${GROUPS.map((g) => { const l = S.mods.filter((m) => m.group === g); return `<section class="mg"><h3>${g}</h3><div class="card">${l.map((m, i) => { const n = (S.data[m.id] ?? []).length, p = pubOf(m.id); return `<div class="mr ${m.hidden ? 'off' : ''}">${mic(m)}<div><b>${esc(m.many)}</b><small>One record: ${esc(low(m.one))}${m.hidden ? '. Hidden from the side menu' : ''}</small></div><small>${m.built ? '' : `${m.fields.length} fields, ${n} ${n === 1 ? 'record' : 'records'}${p ? '' : '<br>Not published yet'}`}</small><div class="ra"><button class="btn ghost" data-a="mv" data-id="${m.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(m.many)} up" title="Move up">${ic('up')}</button><button class="btn ghost" data-a="mv" data-id="${m.id}" data-v="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(m.many)} down" title="Move down">${ic('down')}</button><button class="btn ghost" data-a="hide" data-id="${m.id}" ${m.keep ? 'disabled title="Other modules depend on this one"' : `title="${m.hidden ? 'Show' : 'Hide'}"`} aria-label="${m.hidden ? 'Show' : 'Hide'} ${esc(m.many)}">${ic(m.hidden ? 'eyeoff' : 'eye')}</button><button class="btn ghost" data-a="${m.built ? 'ren' : 'edit'}" data-id="${m.id}" title="${m.built ? 'Rename or move' : 'Edit'}" aria-label="${m.built ? 'Rename' : 'Edit'} ${esc(m.many)}">${ic('edit')}</button>${m.built ? '' : `<button class="btn ghost" data-a="dlg" data-v="del" data-id="${m.id}" title="Delete" aria-label="Delete ${esc(m.many)}">${ic('trash')}</button>`}</div></div>`; }).join('')}</div></section>`; }).join('')}
+  <p class="hint">${mine} of 15 modules of your own used. Fields, page layouts, rules and cards of every module stay where they are in Setup.</p>`;
+}
+function problems(d) {
+  const p = [], others = S.mods.filter((m) => m.id !== d.id).flatMap((m) => [m.one.toLowerCase(), m.many.toLowerCase()]);
+  if (!d.one.trim() || !d.many.trim()) p.push('Give the module a name, for one record and for many.');
+  else if ([d.one, d.many].some((x) => others.includes(x.trim().toLowerCase()))) p.push('Another module already uses this name.');
+  if (d.name === 'num' && !/0{3,}$/.test(d.fmt)) p.push('End the number pattern with at least three zeros, for example LK-0000.');
+  const ls = d.fields.map((f) => f.l.trim().toLowerCase());
+  if (ls.some((x) => !x)) p.push('Every field needs a name.'); if (new Set(ls.filter(Boolean)).size < ls.filter(Boolean).length) p.push('Two fields have the same name.');
+  d.fields.forEach((f) => { if (f.t === 'pick' && !f.o.length) p.push(`${f.l || 'A dropdown'}: add at least one choice.`); });
+  if (d.stages.length === 1) p.push('Use at least two stages, or none.'); if (d.stages.some((s) => !s.n.trim())) p.push('Every stage needs a name.'); if (new Set(d.stages.map((s) => s.n.trim().toLowerCase())).size < d.stages.length) p.push('Two stages have the same name.');
+  const c = d.cfg, uses = (s) => ROLES.some(([k]) => ACT.some(([a]) => d.access[k][a] === s)); if (c.own === 'none' && uses('own')) p.push('Nobody owns these records, so change “Own” in step 6 to None, Branch or All.'); if (!c.branch && uses('branch')) p.push('These records have no branch, so change “Branch” in step 6 to None, Own or All.');
+  if (c.tb && c.links.some((l) => !l.l.trim() || !/^https:\/\/[^\s]+\.[^\s]+$/.test(l.u))) p.push('Each ToolBox link needs a name and an address starting with https://.');
+  return p;
+}
+function pageBuilder() {
+  const d = S.d, p = problems(d), live = !!pubOf(d.id), ex = examples(d), used = (n) => (S.data[d.id] ?? []).filter((r) => r.stage === n).length, was = live ? pubOf(d.id).fields.map((f) => f.k) : [];
+  const targets = S.mods.filter((m) => m.id !== d.id && !d.links.some((l) => l.to === m.id));
+  const step = (n, t, h, b) => `<section class="card sec"><h3><i>${n}</i>${t}</h3><p>${h}</p>${b}</section>`;
+  const pv = S.prev === 'list' ? pvBar(d) + table(d, ex, false) : S.prev === 'form' ? inputs(d, null, true) : `<div class="rh" style="margin-bottom:12px">${mic(d)}<div><h3>${esc(ex[0].name)}</h3><span class="muted">${esc(d.one || 'Record')}</span></div></div>${path(d, { ...ex[0], stage: d.stages[1]?.n }, false)}${details(d, ex[0])}${d.links.map((l) => `<div class="lk" style="margin-top:12px"><span class="muted">${ic(modOf(l.to)?.ic ?? 'box')}</span><span><b>${esc(ex[0].links[l.to])}</b><small>${esc(linkName(l.to))}</small></span></div>`).join('')}${pvCards(d)}`;
+  return `<div class="ph"><div><h2>${S.isNew ? 'New module' : `Edit ${esc(pubOf(d.id)?.many ?? d.many)}`}</h2><p>Staff see nothing until you publish. The preview uses made-up records.</p></div></div>
+  <div class="form"><div>
+  ${step(1, 'Name', 'What your staff call it.', `${S.isNew ? `<div class="f"><span class="fl">Start from</span><div class="tpls">${Object.entries(TPL).map(([k, t]) => `<button class="tpl" data-a="tpl" data-v="${k}" aria-pressed="${d.tpl === k}">${ic(t[2], 20)}<span>${t[0]}<br><small>${t[1]}</small></span></button>`).join('')}</div></div>` : ''}
+    <div class="g2"><div class="f"><label class="fl" for="d1">One record</label><input id="d1" type="text" maxlength="30" data-k="d.one" value="${esc(d.one)}" placeholder="Locker"></div><div class="f"><label class="fl" for="d2">Many records</label><input id="d2" type="text" maxlength="30" data-k="d.many" value="${esc(d.many)}" placeholder="Lockers"></div></div>
+    <div class="f"><span class="fl">Icon</span><div class="ics" role="group" aria-label="Icon">${ICONS.map((k) => `<button data-a="icn" data-v="${k}" aria-pressed="${d.ic === k}" aria-label="Icon ${k}">${ic(k, 18)}</button>`).join('')}</div></div>
+    <div class="g2"><div class="f"><span class="fl">Colour</span><div class="ics dots" role="group" aria-label="Colour">${COLORS.map((c, i) => `<button data-a="col" data-v="${c}" style="--c:${c}" aria-pressed="${d.c === c}" aria-label="Colour ${i + 1}"></button>`).join('')}</div></div><div class="f"><label class="fl" for="dg">Side menu group</label>${sel('dg', 'd.group', GROUPS.map((g) => [g, g]), d.group, 'Side menu group')}</div></div>`)}
+  ${step(2, 'What each record is called', 'Shown in lists, search and links.', `<label class="opt"><input type="radio" name="nm" id="nm1" data-k="d.name" value="num" ${d.name === 'num' ? 'checked' : ''}><span><b>A number given by the CRM</b><small>Each new record gets the next one. Numbers are never used twice.</small></span></label><label class="opt"><input type="radio" name="nm" id="nm2" data-k="d.name" value="text" ${d.name === 'text' ? 'checked' : ''}><span><b>A name people type</b></span></label><div class="g2"><div class="f"><label class="fl" for="nl">Label</label><input id="nl" type="text" maxlength="30" data-k="d.nameL" value="${esc(d.nameL)}"></div>${d.name === 'num' ? `<div class="f"><label class="fl" for="nf">Pattern <small>first: ${esc(numb(d, 1))}</small></label><input id="nf" type="text" maxlength="16" data-k="d.fmt" value="${esc(d.fmt)}" placeholder="LK-0000"></div>` : ''}</div>`)}
+  ${step(3, 'Fields', 'The main ones. Formulas, shared lists and more field types are added later in Setup › Fields.', `${d.fields.map((f, i) => `<div class="fr"><input id="fl${i}" type="text" maxlength="40" data-k="d.fields.${i}.l" value="${esc(f.l)}" placeholder="Field name" aria-label="Field ${i + 1} name">${sel(`ft${i}`, `d.fields.${i}.t`, Object.entries(TYPES), f.t, `Field ${i + 1} type`, was.includes(f.k))}<label class="ck"><input type="checkbox" id="fq${i}" data-k="d.fields.${i}.req" ${f.req ? 'checked' : ''} ${f.t === 'yes' ? 'disabled' : ''}>Needed</label><button class="btn ghost" data-a="rmf" data-i="${i}" aria-label="Remove ${esc(f.l || 'field')}">${ic('x', 15)}</button>${f.t === 'pick' ? `<input class="full" id="fo${i}" type="text" data-k="d.fields.${i}.o" data-list value="${esc(f.raw ?? f.o.join(', '))}" placeholder="Choices, with a comma between them" aria-label="Choices for ${esc(f.l || 'field')}">` : ''}<label class="ck full"><input type="checkbox" id="fs${i}" data-k="d.fields.${i}.list" ${f.list ? 'checked' : ''}>Show in the list</label>${fMore(d, f, i)}</div>`).join('')}<button class="btn xs" data-a="addf">${ic('plus', 14)}Add field</button>${was.length ? '<p class="hint" style="margin-top:8px">A published field keeps its type, so old records stay readable.</p>' : ''}`)}
+  ${step(4, 'Links to other modules', `Each ${esc(low(d.one) || 'record')} can point to one record in each. That record then lists its ${esc(low(d.many) || 'records')}.`, `${d.links.map((l, i) => `<div class="fr"><b style="padding-left:4px">${esc(linkName(l.to))}</b>${sel(`ld${i}`, `d.links.${i}.del`, [['block', 'Stop it being deleted'], ['clear', 'Clear the link']], l.del, `When the ${linkName(l.to)} is deleted`)}<label class="ck"><input type="checkbox" id="lq${i}" data-k="d.links.${i}.req" ${l.req ? 'checked' : ''}>Needed</label><button class="btn ghost" data-a="rml" data-i="${i}" aria-label="Remove link to ${esc(linkName(l.to))}">${ic('x', 15)}</button><span class="hint full" style="padding-left:4px">If someone deletes the ${esc(low(linkName(l.to)))}: ${l.del === 'block' ? `it is refused while a ${esc(low(d.one) || 'record')} uses it` : `the ${esc(low(d.one) || 'record')} stays, without the link`}.</span></div>`).join('')}${d.links.length < 5 && targets.length ? `<div class="chips">${targets.map((m) => `<button class="chip add" data-a="addl" data-v="${m.id}">${ic('plus', 13)}${esc(m.one)}</button>`).join('')}</div>` : ''}`)}
+  ${step(5, 'Stages', 'Optional. Stages give the module a board and a path on each record.', `${d.stages.map((s, i) => `<div class="fr st"><input id="sn${i}" type="text" maxlength="30" data-k="d.stages.${i}.n" value="${esc(s.n)}" aria-label="Stage ${i + 1} name" ${used(s.n) && live ? 'disabled title="Rename it in Setup › Picklists: records use it"' : ''}>${sel(`sk${i}`, `d.stages.${i}.kind`, [['open', 'Still open'], ['good', 'Ended well'], ['bad', 'Closed']], s.kind, `Stage ${i + 1} means`)}<button class="btn ghost" data-a="rms" data-i="${i}" ${used(s.n) && live ? `disabled title="${used(s.n)} records are here"` : ''} aria-label="Remove stage ${esc(s.n)}">${ic('x', 15)}</button>${sMore(d, s, i)}</div>`).join('')}<button class="btn xs" data-a="adds">${ic('plus', 14)}Add stage</button>`)}
+  ${step(6, 'Who can use it', 'The same grid as every module. You can change it later in ToolBox › Who can do what.', `<div class="tw"><table class="acc"><thead><tr><th>Role</th>${ACT.map((a) => `<th>${a[1]}</th>`).join('')}</tr></thead><tbody>${ROLES.map(([k, l]) => `<tr><td><b>${l}</b></td>${ACT.map(([a, al]) => `<td>${sel(`a-${k}-${a}`, `d.access.${k}.${a}`, SCOPE, d.access[k][a], `${l}: ${al}`, k === 'admin')}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="hint" style="margin-top:12px">Page layouts, rules, picklists, import and the rest are set from the module’s ToolBox, as for every module.</p>`)}
+  ${cfgSteps(d, step)}
+  ${p.length ? `<div class="probs bad"><b>Before you save</b><ul>${p.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+  <div class="foot"><button class="btn" data-s="modules" data-drop="1">Cancel</button><button class="btn pri" data-a="save" ${p.length ? 'disabled' : ''}>${ic('check')}Save as draft</button></div></div>
+  <aside class="card prev"><div class="head"><h3>Preview</h3><span class="sp"></span><div class="seg" role="group" aria-label="Preview">${[['list', 'List'], ['form', 'New'], ['record', 'Record']].map(([k, l]) => `<button data-a="prev" data-v="${k}" aria-pressed="${S.prev === k}">${l}</button>`).join('')}</div></div>
+    <div class="mini"><span>${esc(d.group)}</span><span class="on">${ic(d.ic, 15)}${esc(d.many || 'Your module')}</span></div>${pv}</aside></div>`;
+}
+/* ---------- the module page: what Leads, Deals and Tickets have ---------- */
+function pageList() {
+  const m = pubOf(S.mod), l = S.lv; if (!can(m, 'view')) return `<div class="empty card">${ic('lock', 22)}<b>${esc(me().n)}’s role does not open ${esc(m.many)}.</b><span>It is not in their side menu, search or reports either.</span></div>`;
+  const v = viewNow(m), all = recs(m), rows = rowsOf(m), n = all.filter((r) => !v.t || v.t(r)).filter((r) => (v.set?.conds ?? []).every((c) => hit(m, r, c))).length, ch = changed(m), own = S.saved[m.id] ?? [];
+  const item = (x) => `<button class="it" data-a="view" data-id="${x.id}" aria-current="${x.id === v.id}">${ic(x.set ? 'user' : 'lock', 15)}<span class="t">${esc(x.name)}${x.set ? '<small>Only you</small>' : ''}</span></button>`;
+  return `<div class="ph"><div><h2>${esc(m.many)}</h2><p>${{ own: 'Your own', branch: `Everyone’s in ${me().b}`, all: 'Every branch' }[lvl(m, 'view')]}</p></div><div class="acts">
+    ${boxOf(m).length ? `<span class="rel"><button class="btn" id="tb" data-a="pop" data-v="tool" aria-haspopup="menu" aria-expanded="${S.pop === 'tool'}">${ic('wrench', 16)}ToolBox${ic('down', 14)}</button>${S.pop === 'tool' ? `<div class="pop r" role="menu">${boxOf(m).map(([k, t, u]) => k === 'url' ? `<button class="it" role="menuitem" data-a="say" data-v="In the app this opens ${esc(u)}"><span class="t">${esc(t)}</span>${ic('share', 14)}</button>` : `<button class="it" role="menuitem" data-a="${k === 'settings' ? 'edit' : 'tool'}" data-v="${k}" data-id="${m.id}">${t}</button>`).join('')}</div>` : ''}</span>` : ''}
+    ${can(m, 'export') && m.cfg.export ? `<button class="btn" data-a="say" data-v="In the app this downloads ${rows.length} ${esc(low(m.many))} as a CSV file">${ic('download', 16)}Export</button>` : ''}
+    ${canMake(m) ? `<button class="btn pri" data-a="add">${ic('plus')}New ${esc(low(m.one))}</button>` : ''}</div></div>
+  <div class="vb">${!m.cfg.views ? '' : `<span class="rel"><button class="btn vw" id="vw" data-a="pop" data-v="views" aria-haspopup="menu" aria-expanded="${S.pop === 'views'}">${ic('list', 17)}<b>${esc(v.name)}</b><span class="cnt">${n}</span>${ic('down', 15)}</button>${S.pop === 'views' ? `<div class="pop" role="menu"><div class="grp">Standard</div>${stdViews(m).map(item).join('')}${own.length ? `<div class="grp">Yours</div>${own.map(item).join('')}` : ''}<hr><button class="it" data-a="dlg" data-v="view">${ic('plus', 15)}<span class="t">Create view</span></button><button class="it" data-a="say" data-v="Opens Manage views, as in every module">${ic('layout', 15)}<span class="t">Manage views</span></button></div>` : ''}</span>`}
+    <span class="sp"></span>${modesOf(m).length > 1 ? `<div class="tbx">${modesOf(m).map(([k, t]) => `<button data-a="mode" data-v="${k}" ${l.mode === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</div>` : ''}
+    ${!m.cfg.filter ? '' : `<button class="btn ${l.conds.length ? 'on' : ''}" data-a="filt" aria-expanded="${l.filt}">${ic('filter', 16)}Filter${l.conds.length ? ` (${l.conds.length})` : ''}</button>`}
+    <span class="rel"><button class="btn sq" id="mo" data-a="pop" data-v="more" aria-label="View options" aria-expanded="${S.pop === 'more'}">${ic('more')}</button>${S.pop === 'more' ? `<div class="pop r" role="menu">${m.cfg.views ? `<button class="it" data-a="dlg" data-v="view">${ic('plus', 15)}<span class="t">Save as new view</span></button>` : ''}<button class="it" data-a="dlg" data-v="cols">${ic('cols', 15)}<span class="t">Choose columns</span></button>${m.cfg.views ? `<button class="it" data-a="say" data-v="This view now opens first for you">${ic('star', 15)}<span class="t">Make it my default</span></button>` : ''}${v.set ? `<button class="it" data-a="delview">${ic('trash', 15)}<span class="t">Delete this view</span></button>` : ''}</div>` : ''}</span></div>
+  ${!m.cfg.views ? '' : `<p class="vi"><span>${ic(v.set ? 'user' : 'lock', 13)}${v.set ? 'Your view' : 'Standard view'}</span><span>${ic('layout', 13)}All layouts</span><span>${ic('eye', 13)}${{ page: `${esc(m.many)} page`, table: 'Table', board: 'Board' }[l.mode]}</span><span>${esc(v.d ?? 'Saved by you')}</span></p>`}
+  ${ch ? `<div class="chg"><span>You changed this view. The changes stay while you are in ${esc(m.many)}.</span><button class="btn xs" data-a="view" data-id="${v.id}">Put back</button>${m.cfg.views ? '<button class="btn xs" data-a="dlg" data-v="view">Save as new view</button>' : ''}</div>` : ''}
+  ${l.filt && m.cfg.filter ? `<div class="card flt">${l.conds.length ? l.conds.map((c, i) => { const col = COLS(m).find((x) => x.k === c.f) ?? COLS(m)[0]; return `<div class="cnd">${sel(`c${i}f`, `lv.conds.${i}.f`, COLS(m).map((x) => [x.k, x.l]), c.f, 'Field')}${sel(`c${i}o`, `lv.conds.${i}.op`, OPS(col.t), c.op, 'Condition')}${['empty', 'yes', 'no'].includes(c.op) ? '<span></span>' : col.t === 'pick' ? sel(`c${i}v`, `lv.conds.${i}.v`, [['', 'Choose…'], ...col.o.map((o) => [o, o])], c.v, 'Value') : `<input id="c${i}v" type="${isNum(col.t) ? 'number' : col.t === 'date' ? 'date' : 'text'}" data-k="lv.conds.${i}.v" value="${esc(c.v)}" aria-label="Value">`}<button class="btn sq ghost" data-a="rmc" data-i="${i}" aria-label="Remove condition">${ic('x', 15)}</button></div>`; }).join('') : `<p class="hint">No conditions: every ${esc(low(m.one))} you can open shows.</p>`}<div class="acts2"><button class="btn xs" data-a="addc">${ic('plus', 14)}Add condition</button><span class="sp"></span><button class="btn xs" data-a="filt">Done</button></div></div>` : ''}
+  ${listBody(m, rows, all)}`;
+}
+function listBody(m, rows, all) {
+  const l = S.lv, mon = monOf(m), open = m.stages.filter((s) => s.kind === 'open').map((s) => s.n), sum = (x) => show(mon, x.reduce((a, r) => a + (+r.v[mon.k] || 0), 0));
+  const none = `<div class="empty card">${crest(m)}<b>${all.length ? 'Nothing matches.' : `No ${esc(low(m.many))} yet.`}</b>${all.length ? '<button class="btn xs" data-a="clear">Clear filters</button>' : canMake(m) ? `<span>Add the first one, or bring them in from a file in Setup › Import.</span><button class="btn pri" data-a="add">${ic('plus')}New ${esc(low(m.one))}</button>` : ''}</div>`;
+  if (l.mode === 'table') return rows.length ? bulk(m) + table(m, rows, true) : none;
+  if (l.mode === 'board') return rows.length ? board(m, rows, mon, sum) : none;
+  return `${!m.cfg.figs ? '' : `<div class="hf">${mon ? `<span><b>${sum(rows)}</b> ${esc(low(mon.l))}</span>` : ''}<span><b>${rows.length}</b> ${esc(low(rows.length === 1 ? m.one : m.many))}</span>${open.length ? `<span><b>${rows.filter((r) => open.includes(r.stage)).length}</b> still open</span>` : ''}<span><b>${rows.filter((r) => / Dec 2026$/.test(r.on)).length}</b> added this month</span>${rows.some((r) => stuck(m, r)) ? `<span class="stk"><b>${rows.filter((r) => stuck(m, r)).length}</b> stuck</span>` : ''}</div>`}
+  <div class="libbar"><label class="qs l"><span class="sr">Search</span>${ic('search', 15)}<input type="search" id="q" data-k="lv.q" value="${esc(l.q)}" placeholder="Search ${esc(low(m.many))}"></label>${!hasOwner(m) ? '' : sel('fo', 'lv.own', [['', 'Any owner'], ...[...new Set(all.map((r) => r.owner))].map((o) => [o, o])], l.own, 'Owner')}${m.stages.length ? sel('fs', 'lv.stg', [['', 'Any stage'], ...m.stages.map((s) => [s.n, s.n])], l.stg, 'Stage') : ''}<span class="sp"></span>${m.stages.length && m.cfg.modes.board ? `<div class="tbx">${[['board', 'Board', 'cols'], ['list', 'List', 'list']].map(([k, t, i]) => `<button data-a="lay" data-v="${k}" ${l.lay === k ? 'aria-current="page"' : ''}>${ic(i, 15)}${t}</button>`).join('')}</div>` : ''}</div>
+  ${!rows.length ? none : m.stages.length && m.cfg.modes.board && l.lay === 'board' ? `<p class="hint drag">Drag a card to another stage. On a phone or with the keyboard, open the ${esc(low(m.one))} to move it.</p>${board(m, rows, mon, sum)}` : table(m, rows, true)}`;
+}
+const board = (m, rows, mon, sum) => `<div class="board">${m.stages.map((s) => { const x = rows.filter((r) => r.stage === s.n); return `<div class="lc" data-drop="${esc(s.n)}" style="--c:${sc(s)}"><div class="lh"><small><i></i>${esc(s.n)}</small><b>${mon ? sum(x) : x.length}</b><span>${x.length} ${esc(low(x.length === 1 ? m.one : m.many))}</span></div>${x.map((r) => `<button class="bc" draggable="${may(m, r, 'edit')}" data-a="open" data-id="${r.id}"><b>${esc(r.name)}</b><span>${esc(Object.values(r.links).find(Boolean) ?? '')}</span>${mon ? `<strong>${show(mon, r.v[mon.k])}</strong>` : ''}<span class="bft">${r.wait ? `<em>${ic('lock', 12)}Waiting for approval</em>` : stuck(m, r) ? `<em>${stuck(m, r)} days here</em>` : esc(r.on)}${hasOwner(m) ? `<i class="av xs">${r.owner.split(' ').map((w) => w[0]).join('').toUpperCase()}</i>` : ''}</span></button>`).join('')}</div>`; }).join('')}</div>`;
+const bulk = (m) => S.lv.sel.length ? `<div class="chg blk"><span><b>${S.lv.sel.length} selected</b></span>${can(m, 'edit') ? `${hasOwner(m) ? `<select id="bo" data-bulk="owner" aria-label="Change owner"><option value="">Change owner…</option>${PEOPLE.map((p) => `<option>${p[0]}</option>`).join('')}</select>` : ''}${m.stages.length ? `<select id="bs" data-bulk="stage" aria-label="Change stage"><option value="">Change stage…</option>${m.stages.map((s) => `<option>${esc(s.n)}</option>`).join('')}</select>` : ''}` : ''}${can(m, 'export') && m.cfg.export ? '<button class="btn xs" data-a="say" data-v="In the app this downloads the selected records">Export</button>' : ''}${can(m, 'del') ? '<button class="btn xs danger" data-a="dlg" data-v="bulkdel">Delete</button>' : ''}<button class="btn xs ghost" data-a="unsel">Clear</button></div>` : '';
+function table(m, rows, live) {
+  const cs = COLS(m).filter((c) => live && S.lv.cols ? S.lv.cols.includes(c.k) : c.on), so = S.lv.sort;
+  return `<div class="tw"><table class="${live ? 'stack' : ''}"><thead><tr>${live && m.cfg.bulk ? `<th class="ckc"><input type="checkbox" id="ca" data-sel="all" aria-label="Select all" ${rows.length && rows.every((r) => S.lv.sel.includes(r.id)) ? 'checked' : ''}></th>` : ''}${cs.map((c) => `<th class="${isNum(c.t) ? 'num' : ''}">${live ? `<button class="sorth" data-a="sort" data-v="${c.k}">${esc(c.l)}${so?.k === c.k ? ic(so.d > 0 ? 'up' : 'down', 13) : ''}</button>` : esc(c.l)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${live && m.cfg.bulk ? `<td class="ckc"><input type="checkbox" id="s-${r.id}" data-sel="${r.id}" aria-label="Select ${esc(r.name)}" ${S.lv.sel.includes(r.id) ? 'checked' : ''}></td>` : ''}${cs.map((c) => `<td class="${isNum(c.t) ? 'num' : ''}">${c.k === 'name' ? live ? `<button class="nname" data-a="open" data-id="${r.id}">${esc(r.name)}</button>` : `<b>${esc(r.name)}</b>` : cell(m, c, r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- the form: a full page, for new and edit ---------- */
+function inputs(m, v, off, lay) {
+  const a = off ? 'disabled' : '', vis = m.fields.filter((f) => f.l.trim() && !lay?.off.includes(f.k));
+  const box = (f) => { const a = off || (f.lock && v?.id) ? 'disabled' : '', id = 'r-' + f.k, k = `fo.v.${f.k}`, x = v?.v?.[f.k] ?? ''; return f.t === 'pick' ? `<select id="${id}" data-k="${k}" ${a}>${[['', 'Choose…'], ...f.o.map((o) => [o, o])].map(([p, l]) => opt(p, l, x)).join('')}</select>` : f.t === 'yes' ? `<label class="yn"><input type="checkbox" id="${id}" data-k="${k}" ${x ? 'checked' : ''} ${a}> Yes</label>` : f.t === 'long' ? `<textarea id="${id}" data-k="${k}" ${a}>${esc(x)}</textarea>` : `<input id="${id}" type="${f.t === 'date' ? 'date' : isNum(f.t) ? 'number' : 'text'}" data-k="${k}" value="${esc(x)}" ${a}>`; };
+  const er = (k) => v?.tried && v.bad[k] ? `<span class="err">${esc(v.bad[k])}</span>` : '', st = (x) => (x ? ' *' : '');
+  const fl = (f) => `<div class="f">${f.t === 'yes' ? `<span class="fl">${esc(f.l)}</span>` : `<label class="fl" for="r-${f.k}">${esc(f.l)}${f.t === 'money' ? ' (₹)' : ''}${st(f.req)}${f.lock && v?.id ? ' <small>locked</small>' : ''}</label>`}${box(f)}${er(f.k)}</div>`, sp = m.cfg.split, secs = secsOf(m, lay), tab = secs.includes(S.ft) ? S.ft : 'Basics', main = vis.filter((f) => sp === 'one' || secOf(f) === 'Basics');
+  const basics = `<div class="g2">${m.name === 'text' ? `<div class="f"><label class="fl" for="r-name">${esc(m.nameL || 'Name')} *</label><input id="r-name" type="text" data-k="fo.name" value="${esc(v?.name ?? '')}" ${a}>${er('name')}</div>` : `<div class="f"><label class="fl" for="r-num">${esc(m.nameL)}</label><input id="r-num" type="text" value="${v?.id ? esc(v.name) : 'Given when you save'}" disabled></div>`}
+  ${m.links.map((l) => `<div class="f"><label class="fl" for="r-l-${l.to}">${esc(linkName(l.to))}${st(l.req)}</label><select id="r-l-${l.to}" data-k="fo.links.${l.to}" ${a}>${[['', `Choose a ${low(linkName(l.to))}`], ...linkable(l.to).map((n) => [n, n])].map(([p, t]) => opt(p, t, v?.links?.[l.to] ?? '')).join('')}</select>${er('l-' + l.to)}</div>`).join('')}
+  ${main.map(fl).join('')}
+  ${m.stages.length ? `<div class="f"><label class="fl" for="r-st">Stage</label><select id="r-st" data-k="fo.stage" ${a}>${m.stages.map((s) => opt(s.n, s.n, v?.stage ?? m.stages[0].n)).join('')}</select>${er('stage')}</div>` : ''}
+  ${!hasOwner(m) ? '' : `<div class="f"><label class="fl" for="r-ow">Owner</label><select id="r-ow" data-k="fo.owner" ${a}>${[...new Set([...(m.cfg.own === 'team' ? [queue(m)] : []), me().n, ...PEOPLE.map((p) => p[0])])].map((p) => opt(p, p, v?.owner ?? me().n)).join('')}</select></div>`}
+  ${!m.cfg.next ? '' : `<div class="f"><label class="fl" for="r-nx">Next step</label><input id="r-nx" type="text" data-k="fo.next" value="${esc(v?.next ?? '')}" placeholder="What happens next, and who does it?" ${a}></div>`}</div>`;
+  if (secs.length < 2) return basics; const part = (s) => s === 'Basics' ? basics : `<div class="g2">${vis.filter((f) => secOf(f) === s).map(fl).join('')}</div>`;
+  return sp === 'tabs' ? `<div class="tbx">${secs.map((s) => `<button data-a="ft" data-v="${esc(s)}" ${s === tab ? 'aria-current="page"' : ''}>${esc(s)}</button>`).join('')}</div>${part(tab)}` : secs.map((s) => `<h4 class="fs">${esc(s)}</h4>${part(s)}`).join('');
+}
+const secOf = (f) => (f.sec ?? '').trim() || 'Basics', secsOf = (m, lay) => m.cfg.split === 'one' ? ['Basics'] : [...new Set(['Basics', ...m.fields.filter((f) => f.l.trim() && !lay?.off.includes(f.k)).map(secOf)])];
+function pageForm() {
+  const f = S.fo, m = pubOf(f.mod), lay = layOf(m, f.lay), mon = monOf(m), link = Object.values(f.links).find(Boolean), as = rulesOf(m, 'assign')[0], s = m.stages.find((x) => x.n === f.stage), bad = f.tried ? Object.values(f.bad) : [];
+  const num = f.id ? f.name : m.name === 'num' ? numb(m, nextNum(m)) : f.name || `New ${low(m.one)}`;
+  return `${f.id ? back('record', f.name) : back('list', m.many)}<div class="fcols"><div class="card fcard"><div class="fhd"><h2>${f.id ? `Edit ${esc(low(m.one))}` : `New ${esc(low(m.one))}`}</h2><p>Layout: ${esc(lay.name)}${f.rt ? ` · ${esc(f.rt)}` : ''}</p></div>
+    <div class="fbd">${secsOf(m, lay).length < 2 ? '<h4>Basics</h4>' : ''}${inputs(m, f, false, lay)}</div>
+    ${f.id || !m.cfg.docs ? '' : `<div class="fbd"><h4>Files</h4><button class="dz" data-a="ffile">${ic('file', 16)}Add an agreement, scan or form</button>${f.files.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>`}
+    ${bad.length ? `<div class="fbd"><div class="probs bad"><b>${bad.length === 1 ? 'One thing' : `${bad.length} things`} to fix before saving</b></div></div>` : ''}
+    <div class="fft"><button class="btn" data-s="${f.id ? 'record' : 'list'}">Cancel</button><button class="btn pri" data-a="saver">${f.id ? 'Save changes' : `Create ${esc(low(m.one))}`}</button></div></div>
+  <aside class="card fside"><h4>${m.stages.length ? 'On the board' : 'In the list'}</h4><div class="lc" style="--c:${s ? sc(s) : m.c}"><div class="lh"><small><i></i>${esc(f.stage || m.many)}</small></div><div class="bc"><b>${esc(num)}</b><span>${esc(link ?? 'Nobody chosen yet')}</span>${mon ? `<strong>${show(mon, f.v[mon.k] || 0)}</strong>` : ''}<span class="bft">${TODAY}${hasOwner(m) ? `<i class="av xs">${(as && !f.id ? as.v : f.owner).split(' ').map((w) => w[0]).join('').toUpperCase()}</i>` : ''}</span></div></div>
+    <h4>When you save</h4><ul class="wh">${hasOwner(m) ? `<li>${ic('user', 15)}${esc(as && !f.id ? `Goes to ${as.v}, by your assignment rule` : `Owned by ${f.owner}`)}</li>` : ''}${link ? `<li>${ic('share', 15)}Shows on ${esc(link)}’s page</li>` : ''}${rulesOf(m, 'dup').map((r) => `<li>${ic('copy', 15)}${esc(ruleText(m, r))}</li>`).join('')}<li>${ic('list', 15)}Kept in History, with who and when</li></ul></aside></div>`;
+}
+const starts = (m) => Object.fromEntries(m.fields.filter((f) => f.def).map((f) => [f.k, f.t === 'yes' ? true : f.def === 'today' ? '2026-12-23' : f.def]));
+const nextNum = (m) => (S.data[m.id] ?? []).reduce((z, y) => Math.max(z, +(y.name.match(/\d+$/)?.[0] ?? 0)), 0) + 1;
+function begin(m, contact) {
+  S.fo = { mod: m.id, id: '', name: '', links: contact ? { contacts: contact } : {}, v: starts(m), stage: m.stages[0]?.n ?? '', owner: giveTo(m), next: '', files: [], lay: layOf(m).name, rt: '', bad: {}, tried: false };
+  if (m.layouts.length > 1 || m.rtypes.length) { S.pick = m.id; render(); $('shut')?.focus(); } else openForm();
+}
+
+/* ---------- the record page ---------- */
+function pageRecord() {
+  const m = pubOf(S.mod), all = recs(m), i = all.findIndex((x) => x.id === S.rec), r = all[i]; if (!r) return pageList();
+  const ed = may(m, r, 'edit'), lay = layOf(m, r.lay), st = m.stages.find((s) => s.n === r.stage), op = m.stages.filter((s) => s.kind === 'open'), end = m.stages.filter((s) => s.kind !== 'open'), at = op.findIndex((s) => s.n === r.stage), L = m.links.map((l) => [l, r.links[l.to]]).filter((x) => x[1]);
+  const stage = m.stages.length ? `<div class="card pathc">${st?.kind === 'open' || !st ? `<div class="path" role="group" aria-label="Stage">${op.map((s, n) => `<button class="${n === at ? 'now' : n < at ? 'done' : ''} ${n ? '' : 'first'}" style="--c:${m.c}" data-a="stage" data-v="${esc(s.n)}" ${ed ? '' : 'disabled'} ${n === at ? 'aria-current="step"' : ''}>${n < at ? ic('check', 13) : ''}${esc(s.n)}</button>`).join('')}</div>${ed ? end.filter((s) => s.who !== 'mgr' || isMgr()).map((s) => `<button class="btn ${s.kind}" data-a="stage" data-v="${esc(s.n)}">${ic(s.kind === 'good' ? 'check' : 'x', 15)}${esc(s.n)}</button>`).join('') : ''}` : `<div class="outc ${st.kind}">${ic(st.kind === 'good' ? 'check' : 'x', 16)}<b>${esc(st.n)}</b><span>since ${esc(r.hist.find((h) => h.t.includes(st.n))?.on ?? r.on)}</span><span class="sp"></span>${ed ? end.filter((s) => s.n !== st.n && (m.cfg.back || m.stages.indexOf(s) > m.stages.indexOf(st))).map((s) => `<button class="btn xs" data-a="stage" data-v="${esc(s.n)}">${esc(s.n)}</button>`).join('') + (op.length && m.cfg.back ? `<button class="btn xs" data-a="stage" data-v="${esc(op[op.length - 1].n)}">Reopen</button>` : '') : ''}</div>`}</div>` : '';
+  const wait = r.wait ? `<div class="chg"><span><b>Waiting for approval</b> to move to ${esc(r.wait)}.</span>${isMgr() ? '<button class="btn xs" data-a="appr" data-v="no">Reject</button><button class="btn xs pri" data-a="appr" data-v="yes">Approve</button>' : ''}</div>` : '';
+  const figs = m.cfg.top.length ? m.fields.filter((f) => m.cfg.top.includes(f.k)) : m.fields.filter((f) => (isNum(f.t) || f.t === 'date') && (r.v[f.k] ?? '') !== '').slice(0, 3), days = Math.max(0, Math.round((new Date(TODAY) - new Date(r.on)) / 864e5));
+  const C = {
+    figures: () => `<div class="card figs">${figs.map((f) => `<div><b>${show(f, r.v[f.k])}</b><small>${esc(f.l)}</small></div>`).join('')}<div><b>${days} ${days === 1 ? 'day' : 'days'}</b><small>Since it was added</small></div></div>`,
+    next: () => box('Next step', S.nxt !== null ? `<div class="row"><input id="nx" type="text" data-k="nxt" value="${esc(S.nxt)}" aria-label="Next step"><button class="btn pri" data-a="nxs">Save</button></div>` : `${r.next ? `<div class="nx">${ic('flag', 16)}${esc(r.next)}</div>` : '<p class="hint">No next step yet.</p>'}${ed ? `<button class="btn" data-a="nxe" style="margin-top:10px">${ic('edit', 15)}${r.next ? 'Change next step' : 'Add next step'}</button>` : ''}`),
+    linked: () => L.map(([l, n]) => box(linkName(l.to), `<div class="lk"><span class="av">${n.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span><span><b>${esc(n)}</b><small>${esc(linkName(l.to))}</small></span><button class="btn xs" ${l.to === 'contacts' ? `data-a="contact" data-v="${esc(n)}"` : `data-a="say" data-v="Opens the ${esc(low(linkName(l.to)))} page"`}>Open</button></div>`)).join('') + S.pub.filter((q) => !q.built && !q.hidden && can(q, 'view') && q.links.some((l) => l.to === m.id)).map((q) => related(q, m.id, r.name)).join(''),
+    history: () => box('History', histo(r), `${r.hist.length} ${r.hist.length === 1 ? 'event' : 'events'}`),
+    details: () => box('Details', details(m, r, lay)),
+    tasks: () => box('Tasks and activity', `${r.tasks.map((t, n) => `<label class="tk"><input type="checkbox" id="tk${n}" data-task="${n}" ${t.done ? 'checked' : ''} ${ed ? '' : 'disabled'}><span class="${t.done ? 'dn' : ''}">${esc(t.t)}<small>Due ${t.due}</small></span></label>`).join('') || '<p class="hint">Nothing to do yet.</p>'}${ed ? `<div class="row"><input id="tkn" type="text" data-k="task" value="${esc(S.task)}" placeholder="Add a task" aria-label="Add a task"><button class="btn" data-a="task" ${S.task.trim() ? '' : 'disabled'}>Add</button></div><div class="chips" style="margin-top:8px">${['Log a call', 'Log a meeting', 'Log an email'].map((x) => `<button class="chip" data-a="log" data-v="${x.replace(/^Log an? /, '')}">${x}</button>`).join('')}</div>` : ''}`),
+    notes: () => box('Notes', `<textarea id="note" data-k="note" placeholder="Add a note… type @ to mention someone" aria-label="Add a note">${esc(S.note)}</textarea>${/@\w*$/.test(S.note) ? `<div class="chips" style="margin-top:6px">${PEOPLE.filter((p) => p[0].toLowerCase().includes(S.note.match(/@(\w*)$/)[1].toLowerCase())).map((p) => `<button class="chip" data-a="ment" data-v="${p[0]}">${p[0]}</button>`).join('')}</div>` : ''}<div class="row end"><button class="btn pri" data-a="note" ${S.note.trim() ? '' : 'disabled'}>Add note</button></div>${r.notes.map((n) => `<div class="nt">${esc(n.t).replace(/@([A-Z]\w+ [A-Z]\w+)/g, '<b class="mt">@$1</b>')}<small>${esc(n.by)}, ${n.on}</small></div>`).join('') || '<p class="hint">No notes yet.</p>'}`, r.notes.length),
+    docs: () => box('Documents', `${ed ? `<button class="dz" data-a="file">${ic('file', 16)}Drop files here, or choose files</button>` : ''}${r.files.map((x) => `<div class="lk"><span class="muted">${ic('file', 17)}</span><span><b>${esc(x)}</b><small>Added by ${esc(r.owner)}</small></span></div>`).join('') || '<p class="hint">No files yet.</p>'}`, `${r.files.length} ${r.files.length === 1 ? 'file' : 'files'}`),
+  };
+  const on = lay.cards.filter((k) => !lay.hid.includes(k) && m.cfg[k] !== false), side = ['linked', 'details', 'tasks'], draw = (f) => on.filter((k) => k !== 'figures' && f(side.includes(k))).map((k) => C[k]()).join('');
+  const nav = (d, l) => { const x = all[i + d]; return x ? `<button class="btn sq" data-a="open" data-id="${x.id}" aria-label="${l}" title="${esc(x.name)}">${ic(d < 0 ? 'left' : 'right', 16)}</button>` : ''; };
+  return `${back('list', m.many)}<section class="card hero" style="--h:${st ? sc(st) : m.c}">${crest(m, true)}<div class="hid"><h2>${esc(r.name)}</h2><p>${stagePill(m, r.stage)}${L[0] ? `<button class="lnk" ${L[0][0].to === 'contacts' ? `data-a="contact" data-v="${esc(L[0][1])}"` : `data-a="say" data-v="Opens the ${esc(low(linkName(L[0][0].to)))} page"`}>${esc(L[0][1])}</button>` : ''}${m.cfg.under.map((k) => m.fields.find((f) => f.k === k)).filter((f) => f && (r.v[f.k] ?? '') !== '').map((f) => `<span>${esc(f.l)}: <b>${show(f, r.v[f.k])}</b></span>`).join('')}${hasOwner(m) || m.cfg.branch ? `<span>${esc([hasOwner(m) && r.owner, m.cfg.branch && r.branch].filter(Boolean).join(', '))}</span>` : ''}${r.rt ? `<span>${esc(r.rt)}</span>` : ''}</p></div><div class="hac">${nav(-1, `Previous ${low(m.one)}`)}${nav(1, `Next ${low(m.one)}`)}${ed && r.owner === queue(m) ? '<button class="btn pri" data-a="take">Take it</button>' : ''}${ed ? `<button class="btn" data-a="editr">${ic('edit', 15)}Edit</button>` : ''}${may(m, r, 'del') ? `<button class="btn red" data-a="dlg" data-v="delr">${ic('trash', 15)}Delete</button>` : ''}</div></section>
+  <div class="tbx" role="group" aria-label="Pages">${[['overview', 'Overview'], ['detail', 'Detail'], ['history', 'History']].map(([k, l]) => `<button data-a="rp" data-v="${k}" ${S.rp === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</div>
+  ${S.rp === 'detail' ? box('Details', details(m, r)) : S.rp === 'history' ? box('History', histo(r)) + box('Field changes', r.chg.map((c) => `<div class="nt">${esc(c.t)}<small>${esc(c.by)}, ${c.on}</small></div>`).join('') || '<p class="hint">Nothing has changed yet.</p>') : `${wait}${stuck(m, r) ? `<div class="chg"><span><b>${stuck(m, r)} days in ${esc(r.stage)}.</b> Your bank expects no more than ${esc(m.cfg.warn)}.</span></div>` : ''}${stage}${on.includes('figures') ? C.figures() : ''}<div class="two"><div>${draw((x) => !x)}</div><div>${draw((x) => x)}</div></div>`}`;
+}
+const box = (t, b, n) => `<section class="card cd"><h3>${esc(t)}${n === undefined ? '' : `<small>${n}</small>`}</h3>${b}</section>`;
+const histo = (r) => `<ol class="hs">${r.hist.map((h) => `<li><b>${esc(h.t)}</b><small>${esc(h.on)}, ${esc(h.by)}</small></li>`).join('')}</ol>`;
+const details = (m, r, lay) => `<dl class="dl">${m.fields.filter((f) => f.l.trim() && !lay?.off.includes(f.k)).map((f) => `<div><dt>${esc(f.l)}</dt><dd>${show(f, r.v[f.k])}</dd></div>`).join('')}${hasOwner(m) ? `<div><dt>Owner</dt><dd>${esc(r.owner)}</dd></div>` : ''}${m.cfg.branch ? `<div><dt>Branch</dt><dd>${esc(r.branch)}</dd></div>` : ''}<div><dt>Created</dt><dd>${esc(r.on ?? TODAY)}</dd></div><div><dt>Page layout</dt><dd>${esc(r.lay ?? 'Default')}</dd></div></dl>`;
+function related(m, to, name) {
+  const l = recs(m).filter((r) => r.links[to] === name), mon = monOf(m);
+  return `<section class="card cd"><h3><span style="color:${m.c}">${ic(m.ic, 18)}</span>${esc(m.many)}<small>${l.length}</small>${canMake(m) ? `<button class="btn xs" data-a="add" data-id="${m.id}" data-to="${to}" data-v="${esc(name)}">${ic('plus', 14)}New</button>` : ''}</h3>${l.map((r) => `<button class="lk" data-a="open" data-m="${m.id}" data-id="${r.id}"><span><b>${esc(r.name)}</b>${mon ? `<small>${esc(mon.l)} ${show(mon, r.v[mon.k])}</small>` : ''}</span>${stagePill(m, r.stage)}</button>`).join('') || `<p class="hint">None that you can open.</p>`}</section>`;
+}
+function pageContact() {
+  const c = S.contact, rel = S.pub.filter((m) => !m.built && !m.hidden && m.links.some((l) => l.to === 'contacts') && can(m, 'view'));
+  return `<section class="card hero" style="--h:${COLORS[4]}"><span class="av big">${c.split(' ').map((x) => x[0]).join('')}</span><div class="hid"><h2>${esc(c)}</h2><p><span>Contact, Pune Baner</span></p></div><label class="hint">Show ${sel('cc', 'contact', CONTACTS.map((x) => [x, x]), c, 'Contact')}</label></section>
+  <div class="two"><div>${rel.map((m) => related(m, 'contacts', c)).join('') || `<div class="empty card"><b>No linked modules for ${esc(me().n)}.</b><span>Their role does not open any module linked to contacts.</span></div>`}</div>
+  <div>${box('Details', '<dl class="dl"><div><dt>Phone</dt><dd>98••• ••210</dd></div><div><dt>Segment</dt><dd>Salaried</dd></div><div><dt>City</dt><dd>Pune</dd></div><div><dt>Customer since</dt><dd>2019</dd></div></dl>')}<p class="hint">Each module that links to contacts brings its own list here, next to Deals and Tickets. Move or hide it in Customise page layout.</p></div></div>`;
+}
+
+/* ---------- the ToolBox pages in Setup, for any module ---------- */
+function pageTools() {
+  if (!isAdmin()) return pageModules();
+  const T = S.tool, own = S.mods.filter((m) => !m.built), m = modOf(T.mod) ?? own[0]; if (!m) return `<div class="empty card"><b>Make a module first.</b></div>`;
+  T.mod = m.id; const F = m.fields.filter((f) => f.l.trim());
+  const chips = `<div class="mch">${S.mods.map((x) => `<button class="chip" aria-pressed="${x.id === m.id}" data-a="${x.built ? 'say' : 'tmod'}" data-id="${x.id}" data-v="${esc(x.many)} works as it does today"><span style="color:${x.c};display:inline-flex">${ic(x.ic, 14)}</span>${esc(x.many)}</button>`).join('')}</div>`;
+  const hd = (t, p, a = '') => `<div class="ph"><div>${pubOf(m.id) ? `<button class="back" data-a="nav" data-id="${m.id}">${ic('left', 15)}${esc(m.many)}</button>` : ''}<h2>${t}</h2><p>${p}</p></div><div class="acts">${a}</div></div>${bar()}`;
+  const mvb = (a, i, n, l) => `<button class="btn ghost sq xs" data-a="${a}" data-i="${i}" data-v="-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(l)} up">${ic('up', 14)}</button><button class="btn ghost sq xs" data-a="${a}" data-i="${i}" data-v="1" ${i < n - 1 ? '' : 'disabled'} aria-label="Move ${esc(l)} down">${ic('down', 14)}</button>`;
+  if (T.page === 'layouts') {
+    const L = m.layouts.find((l) => l.id === T.lay);
+    if (L) return `${hd(`${esc(m.many)}: ${esc(L.name)}`, 'What shows on the form and on the record page. In the app this is today’s layout editor, with drag, tabs, rules and role choices.', '<button class="btn" data-a="tlay" data-v="">All layouts</button>')}<div class="two eq"><div>${box('Form fields', F.map((f, i) => `<div class="tr"><label class="ck"><input type="checkbox" id="lf${i}" data-loff="${f.k}" ${L.off.includes(f.k) ? '' : 'checked'} ${f.req ? 'disabled' : ''}>${esc(f.l)}${f.req ? ' <small>needed</small>' : ''}</label>${mvb('mvf', i, F.length, f.l)}</div>`).join('') || '<p class="hint">No fields yet.</p>')}</div><div>${box('Record page cards', L.cards.map((k, i) => { const n = CARDS.find((c) => c[0] === k)[1]; return `<div class="tr"><label class="ck"><input type="checkbox" id="lc${i}" data-lhid="${k}" ${L.hid.includes(k) || m.cfg[k] === false ? '' : 'checked'} ${m.cfg[k] === false ? 'disabled' : ''}>${n}${m.cfg[k] === false ? ' <small>off in Module settings</small>' : ''}</label>${mvb('mvc', i, L.cards.length, n)}</div>`; }).join(''))}</div></div>`;
+    return `${hd('Customise page layout', `Each layout is a set of pages (New/Edit, Detail and more) for ${esc(low(m.many))}. With one layout, New opens the form straight away. With more, people pick one first.`, `<button class="btn pri" data-a="dlg" data-v="layout">${ic('plus')}New layout</button>`)}<div class="lgs">${m.layouts.map((l) => `<div class="card lgc"><p>${l.def ? '<span class="pill" style="--c:#1d9a5b"><i></i>default</span>' : '<span class="pill"><i></i>General</span>'}</p><h3>${esc(l.name)}</h3><p class="hint">${esc(l.desc)}</p><dl><dt>Pages</dt><dd>New/Edit, Detail, History</dd><dt>For</dt><dd>every role</dd><dt>Used by</dt><dd>${(S.data[m.id] ?? []).filter((r) => r.lay === l.name).length} records</dd></dl><div class="acts2"><button class="btn xs" data-a="tlay" data-v="${l.id}">Open</button>${l.def ? '' : `<button class="btn xs" data-a="ldef" data-v="${l.id}">Make default</button><button class="btn xs ghost" data-a="ldel" data-v="${l.id}">Delete</button>`}</div></div>`).join('')}</div>`;
+  }
+  if (T.page === 'fields') {
+    const K = { text: 'Text', long: 'Long text', number: 'Number', money: 'Currency', date: 'Date', pick: 'Picklist', yes: 'Checkbox' }, key = (l) => l.trim().toLowerCase().replace(/[^a-z0-9]+(\w)/g, (_, c) => c.toUpperCase()).replace(/[^a-zA-Z0-9]/g, '');
+    const std = [[m.nameL || 'Name', 'name', m.name === 'num' ? 'Auto number' : 'Text'], ...m.links.map((l) => [linkName(l.to), key(linkName(l.to)) + 'Id', 'Lookup']), ...(m.stages.length ? [['Stage', 'stage', 'Picklist']] : []), ...(hasOwner(m) ? [['Owner', 'ownerId', 'Lookup']] : []), ...(m.cfg.next ? [['Next step', 'nextStep', 'Text']] : []), ['Created', 'createdAt', 'Date']];
+    return `${hd('Fields', 'What each module is made of. Every module gets the same field types.')}${chips}<div class="tbx">${[['fields', `Fields (${std.length + F.length})`], ['types', `Record types (${m.rtypes.length})`]].map(([k, l]) => `<button data-a="ttab" data-v="${k}" ${T.tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</div>
+    ${T.tab === 'types' ? box('Record types', `${m.rtypes.map((t, i) => `<div class="tr"><b>${esc(t)}</b><button class="btn ghost sq xs" data-a="rmt" data-i="${i}" aria-label="Remove ${esc(t)}">${ic('x', 14)}</button></div>`).join('') || `<p class="hint">None yet. For example Staff locker and Customer locker, each with its own values, rules and numbers.</p>`}<div class="row"><input id="val" type="text" data-k="val" value="${esc(S.val)}" placeholder="Add a record type" aria-label="Add a record type"><button class="btn" data-a="addt" ${S.val.trim() ? '' : 'disabled'}>Add</button></div>`) : `<div class="tw"><table><thead><tr><th>Field</th><th>Key</th><th>Kind</th><th>Needed</th><th></th></tr></thead><tbody>${std.map(([l, k, t]) => `<tr><td><b>${esc(l)}</b> <span class="muted">${ic('lock', 12)}</span></td><td><code>${k}</code></td><td>${t}</td><td>${m.links.find((x) => linkName(x.to) === l)?.req ? 'Yes' : ''}</td><td></td></tr>`).join('')}${m.fields.map((f, i) => `<tr><td><b>${esc(f.l)}</b></td><td><code>${key(f.l)}</code></td><td>${K[f.t]}</td><td>${f.req ? 'Yes' : ''}</td><td class="num"><button class="btn ghost sq xs" data-a="fdlg" data-i="${i}" aria-label="Edit ${esc(f.l)}">${ic('edit', 14)}</button></td></tr>`).join('')}</tbody></table></div><button class="btn" style="margin-top:10px" data-a="fdlg" data-i="-1">${ic('plus', 15)}New field</button><p class="hint" style="margin-top:8px">In the app you also get formula, roll-up, multi-select, lookup and auto number, per-role access, and shared picklists, as today.</p>`}`;
+  }
+  if (T.page === 'picklists') {
+    const lists = own.flatMap((x) => [...(x.stages.length ? [[x, 'stages', 'Stage', x.stages.length]] : []), ...x.fields.filter((f) => f.t === 'pick').map((f) => [x, f.k, f.l, f.o.length])]);
+    const cur = lists.find((l) => l[0].id === m.id && l[1] === T.pl) ?? lists.find((l) => l[0].id === m.id) ?? lists[0], x = cur?.[0], stg = cur?.[1] === 'stages', vals = !cur ? [] : stg ? x.stages.map((s) => s.n) : x.fields.find((f) => f.k === cur[1]).o; if (cur) { T.pl = cur[1]; T.mod = x.id; }
+    return `${hd('Picklists & stages', 'Every list of choices in one place. Your own modules’ lists sit with Lead status, Deal stage and the rest.')}<div class="pls"><div class="card pll">${lists.map((l) => `<button class="it" data-a="tpl2" data-id="${l[0].id}" data-v="${l[1]}" aria-current="${l === cur}"><span class="t">${esc(l[0].one)} ${esc(low(l[2]))}<small>${esc(l[0].many)}</small></span><span class="n">${l[3]}</span></button>`).join('')}${[['Lead status', 'Leads', 5], ['Deal stage', 'Deals', 5], ['Ticket category', 'Tickets', 8]].map(([a, b, n]) => `<button class="it" data-a="say" data-v="${a} works as it does today"><span class="t">${a}<small>${b}</small></span><span class="n">${n}</span></button>`).join('')}</div>${cur ? box(`${x.one} ${low(cur[2])}`, `${vals.map((v, i) => { const used = (S.data[x.id] ?? []).filter((r) => (stg ? r.stage : r.v[cur[1]]) === v).length; return `<div class="tr"><b>${esc(v)}</b>${stg ? sel(`pk${i}`, `mods.${S.mods.indexOf(x)}.stages.${i}.kind`, [['open', 'Still open'], ['good', 'Ended well'], ['bad', 'Closed']], x.stages[i].kind, `${v} means`) : ''}<small>${used ? `${used} ${used === 1 ? 'record' : 'records'}` : ''}</small>${mvb('mvv', i, vals.length, v)}<button class="btn ghost sq xs" data-a="rmv" data-i="${i}" ${used || (stg && vals.length < 3) ? 'disabled title="In use"' : ''} aria-label="Remove ${esc(v)}">${ic('x', 14)}</button></div>`; }).join('')}<div class="row"><input id="val" type="text" data-k="val" value="${esc(S.val)}" placeholder="Add a value" aria-label="Add a value"><button class="btn" data-a="addv" ${S.val.trim() && !vals.includes(S.val.trim()) ? '' : 'disabled'}>Add</button></div>`) : ''}</div>`;
+  }
+  if (T.page === 'rules') {
+    const R = m.rules.filter((r) => !T.kind || r.kind === T.kind);
+    return `${hd(`${esc(m.one)} rules`, `Rules for ${esc(low(m.many))} only. They run on every save and move, whoever makes it.`, `<button class="btn pri" data-a="dlg" data-v="rule">${ic('plus')}New rule</button>`)}<div class="mch"><button class="chip" data-a="tkind" data-v="" aria-pressed="${!T.kind}">All rules (${m.rules.length})</button>${Object.entries(KINDS).map(([k, [l, c]]) => `<button class="chip" data-a="tkind" data-v="${k}" aria-pressed="${T.kind === k}"><i class="dt" style="background:${c}"></i>${l} (${m.rules.filter((r) => r.kind === k).length})</button>`).join('')}</div>
+    ${R.map((r) => `<div class="card rl"><span class="pill" style="--c:${KINDS[r.kind][1]}"><i></i>${KINDS[r.kind][0]}</span><div><b>${esc(r.name)}</b><small>${esc(ruleText(m, r))}</small></div><button class="chip" data-a="ron" data-id="${r.id}" aria-pressed="${r.on}">${r.on ? 'On' : 'Off'}</button><button class="btn ghost sq xs" data-a="rdel" data-id="${r.id}" aria-label="Delete ${esc(r.name)}">${ic('trash', 14)}</button></div>`).join('') || `<div class="empty card"><b>No rules here yet</b><span>Rules assign new ${esc(low(m.many))}, catch duplicates, and stop saves or moves that break the bank’s policy.</span></div>`}`;
+  }
+  if (T.page === 'import') {
+    const live = pubOf(m.id), smp = live ? examples(live) : [], cs = live ? COLS(live).filter((c) => !['name', 'on', 'branch'].includes(c.k) || (c.k === 'name' && live.name === 'text')) : [], P = T.step;
+    return `${hd('Import', `Bring ${esc(low(m.many))} in from a spreadsheet. Duplicates and bad rows are caught before anything is saved.`)}<ol class="stp">${['File', 'Match columns', 'Check', 'Import'].map((s, i) => `<li class="${P === i + 1 ? 'on' : P > i + 1 ? 'dn' : ''}"><i>${i + 1}</i>${s}</li>`).join('')}</ol>${chips}
+    ${!live ? `<div class="empty card"><b>Publish ${esc(m.many)} first.</b><span>Then you can bring records in.</span></div>` : P === 1 ? `<button class="card dz big" data-a="step" data-v="2"><b>Drop a CSV file here</b><span>In this design, click to use a sample file with 3 ${esc(low(m.many))}</span></button>` : P === 2 ? `<div class="tw"><table><thead><tr><th>Column in the file</th><th>Goes to</th><th>First value</th></tr></thead><tbody>${cs.map((c) => `<tr><td>${esc(c.l)}</td><td><b>${esc(c.l)}</b></td><td>${cell(live, c, smp[0])}</td></tr>`).join('')}</tbody></table></div><div class="foot"><button class="btn" data-a="step" data-v="1">Back</button><button class="btn pri" data-a="step" data-v="3">Check the rows</button></div>` : P === 3 ? `<div class="probs ok">${ic('check', 16)}3 rows are ready. No duplicates, nothing missing.</div><div class="tw"><table><thead><tr>${cs.map((c) => `<th>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${smp.map((r) => `<tr>${cs.map((c) => `<td>${cell(live, c, r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="foot"><button class="btn" data-a="step" data-v="2">Back</button><button class="btn pri" data-a="doimp">Import 3 ${esc(low(m.many))}</button></div>` : `<div class="empty card">${ic('check', 24)}<b>3 ${esc(low(m.many))} imported.</b><button class="btn" data-a="nav" data-id="${m.id}">Open ${esc(m.many)}</button></div>`}`;
+  }
+  return `${hd('Who can do what', 'What each role may do in every module. Your own modules are rows here, like the others.')}<div class="mch">${ROLES.map(([k, l]) => `<button class="chip" data-a="trole" data-v="${k}" aria-pressed="${T.role === k}">${l}</button>`).join('')}</div><div class="tw"><table class="acc"><thead><tr><th>${ROLES.find((r) => r[0] === T.role)[1]} can</th>${ACT.map((a) => `<th>${a[1]}</th>`).join('')}</tr></thead><tbody>${S.mods.map((x, i) => `<tr class="${x.id === m.id ? 'hl' : ''}"><td><b>${esc(x.many)}</b></td>${ACT.map(([a, l]) => `<td>${x.built ? `<span class="muted">${T.role === 'admin' ? 'All' : T.role === 'manager' ? 'Branch' : T.role === 'viewer' ? (a === 'view' ? 'All' : 'None') : a === 'del' ? 'None' : 'Own'}</span>` : sel(`ac-${x.id}-${a}`, `mods.${i}.access.${T.role}.${a}`, SCOPE, x.access[T.role][a], `${x.many}: ${l}`, T.role === 'admin')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const DEC = [
+  ['Who can make modules?', 'Admins only, in Setup. A new or changed module is a draft first. Staff see it when an admin publishes, and the change can be undone from Setup › History.'],
+  ['What can be done with the modules you already have?', 'Rename, move and hide them on the same page. Contacts and Accounts can be renamed but not hidden, because other modules depend on them. Hiding keeps every record.'],
+  ['How many modules, and how big?', '15 of your own per bank, up to 100 fields and 5 links each. That is roomy for a bank and keeps the free database quick.'],
+  ['How do links work?', 'Each record points to one record in another module, such as a locker to its contact, and one of your modules can link to another. The other record gets a list of them.'],
+  ['What if a linked record is deleted?', 'You choose for each link: refuse the delete, or clear the link and keep the record. A needed link always starts as “refuse”.'],
+  ['Who can open a new module?', 'The same View, Create, Edit, Delete and Export grid as every module. It starts with managers on their branch, officers on their own records, and viewers with nothing.'],
+  ['What happens when a module is deleted?', 'You type its name to confirm. The module and its records stay in the Recycle Bin for 30 days, then go for good. If you may need the records, hide the module instead.'],
+  ['Which ready-made starts?', 'Locker, Collateral and Loan application, or an empty one. They only fill in the form, and everything can be changed.'],
+  ['What can a bank switch off in a module?', 'Everything in the builder’s Features and ToolBox steps. History, audit log, role access and the Recycle Bin always stay on. Switching off hides, and never deletes.'],
+  ['What stays special to the built-in modules?', 'A few screens made for one job: the Deals runway, the Tickets SLA dial, converting a lead, and quote PDFs. Your own modules get the standard page shown here instead.'],
+];
+const SAME = [
+  ['Module page', ['ToolBox', 'Export', 'New button', 'Saved views', 'Page, Table and Board', 'Filter and columns', 'Search, owner and stage', 'Select many and change them', 'Drag between stages']],
+  ['Form and record page', ['Full-page form, new and edit', 'Page layouts and record types', 'Stages, with approval', 'Key figures and next step', 'Tasks, calls and meetings', 'Notes with @mentions', 'Documents', 'History and field changes', 'Linked lists on both sides']],
+  ['Setup', ['A switch for each feature', 'Fields, all types', 'Picklists & stages', 'All five kinds of rule', 'Import with checks', 'Who can do what', 'Branches and teams', 'AutoFlow', 'Draft, publish, undo']],
+  ['Rest of the CRM', ['Search from the top bar', 'Reports and report builder', 'Dashboard cards', 'Data Studio', 'Approvals page', 'Notifications', 'Activity and Calendar', 'Recycle Bin', 'Audit log']],
+];
+const pageDecisions = () => `<div class="ph"><div><h2>Your decisions</h2><p>What I need from you before building. My recommendation is under each question.</p></div></div>
+  <div class="sech"><h3>What every module of your own gets</h3><p>The same as Leads, Deals and Tickets, from the first version you can use.</p></div><div class="same">${SAME.map(([t, l]) => `<div class="card"><h4>${t}</h4>${l.map((x) => `<span>${ic('check', 14)}${x}</span>`).join('')}</div>`).join('')}</div>
+  <div class="dec">${DEC.map(([q, a], i) => `<div class="card dc"><span class="n">${i + 1}</span><div><h4>${q}</h4><div class="rec">${ic('check', 15)}<span>${a}</span></div></div></div>`).join('')}</div>
+  <div class="sech" style="margin-top:26px"><h3>How I will build it</h3></div><div class="how"><div class="card"><h4>1. One module list</h4><p>Today’s modules move into one shared list that every page reads. Nothing looks different, and I re-test every module. This is what lets a new module get everything.</p></div><div class="card"><h4>2. Builder, pages and ToolBox</h4><p>The module builder, then the module page, form, record page and all six ToolBox pages.</p></div><div class="card"><h4>3. Rest of the CRM</h4><p>Reports, cards, Data Studio, AutoFlow, search, activity, Recycle Bin and audit log. New modules stay switched off for banks until this part is done.</p></div></div>`;
+/* ---------- drawer and dialogs ---------- */
+function over() {
+  if (S.pick) {
+    const m = pubOf(S.pick), f = S.fo;
+    return `<div class="scrim" data-a="shut"></div><div class="drawer slim" role="dialog" aria-modal="true" aria-label="Choose a layout"><header><div><h3>Choose a layout</h3></div><button class="btn sq ghost" id="shut" data-a="shut" aria-label="Close">${ic('x')}</button></header><div class="body"><div class="in"><p class="hint" style="margin-bottom:14px">Pick how this ${esc(low(m.one))} is laid out. It keeps that layout for good. The full form opens next.</p>${m.rtypes.length ? `<div class="f"><label class="fl" for="prt">Record type</label>${sel('prt', 'fo.rt', [['', 'None'], ...m.rtypes.map((t) => [t, t])], f.rt, 'Record type')}</div>` : ''}${m.layouts.map((l) => `<button class="opt lpk" data-a="picked" data-v="${esc(l.name)}">${ic('layout', 18)}<span><b>${esc(l.name)}${l.def ? ' (default)' : ''}</b><small>${esc(l.desc)}</small></span>${ic('right', 16)}</button>`).join('')}</div></div></div>`;
+  }
+  if (S.side && S.fo) { const m = pubOf(S.fo.mod); return `<div class="scrim" data-a="shut"></div><div class="drawer slim" role="dialog" aria-modal="true" aria-label="${S.fo.id ? 'Edit' : 'New'} ${esc(m.one)}"><header><div><h3>${S.fo.id ? `Edit ${esc(S.fo.name)}` : `New ${esc(low(m.one))}`}</h3></div><button class="btn sq ghost" id="shut" data-a="shut" aria-label="Close">${ic('x')}</button></header><div class="body"><div class="in one">${inputs(m, S.fo, false, layOf(m, S.fo.lay))}</div></div><footer><span class="sp"></span><button class="btn" data-a="shut">Cancel</button><button class="btn pri" data-a="saver">${S.fo.id ? 'Save changes' : `Create ${esc(low(m.one))}`}</button></footer></div>`; }
+  const g = S.dlg; if (!g) return ''; let b = ''; const foot = (l, a, ok, c = 'pri', no = 'Cancel') => `<div class="foot"><button class="btn" id="shut" data-a="shut">${no}</button><button class="btn ${c}" data-a="${a}" ${ok ? '' : 'disabled'}>${l}</button></div>`;
+  const txt = (id, k, l, v, ph = '') => `<div class="f"><label class="fl" for="${id}">${l}</label><input id="${id}" type="text" maxlength="40" data-k="dlg.${k}" value="${esc(v ?? '')}" placeholder="${esc(ph)}" autocomplete="off"></div>`, has = (x) => !!(x ?? '').trim();
+  if (g.k === 'publish') b = `<h3>Publish these changes?</h3><p>Everyone gets them straight away.</p><ul>${changes().map((c) => `<li>${esc(c)}</li>`).join('')}</ul>${foot('Publish', 'publish', true, 'pri', 'Not yet')}`;
+  if (g.k === 'ren') b = `<h3>Rename ${esc(pubOf(g.id).many)}</h3><p>The new name shows everywhere: menus, buttons, forms and reports. Links people saved keep working.</p><div class="g2">${txt('g1', 'one', 'One record', g.one)}${txt('g2', 'many', 'Many records', g.many)}</div><div class="f"><label class="fl" for="g3">Side menu group</label>${sel('g3', 'dlg.group', GROUPS.map((x) => [x, x]), g.group, 'Side menu group')}</div>${foot('Save as draft', 'dorename', has(g.one) && has(g.many) && !S.mods.some((m) => m.id !== g.id && [m.one, m.many].some((x) => [g.one, g.many].map((y) => y.trim().toLowerCase()).includes(x.toLowerCase()))))}`;
+  if (g.k === 'del') { const m = modOf(g.id), n = (S.data[g.id] ?? []).length; b = `<h3>Delete ${esc(m.many)}?</h3><p>${n ? `Its ${n} ${n === 1 ? 'record goes' : 'records go'} with it. ` : ''}Once you publish, it stays in the Recycle Bin for 30 days. To keep the records out of sight instead, hide the module.</p>${txt('gt', 'typed', `Type ${esc(m.many)} to confirm`, g.typed)}${foot('Delete module', 'dodel', (g.typed ?? '').trim() === m.many, 'danger', 'Keep it')}`; }
+  const m = pubOf(S.mod), t = modOf(S.tool.mod);
+  if (g.k === 'view') b = `<h3>Save as new view</h3><p>It keeps your filters, columns, sorting and the way records show. Sharing with a role or branch works as in every module.</p>${txt('gt', 'name', 'View name', g.name, `Large ${low(m.many)}`)}${foot('Save view', 'saveview', has(g.name))}`;
+  if (g.k === 'cols') b = `<h3>Choose columns</h3><p>For the table.</p>${COLS(m).map((c) => `<div class="tr"><label class="ck"><input type="checkbox" id="k-${c.k}" data-col="${c.k}" ${(S.lv.cols ?? COLS(m).filter((x) => x.on).map((x) => x.k)).includes(c.k) ? 'checked' : ''} ${c.k === 'name' ? 'disabled' : ''}>${esc(c.l)}</label></div>`).join('')}<div class="foot"><button class="btn pri" id="shut" data-a="shut">Done</button></div>`;
+  if (g.k === 'layout') b = `<h3>New layout</h3><p>It starts as a copy of the default. From then on, New asks people which layout to use.</p>${txt('gt', 'name', 'Layout name', g.name, `Staff ${low(t.one)}`)}${txt('gd', 'desc', 'What it is for', g.desc)}${foot('Add layout', 'addlay', has(g.name) && !t.layouts.some((l) => l.name.toLowerCase() === g.name.trim().toLowerCase()))}`;
+  if (g.k === 'field') { const old = g.i >= 0, lock = old && pubOf(t.id)?.fields.some((f) => f.k === t.fields[g.i].k); b = `<h3>${old ? 'Edit field' : 'New field'}</h3>${txt('gt', 'l', 'Name', g.l)}<div class="f"><label class="fl" for="gy">Type</label>${sel('gy', 'dlg.t', Object.entries(TYPES), g.t, 'Type', lock)}</div>${g.t === 'pick' ? txt('go', 'o', 'Choices, with a comma between them', g.o) : ''}<div class="tr"><label class="ck"><input type="checkbox" id="gq1" data-k="dlg.req" ${g.req ? 'checked' : ''} ${g.t === 'yes' ? 'disabled' : ''}>Needed</label><label class="ck"><input type="checkbox" id="gq2" data-k="dlg.list" ${g.list ? 'checked' : ''}>Show in the list</label></div>${old ? '<button class="btn xs danger" data-a="rmfld" style="margin-top:12px">Remove this field</button>' : ''}${foot('Save as draft', 'savefld', has(g.l) && (g.t !== 'pick' || has(g.o)) && !t.fields.some((f, i) => i !== g.i && f.l.trim().toLowerCase() === g.l.trim().toLowerCase()))}`; }
+  if (g.k === 'rule') { const c = COLS(t).filter((x) => /^(f\d|l-)/.test(x.k)), nums = c.filter((x) => isNum(x.t)), st = [['', 'Choose…'], ...t.stages.map((s) => [s.n, s.n])], pickF = (l) => `<div class="f"><label class="fl" for="gf">Field</label>${sel('gf', 'dlg.f', [['', 'Choose…'], ...l.map((x) => [x.k, x.l])], g.f, 'Field')}</div>`;
+    b = `<h3>New rule</h3><div class="f"><label class="fl" for="gk">Kind</label>${sel('gk', 'dlg.kind', Object.entries(KINDS).map(([k, v]) => [k, v[0]]), g.kind, 'Kind')}</div>${txt('gt', 'name', 'Rule name', g.name)}${g.kind === 'dup' ? pickF(c) : g.kind === 'valid' ? pickF(nums) : g.kind === 'stage' ? pickF(c) : ''}${g.kind === 'assign' ? `<div class="f"><label class="fl" for="gv">Give new ones to</label>${sel('gv', 'dlg.v', [['', 'Choose…'], ...PEOPLE.map((p) => [p[0], p[0]])], g.v, 'Person')}</div>` : g.kind === 'valid' ? `<div class="f"><label class="fl" for="gv">At least</label><input id="gv" type="number" data-k="dlg.v" value="${esc(g.v)}"></div>` : g.kind === 'dup' ? '' : `<div class="f"><label class="fl" for="gv">${g.kind === 'stage' ? 'Before moving to' : 'Ask when moving to'}</label>${sel('gv', 'dlg.v', st, g.v, 'Stage')}</div>`}<p class="hint">Conditions, layouts and order are set on the full rule page, as today.</p>${foot('Save as draft', 'saverule', has(g.name) && (g.kind === 'dup' || has(g.v)) && (!['dup', 'valid', 'stage'].includes(g.kind) || g.f))}`; }
+  if (g.k === 'delr') { const r = recs(m).find((x) => x.id === S.rec); b = `<h3>Delete ${esc(r?.name)}?</h3><p>Its notes, tasks and files go with it. An admin can bring it back from the Recycle Bin for 30 days.</p>${foot(`Delete ${esc(low(m.one))}`, 'delr', true, 'red', `Keep ${esc(low(m.one))}`)}`; }
+  if (g.k === 'reason') b = `<h3>Why ${esc(low(g.to))}?</h3><p>It is kept in the ${esc(low(m.one))}’s history.</p>${txt('gt', 'name', 'Reason', g.name, 'For example: moved to another city')}${foot(`Move to ${esc(g.to)}`, 'doreason', has(g.name))}`;
+  if (g.k === 'bulkdel') b = `<h3>Delete ${S.lv.sel.length} ${esc(low(S.lv.sel.length === 1 ? m.one : m.many))}?</h3><p>An admin can bring them back from the Recycle Bin for 30 days.</p>${foot('Delete', 'bulkdel', true, 'red', 'Keep them')}`;
+  return `<div class="scrim" data-a="shut"></div><div class="dlg" role="dialog" aria-modal="true">${b}</div>`;
+}
+
+/* ---------- side menu, top bar, render ---------- */
+const SETUP = ['modules', 'builder', 'tools'];
+function side() {
+  const go1 = (on, attr, i, l, x = '') => `<button class="${on ? 'on' : ''} ${x}" ${attr}>${ic(i, 17)}<span class="nl">${esc(l)}</span></button>`, soon = (i, l, k) => { const c = k ? covers(k) : null; return go1(false, `data-a="say" data-v="${l} works as it does today${!c ? '' : c.length ? `, and covers ${esc(c.join(', '))}` : '. None of your own modules use it'}"`, i, l); }, gt = (t) => `<p>${t}</p>`;
+  const head = `<div class="bk"><i class="logo">H</i><b>Harbor Demo Bank</b></div>`;
+  if (SETUP.includes(S.screen) && isAdmin()) { const T = (k, i, l) => go1(S.screen === 'tools' && S.tool.page === k, `data-a="tool" data-v="${k}"`, i, l); return `${head}${go1(false, 'data-s="list"', 'left', 'Back to the CRM')}${gt('Build')}${go1(S.screen !== 'tools', 'data-s="modules"', 'box', 'Modules')}${T('fields', 'list', 'Fields')}${T('layouts', 'layout', 'Page layouts')}${T('picklists', 'sort', 'Picklists & stages')}${soon('dashboard', 'Cards')}${T('rules', 'filter', 'Rules')}${soon('share', 'AutoFlow', 'flow')}${gt('People')}${T('access', 'shield', 'Users & roles')}${soon('building', 'Branches & teams')}${gt('Data')}${T('import', 'download', 'Import')}${soon('file', 'Documents')}${soon('sort', 'History & audit')}${soon('trash', 'Recycle bin')}`; }
+  return `${head}${gt('Home')}${soon('dashboard', 'Dashboard', 'cards')}${soon('bar', 'Activity')}${soon('check', 'Approvals')}${GROUPS.map((g) => { const l = S.pub.filter((m) => m.group === g && !m.hidden && (m.built || can(m, 'view'))); return l.length || g === 'Service' ? gt(g) + (g === 'Service' ? soon('check', 'Tasks') + soon('list', 'Calendar', 'cal') : '') + l.map((m) => go1((S.mod === m.id && ['list', 'record', 'form'].includes(S.screen)) || (m.id === 'contacts' && S.screen === 'contact'), `data-a="nav" data-id="${m.id}"`, m.ic, m.many, S.fresh === m.id ? 'new' : '')).join('') : ''; }).join('')}${gt('Insights')}${soon('chart', 'Reports', 'reports')}${soon('studio', 'Data Studio', 'studio')}`;
+}
+function find() {
+  const q = S.gq.trim().toLowerCase(), hits = !q ? [] : S.pub.filter((m) => !m.built && !m.hidden && m.cfg.search && can(m, 'view')).flatMap((m) => recs(m).filter((r) => [r.name, ...Object.values(r.links)].join(' ').toLowerCase().includes(q)).map((r) => [m, r])).slice(0, 6);
+  return `<label class="qs"><span class="sr">Search or jump to</span>${ic('search', 15)}<input type="search" id="gq" data-k="gq" value="${esc(S.gq)}" placeholder="Search or jump to…" autocomplete="off"></label>${q ? `<div class="pop">${hits.map(([m, r]) => `<button class="it" data-a="open" data-m="${m.id}" data-id="${r.id}"><span style="color:${m.c}">${ic(m.ic, 16)}</span><span class="t">${esc(r.name)}<small>${esc(m.one)}${Object.values(r.links).find(Boolean) ? `, ${esc(Object.values(r.links).find(Boolean))}` : ''}</small></span></button>`).join('') || '<p class="hint" style="padding:10px">Nothing found in your own modules.</p>'}</div>` : ''}`;
+}
+let last = '';
+function render() {
+  const f = document.activeElement, id = f?.id, pos = f && 'selectionStart' in f ? (() => { try { return f.selectionStart; } catch { return null; } })() : null, bd = document.querySelector('.board')?.scrollLeft ?? 0, rs = $('rail').scrollTop, ds = document.querySelector('.drawer .body')?.scrollTop ?? 0;
+  if (!pubOf(S.mod) || pubOf(S.mod).built) S.mod = S.pub.find((m) => !m.built)?.id ?? ''; if (['list', 'record', 'form'].includes(S.screen) && !S.mod) S.screen = 'modules';
+  { const q = pubOf(S.mod); if (q) { const l = S.lv; if (!q.cfg.views && l.view !== 'all') S.lv = LV(); if (!modesOf(q).some((x) => x[0] === S.lv.mode)) S.lv.mode = firstMode(q); if (S.lv.sort === undefined) S.lv.sort = sortOf(q); if (!q.cfg.filter) S.lv.conds = []; } }
+  $('screens').innerHTML = SCREENS.map(([k, l]) => `<button data-s="${k}" aria-pressed="${S.screen === k}">${l}</button>`).join('');
+  $('who').innerHTML = Object.entries(WHO).map(([k, w]) => opt(k, `${w.n}, ${low(ROLES.find((r) => r[0] === w.role)[1])}`, S.who)).join('');
+  $('rail').innerHTML = side(); $('rail').scrollTop = rs; document.querySelector('.app').classList.toggle('nav', !!S.nav); $('gs').innerHTML = find();
+  const bl = bells(); $('me').innerHTML = `<span class="rel"><button class="btn sq ghost" data-a="pop" data-v="bell" aria-label="Notifications, ${bl.length} new" aria-expanded="${S.pop === 'bell'}">${ic('bell', 17)}${bl.length ? `<i class="bdg">${bl.length}</i>` : ''}</button>${S.pop === 'bell' ? `<div class="pop r"><div class="grp">Notifications</div>${bl.map((b) => `<button class="it" data-a="open" data-m="${b.mod}" data-id="${b.id}"><span class="t">${esc(b.t)}<small>${esc(pubOf(b.mod)?.many ?? '')}</small></span></button>`).join('') || '<p class="hint" style="padding:4px 10px 10px">Nothing new.</p>'}</div>` : ''}</span>${isAdmin() ? `<button class="btn sq ghost" data-s="modules" aria-label="Setup" title="Setup">${ic('gear', 17)}</button>` : ''}<span class="mebox"><span class="av" style="width:26px;height:26px;font-size:10px">${me().i}</span><span>${me().n}</span></span>`;
+  const m = pubOf(S.mod), rn = (S.data[S.mod] ?? []).find((r) => r.id === S.rec)?.name ?? '', sep = '<span>/</span>', mod = `<span>${m?.group}</span>${sep}<button data-s="list">${esc(m?.many)}</button>${sep}`;
+  $('crumb').innerHTML = { modules: `<span>Setup</span>${sep}<b>Modules</b>`, builder: `<span>Setup</span>${sep}<button data-s="modules">Modules</button>${sep}<b>${S.isNew ? 'New module' : 'Edit'}</b>`, tools: `<span>Setup</span>${sep}<b>${TOOLS.find((t) => t[0] === S.tool.page)[1]}</b>`, list: `<span>${m?.group}</span>${sep}<b>${esc(m?.many)}</b>`, form: `${mod}<b>${S.fo?.id ? 'Edit' : 'New'}</b>`, record: `${mod}<b>${esc(rn)}</b>`, contact: `<span>${esc(pubOf('contacts').many)}</span>${sep}<b>${esc(S.contact)}</b>`, decisions: '<b>Your decisions</b>' }[S.screen];
+  const pg = $('page'); pg.innerHTML = ({ modules: pageModules, builder: pageBuilder, tools: pageTools, list: pageList, form: pageForm, record: pageRecord, contact: pageContact, decisions: pageDecisions })[S.screen]();
+  pg.style.animation = last === S.screen ? 'none' : ''; last = S.screen; $('over').innerHTML = over(); const b = document.querySelector('.board'); if (b) b.scrollLeft = bd; const db = document.querySelector('.drawer .body'); if (db) db.scrollTop = ds;
+  if (id && $(id) && document.activeElement !== $(id)) { $(id).focus({ preventScroll: true }); if (pos != null) try { $(id).setSelectionRange(pos, pos); } catch { /* not a text box */ } }
+}
+let tt; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 3200); };
+function go(s) {
+  S.side = false; S.ft = ''; S.more = ''; S.dlg = S.pick = null; S.pop = ''; S.gq = ''; S.val = ''; S.nav = false; S.nxt = null; if (s !== 'builder') S.d = null; if (s !== 'form') S.fo = null;
+  if (s === 'builder') { if (!isAdmin()) s = 'modules'; else if (!S.d) { if (modOf('collateral-items')) { S.d = clone(modOf('collateral-items')); S.isNew = false; } else start0('collateral'); } }
+  if (s === 'form' && !S.fo) { const m = pubOf(S.mod); if (m && canMake(m)) { begin(m); if (S.pick) { S.pick = null; } } else s = 'list'; if (S.screen === 'form' && S.fo && s === 'form') return; }
+  if (s === 'record' && !recs(pubOf(S.mod) ?? own('', '', '', '', '', '', {})).some((r) => r.id === S.rec)) { const r = pubOf(S.mod) && recs(pubOf(S.mod))[0]; if (r) S.rec = r.id; else s = 'list'; }
+  S.screen = s; render(); scrollTo(0, 0); try { history.replaceState(null, '', '#' + s); } catch { /* framed */ }
+}
+const openForm = () => { const m = pubOf(S.fo.mod); S.ft = ''; if (m.cfg.form !== 'panel') return go('form'); S.pick = null; S.pop = ''; const f = S.fo; if (!['list', 'record', 'contact'].includes(S.screen)) { go('list'); S.fo = f; } S.side = true; render(); $('shut')?.focus(); };
+const start0 = (k) => { S.d = { ...TPL[k][3](), id: 'new', tpl: k }; S.isNew = true; };
+const swap = (l, i, d) => { const j = i + d; if (l[j] !== undefined) [l[i], l[j]] = [l[j], l[i]]; };
+function check(m, r) {
+  const b = {}, L = layOf(m, r.lay); if (m.name === 'text' && !r.name.trim()) b.name = 'Fill this in';
+  m.links.forEach((l) => { if (l.req && !r.links[l.to]) b['l-' + l.to] = `Choose a ${low(linkName(l.to))}`; });
+  m.fields.forEach((f) => { if (f.req && f.t !== 'yes' && !L.off.includes(f.k) && (r.v[f.k] ?? '') === '') b[f.k] = 'Fill this in'; });
+  const get = (k) => COLS(m).find((c) => c.k === k)?.g(r);
+  rulesOf(m, 'valid').forEach((q) => { if ((get(q.f) ?? '') !== '' && +get(q.f) < +q.v) b[q.f] = ruleText(m, q); });
+  rulesOf(m, 'dup').forEach((q) => { const c = COLS(m).find((x) => x.k === q.f), v = String(get(q.f) ?? '').toLowerCase(), x = v && (S.data[m.id] ?? []).find((y) => y.id !== r.id && String(c?.g(y)).toLowerCase() === v); if (x) b[q.f] = `${x.name} already has this ${low(c.l)}`; });
+  rulesOf(m, 'stage').forEach((q) => { if (q.v === r.stage && !get(q.f)) b.stage = ruleText(m, q); });
+  m.fields.filter((f) => f.uniq && (r.v[f.k] ?? '') !== '').forEach((f) => { const x = (S.data[m.id] ?? []).find((y) => y.id !== r.id && String(y.v[f.k] ?? '').toLowerCase() === String(r.v[f.k]).toLowerCase()); if (x) b[f.k] = `${x.name} already has this ${low(f.l)}`; });
+  const s = m.stages.find((x) => x.n === r.stage), was = (S.data[m.id] ?? []).find((y) => y.id === r.id)?.stage; if (s && was !== s.n) { const nf = m.fields.find((f) => f.k === s.need); if (nf && (r.v[nf.k] ?? '') === '') b.stage = `Fill in ${low(nf.l)} before ${s.n}`; if (s.who === 'mgr' && !isMgr()) b.stage = `Only managers and admins can use ${s.n}`; }
+  return b;
+}
+function act(a, d) {
+  const x = S.d, m = pubOf(S.mod), rec = () => S.data[S.mod].find((r) => r.id === S.rec), T = S.tool, t = modOf(T.mod);
+  switch (a) {
+    case 'theme': { const e = document.documentElement, dark = e.dataset.theme ? e.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; e.dataset.theme = dark ? 'light' : 'dark'; return; }
+    case 'say': render(); return toast(d.v);
+    case 'navo': S.nav = !S.nav; break;
+    case 'pop': S.pop = S.pop === d.v ? '' : d.v; break;
+    case 'nav': { const n = pubOf(d.id); if (d.id === 'contacts') return go('contact'); if (n.built) return toast(`${n.many} works as it does today`); S.mod = d.id; S.lv = LV(); S.fresh = ''; return go('list'); }
+    /* builder and modules page */
+    case 'new': if (S.mods.filter((q) => !q.built).length >= 15) return toast('15 modules is the limit'); start0('blank'); return go('builder');
+    case 'edit': S.d = clone(modOf(d.id)); S.isNew = false; { const k = S.d; go('modules'); S.d = k; } return go('builder');
+    case 'tpl': start0(d.v); break;
+    case 'icn': x.ic = d.v; break;
+    case 'col': x.c = d.v; break;
+    case 'prev': S.prev = d.v; break;
+    case 'addf': x.fields.push(F('', 'text')); render(); $(`fl${x.fields.length - 1}`).focus(); return;
+    case 'rmf': x.fields.splice(+d.i, 1); break;
+    case 'addl': x.links.push({ to: d.v, req: false, del: 'clear' }); break;
+    case 'rml': x.links.splice(+d.i, 1); break;
+    case 'grp': S.grp = S.grp === d.v ? '' : d.v; break;
+    case 'more': S.more = S.more === d.v ? '' : d.v; break;
+    case 'tog': { const l = x.cfg[d.p], i = l.indexOf(d.v); if (i >= 0) l.splice(i, 1); else if (l.length < +d.max) l.push(d.v); else return toast(`Pick up to ${d.max}`); break; }
+    case 'preset': { const c = CFG(); if (d.v === 'simple') Object.assign(c, { views: false, modes: { page: false, table: true, board: false }, first: 'table', figs: false, bulk: false, next: false, tasks: false, notes: false, docs: false, nStage: false }); x.cfg = { ...c, own: x.cfg.own, give: x.cfg.give, branch: x.cfg.branch, tools: x.cfg.tools, links: x.cfg.links, tb: x.cfg.tb }; render(); return toast(d.v === 'simple' ? 'Set to a simple list' : 'Everything is on'); }
+    case 'addk': x.cfg.links.push({ l: '', u: 'https://' }); render(); $(`kl${x.cfg.links.length - 1}`).focus(); return;
+    case 'rmk': x.cfg.links.splice(+d.i, 1); break;
+    case 'adds': x.stages.push({ n: '', kind: 'open' }); render(); $(`sn${x.stages.length - 1}`).focus(); return;
+    case 'rms': x.stages.splice(+d.i, 1); break;
+    case 'save': {
+      if (problems(x).length) return; x.one = x.one.trim(); x.many = x.many.trim(); x.fields.forEach((f) => { f.l = f.l.trim(); delete f.raw; }); x.stages.forEach((s) => { s.n = s.n.trim(); });
+      if (S.isNew) { const b = x.many.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'module'; let id = b, n = 2; while (S.mods.some((q) => q.id === id) || S.pub.some((q) => q.id === id)) id = `${b}-${n++}`; x.id = id; S.mods.push(clone(x)); } else S.mods[S.mods.findIndex((q) => q.id === x.id)] = clone(x);
+      go('modules'); return toast(`${x.many} saved as a draft`);
+    }
+    case 'mv': { const l = S.mods.filter((q) => q.group === modOf(d.id).group), i = l.findIndex((q) => q.id === d.id), p = S.mods.indexOf(l[i]), r = S.mods.indexOf(l[i + +d.v]); [S.mods[p], S.mods[r]] = [S.mods[r], S.mods[p]]; break; }
+    case 'hide': modOf(d.id).hidden = !modOf(d.id).hidden; break;
+    case 'ren': { const q = modOf(d.id); S.dlg = { k: 'ren', id: d.id, one: q.one, many: q.many, group: q.group }; render(); $('g1').focus(); return; }
+    case 'dorename': { const g = S.dlg; Object.assign(modOf(g.id), { one: g.one.trim(), many: g.many.trim(), group: g.group }); S.dlg = null; break; }
+    case 'dlg': S.dlg = { k: d.v, id: d.id, name: '', ...(d.v === 'rule' ? { kind: T.kind || 'dup', f: '', v: '' } : {}) }; render(); ($('gt') ?? $('shut'))?.focus(); return;
+    case 'dodel': S.mods = S.mods.filter((q) => q.id !== S.dlg.id); S.mods.forEach((q) => { if (q.links) q.links = q.links.filter((l) => l.to !== S.dlg.id); }); S.dlg = null; break;
+    case 'undo': S.mods = clone(S.pub); T.lay = ''; toast('Changes discarded'); break;
+    case 'publish': { const fresh = S.mods.find((q) => !pubOf(q.id)); S.pub = clone(S.mods); S.dlg = null; if (fresh) { S.fresh = fresh.id; S.mod = fresh.id; S.lv = LV(); } render(); return toast(fresh ? `${fresh.many} is live. It is in the side menu now` : 'Published'); }
+    case 'shut': if (S.pick || S.side) S.fo = null; S.side = false; S.dlg = S.pick = null; break;
+    /* ToolBox pages */
+    case 'tool': T.page = d.v; T.lay = ''; T.kind = ''; T.step = 1; if (d.id) T.mod = d.id; else if (S.screen !== 'tools') T.mod = S.mod; return go('tools');
+    case 'tmod': T.mod = d.id; T.step = 1; break;
+    case 'tlay': T.lay = d.v; break;
+    case 'ttab': T.tab = d.v; break;
+    case 'tkind': T.kind = d.v; break;
+    case 'trole': T.role = d.v; break;
+    case 'tpl2': T.mod = d.id; T.pl = d.v; break;
+    case 'step': T.step = +d.v; break;
+    case 'addlay': { const l = clone(t.layouts.find((q) => q.def)); t.layouts.push({ ...l, id: 'y' + ++uid, name: S.dlg.name.trim(), desc: (S.dlg.desc ?? '').trim() || 'Added by you.', def: false }); S.dlg = null; break; }
+    case 'ldef': t.layouts.forEach((l) => { l.def = l.id === d.v; }); break;
+    case 'ldel': t.layouts = t.layouts.filter((l) => l.id !== d.v); break;
+    case 'mvf': swap(t.fields, +d.i, +d.v); break;
+    case 'mvc': swap(t.layouts.find((l) => l.id === T.lay).cards, +d.i, +d.v); break;
+    case 'fdlg': { const f = t.fields[+d.i]; S.dlg = { k: 'field', i: +d.i, l: f?.l ?? '', t: f?.t ?? 'text', o: (f?.o ?? []).join(', '), req: !!f?.req, list: f ? f.list : true }; render(); $('gt').focus(); return; }
+    case 'savefld': { const g = S.dlg, v = { l: g.l.trim(), t: g.t, o: [...new Set(g.o.split(',').map((q) => q.trim()).filter(Boolean))], req: g.req && g.t !== 'yes', list: g.list }; if (g.i >= 0) Object.assign(t.fields[g.i], v); else t.fields.push({ ...F('', 'text'), ...v }); S.dlg = null; break; }
+    case 'rmfld': t.fields.splice(S.dlg.i, 1); S.dlg = null; break;
+    case 'addt': t.rtypes.push(S.val.trim()); S.val = ''; break;
+    case 'rmt': t.rtypes.splice(+d.i, 1); break;
+    case 'addv': if (T.pl === 'stages') t.stages.push({ n: S.val.trim(), kind: 'open' }); else t.fields.find((f) => f.k === T.pl).o.push(S.val.trim()); S.val = ''; break;
+    case 'rmv': case 'mvv': { const l = T.pl === 'stages' ? t.stages : t.fields.find((f) => f.k === T.pl).o; if (a === 'rmv') l.splice(+d.i, 1); else swap(l, +d.i, +d.v); break; }
+    case 'ron': { const r = t.rules.find((q) => q.id === d.id); r.on = !r.on; break; }
+    case 'rdel': t.rules = t.rules.filter((q) => q.id !== d.id); break;
+    case 'saverule': { const g = S.dlg; t.rules.push({ id: 'q' + ++uid, kind: g.kind, name: g.name.trim(), f: g.f, v: g.v, on: true }); S.dlg = null; break; }
+    case 'doimp': { const p = pubOf(T.mod); let n = nextNum(p); (S.data[p.id] ??= []).unshift(...examples(p).map((r) => REC({ ...r, id: 'n' + ++uid, name: p.name === 'num' ? numb(p, n++) : r.name, lay: layOf(p).name, hist: [{ t: 'Imported from a file', by: me().n, on: TODAY }] }))); T.step = 4; break; }
+    /* module page */
+    case 'view': useView(m, d.id); break;
+    case 'mode': S.lv.mode = d.v; S.lv.sel = []; break;
+    case 'lay': S.lv.lay = d.v; S.lv.sel = []; break;
+    case 'filt': S.lv.filt = !S.lv.filt; break;
+    case 'addc': S.lv.conds.push({ f: 'name', op: 'has', v: '' }); break;
+    case 'rmc': S.lv.conds.splice(+d.i, 1); break;
+    case 'clear': Object.assign(S.lv, { q: '', own: '', stg: '', conds: [] }); break;
+    case 'sort': S.lv.sort = S.lv.sort?.k === d.v ? (S.lv.sort.d > 0 ? { k: d.v, d: -1 } : null) : { k: d.v, d: 1 }; break;
+    case 'unsel': S.lv.sel = []; break;
+    case 'saveview': { const l = S.lv, id = 'v' + ++uid; (S.saved[m.id] ??= []).push({ id, name: S.dlg.name.trim(), set: clone({ mode: l.mode === 'page' && l.conds.length ? 'table' : l.mode, conds: l.conds, sort: l.sort, cols: l.cols }) }); S.dlg = null; useView(m, id); render(); return toast('View saved'); }
+    case 'delview': S.saved[m.id] = S.saved[m.id].filter((v) => v.id !== S.lv.view); useView(m, 'all'); break;
+    case 'bulkdel': S.data[m.id] = S.data[m.id].filter((r) => !(S.lv.sel.includes(r.id) && may(m, r, 'del'))); S.lv.sel = []; S.dlg = null; render(); return toast('Moved to the Recycle Bin');
+    case 'open': { const id = d.m ?? S.mod; if (id !== S.mod) S.lv = LV(); S.mod = id; S.rec = d.id; S.note = S.task = ''; S.rp = 'overview'; return go('record'); }
+    case 'contact': S.contact = d.v; return go('contact');
+    /* form */
+    case 'add': { const q = pubOf(d.id ?? S.mod); if (q.id !== S.mod) S.lv = LV(); S.mod = q.id; begin(q); if (d.to && S.fo) { S.fo.links[d.to] = d.v; render(); } return; }
+    case 'picked': S.fo.lay = d.v; S.pick = null; return openForm();
+    case 'editr': S.fo = { ...clone(rec()), mod: S.mod, bad: {}, tried: false }; return openForm();
+    case 'ffile': S.fo.files.push(`Scan ${S.fo.files.length + 1}.pdf`); render(); return toast('In the app this opens the file chooser');
+    case 'saver': {
+      const r = S.fo, q = pubOf(r.mod); r.tried = true; r.bad = check(q, r); if (Object.keys(r.bad).length) { const bf = q.fields.find((f) => r.bad[f.k]); S.ft = Object.keys(r.bad).some((k) => !q.fields.some((f) => f.k === k)) || !bf ? 'Basics' : secOf(bf); render(); document.querySelector('.err')?.closest('.f')?.querySelector('input,select,textarea')?.focus(); return; }
+      const list = (S.data[q.id] ??= []), isNew = !r.id;
+      if (!isNew) { const o = list.find((y) => y.id === r.id); COLS(q).filter((c) => !['stage', 'on'].includes(c.k)).forEach((c) => { const A = String(c.g(o) ?? ''), B = String(c.g(r) ?? ''); if (A !== B) o.chg.unshift({ t: `${c.l}: ${A || 'empty'} to ${B || 'empty'}`, by: me().n, on: TODAY }); }); Object.assign(o, { name: r.name.trim(), links: r.links, v: r.v, owner: r.owner, next: r.next }); const s = r.stage; r.stage = o.stage; moveTo(q, o, s); }
+      else { const as = rulesOf(q, 'assign')[0], ow = as?.v ?? r.owner, id = 'n' + ++uid; list.unshift(REC({ id, name: q.name === 'num' ? numb(q, nextNum(q)) : r.name.trim(), stage: r.stage, owner: ow, branch: PEOPLE.find((p) => p[0] === ow)?.[1] ?? me().b, links: r.links, v: r.v, next: r.next, files: r.files, lay: r.lay, rt: r.rt, hist: [{ t: r.stage ? `Created in ${r.stage}` : 'Created', by: me().n, on: TODAY }] })); r.id = id; tell(q, list[0], 'nNew', `New ${low(q.one)} for you: ${list[0].name}`); }
+      const name = list.find((y) => y.id === r.id).name, w = list.find((y) => y.id === r.id).wait; S.rec = r.id; S.rp = 'overview'; S.fo = null; const pend = S.dlg; go(recs(q).some((y) => y.id === S.rec) ? 'record' : 'list'); if (pend?.k === 'reason') { S.dlg = pend; render(); $('gt')?.focus(); return; } return w ? undefined : toast(isNew ? `${name} created` : `${name} updated`);
+    }
+    /* record page */
+    case 'rp': S.rp = d.v; break;
+    case 'stage': { const ok = moveTo(m, rec(), d.v); render(); if (ok) toast(`Moved to ${d.v}`); return; }
+    case 'doreason': { const g = S.dlg, r = S.data[S.mod].find((q) => q.id === g.id); S.dlg = null; const ok = moveTo(m, r, g.to, g.name.trim()); render(); if (ok) toast(`Moved to ${g.to}`); return; }
+    case 'take': rec().owner = me().n; stamp(rec(), `Taken by ${me().n}`); break;
+    case 'ft': S.ft = d.v; break;
+    case 'appr': { const r = rec(), w = r.wait; r.wait = ''; if (d.v === 'yes') { r.stage = w; stamp(r, `Approved: moved to ${w}`); } else stamp(r, `Not approved: ${w}`); break; }
+    case 'nxe': S.nxt = rec().next; render(); $('nx').focus(); return;
+    case 'nxs': rec().next = S.nxt.trim(); S.nxt = null; break;
+    case 'task': rec().tasks.push({ t: S.task.trim(), due: '30 Dec 2026', done: false }); S.task = ''; break;
+    case 'log': stamp(rec(), `Logged ${d.v === 'email' ? 'an' : 'a'} ${d.v}`); break;
+    case 'ment': S.note = S.note.replace(/@\w*$/, `@${d.v} `); render(); $('note').focus(); return;
+    case 'note': { const w = S.note.match(/@([A-Z]\w+ [A-Z]\w+)/)?.[1]; rec().notes.unshift({ t: S.note.trim(), by: me().n, on: TODAY }); S.note = ''; render(); return toast(w ? `Note added. ${w} gets a notification` : 'Note added'); }
+    case 'file': rec().files.push(`Scan ${rec().files.length + 1}.pdf`); render(); return toast('In the app this opens the file chooser');
+    case 'delr': S.data[S.mod] = S.data[S.mod].filter((r) => r.id !== S.rec); go('list'); return toast('Moved to the Recycle Bin');
+  }
+  render();
+}
+const setP = (path, v) => { const p = path.split('.'), l = p.pop(); p.reduce((o, k) => o[k], S)[l] = v; };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a],[data-s]'), inPop = e.target.closest('.rel,#gs'); if (!b || b.disabled) { if (!inPop && (S.pop || S.nav || S.gq)) { S.pop = S.gq = ''; S.nav = false; render(); } return; } if (b.dataset.s) return go(b.dataset.s); if (b.dataset.a !== 'pop') S.pop = ''; act(b.dataset.a, b.dataset); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.pick || S.side || S.dlg || S.pop || S.nav || S.gq)) { if (S.pick || S.side) S.fo = null; S.side = false; S.pick = S.dlg = null; S.pop = S.gq = ''; S.nav = false; render(); } });
+const TXT = /^(text|search|number|textarea)$/;
+document.addEventListener('input', (e) => { const el = e.target, k = el.dataset.k; if (!k || !TXT.test(el.type)) return; if ('list' in el.dataset) { const f = S.d.fields[+k.split('.')[2]]; f.raw = el.value; f.o = [...new Set(el.value.split(',').map((x) => x.trim()).filter(Boolean))]; } else setP(k, el.value); render(); });
+document.addEventListener('change', (e) => {
+  const el = e.target, k = el.dataset.k, s = el.dataset, m = pubOf(S.mod), flip = (l, x) => { const i = l.indexOf(x); if (i < 0) l.push(x); else l.splice(i, 1); };
+  if (s.sel) { if (s.sel === 'all') S.lv.sel = el.checked ? rowsOf(m).map((r) => r.id) : []; else flip(S.lv.sel, s.sel); return render(); }
+  if (s.bulk && el.value) { const v = el.value; let n = 0; S.data[m.id].filter((r) => S.lv.sel.includes(r.id) && may(m, r, 'edit')).forEach((r) => { if (s.bulk === 'owner') { r.owner = v; r.branch = PEOPLE.find((p) => p[0] === v)[1]; stamp(r, `Given to ${v}`); n++; } else if (moveTo(m, r, v, 'changed together')) n++; }); const all = n === S.lv.sel.length; S.lv.sel = []; render(); if (all || s.bulk === 'owner') toast(`${n} changed`); else toast(`${n} moved. The others were already there or a rule stopped them`); return; }
+  if (s.task) { const r = S.data[S.mod].find((x) => x.id === S.rec), t = r.tasks[+s.task]; t.done = !t.done; if (t.done) stamp(r, `Done: ${t.t}`); return render(); }
+  if (s.col) { S.lv.cols ??= COLS(m).filter((x) => x.on).map((x) => x.k); flip(S.lv.cols, s.col); if (S.lv.mode === 'page') { if (m.cfg.modes.table) S.lv.mode = 'table'; else S.lv.lay = 'list'; } return render(); }
+  if (s.loff || s.lhid) { const l = modOf(S.tool.mod).layouts.find((x) => x.id === S.tool.lay); flip(s.loff ? l.off : l.hid, s.loff ?? s.lhid); return render(); }
+  if (!k || TXT.test(el.type)) return;
+  setP(k, el.type === 'checkbox' ? el.checked : el.value);
+  if (/^lv\.conds\.\d+\.f$/.test(k)) { const c = S.lv.conds[+k.split('.')[2]]; c.op = OPS(COLS(m).find((x) => x.k === c.f).t)[0][0]; c.v = ''; }
+  if (k === 'dlg.kind') Object.assign(S.dlg, { f: '', v: '' });
+  if (/^d\.links\.\d+\.req$/.test(k) && el.checked) S.d.links[+k.split('.')[2]].del = 'block';
+  if (/^d\.fields\.\d+\.t$/.test(k) && el.value === 'yes') S.d.fields[+k.split('.')[2]].req = false;
+  if (k === 'who') return go(['builder', 'form'].includes(S.screen) ? 'list' : S.screen); render();
+});
+let drag = '';
+document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.bc[data-id]'); if (c) { drag = c.dataset.id; e.dataTransfer.setData('text/plain', drag); } });
+document.addEventListener('dragover', (e) => { const l = e.target.closest?.('[data-drop]'); document.querySelectorAll('.lc.over').forEach((x) => x !== l && x.classList.remove('over')); if (l && drag) { e.preventDefault(); l.classList.add('over'); } });
+document.addEventListener('drop', (e) => { const l = e.target.closest?.('[data-drop]'); if (!l || !drag) return; e.preventDefault(); const m = pubOf(S.mod), r = S.data[S.mod].find((x) => x.id === drag); drag = ''; const ok = r && moveTo(m, r, l.dataset.drop); render(); if (ok) toast(`${r.name} moved to ${r.stage}`); });
+const start = (d) => { if (d?.mods && d.ver === 3) S = { ...S, ...d }; const h = location.hash.slice(1); go(SCREENS.some(([k]) => k === h) ? h : S.screen); };
+self.claude?.hot?.snapshot?.(() => S);
+if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

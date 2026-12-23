@@ -1,3 +1,4 @@
+import { oneTitle } from '../modules';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CheckSquare, ChevronsLeft, Home, LogOut, Menu, Moon, Pin, PinOff, Search, Settings, Shield, Sun, Target, X } from 'lucide-react';
@@ -135,10 +136,7 @@ function ProfileMenu({ compact }: { compact: boolean }) {
 }
 
 /** "leads" → "Lead", for the small type name beside a pinned record. */
-const singular = (module: string) => {
-  const word = module.endsWith('s') ? module.slice(0, -1) : module;
-  return word.charAt(0).toUpperCase() + word.slice(1);
-};
+const singular = oneTitle;
 
 export function Layout({ children, initialSidebarCollapsed = false }: { children: ReactNode; initialSidebarCollapsed?: boolean }) {
   const { user } = useAuth();

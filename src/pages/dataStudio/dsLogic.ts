@@ -4,29 +4,31 @@
  * the rows that go to the pipeline. The pipeline itself is the bank's repository on GitHub
  * Actions (server/src/routes/analysis.ts); nothing here runs Python.
  */
+import { isIn, type ModuleIn, moduleOf, modulesIn } from '../../modules';
 import type { Account, Campaign, CustomFieldDef, Deal, OrgUnit, Quote, User } from '../../types';
 import { lineAmount } from '../quotes/quoteMath';
 import { bankLocale, bankTimeZone } from '../../bankFormat';
 
-export const DS_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'tickets', 'campaigns', 'products', 'quotes'] as const;
-export type DsModule = (typeof DS_MODULES)[number];
+export const DS_MODULES = modulesIn('studio');
+export type DsModule = ModuleIn<'studio'>;
 
 /** t text, p picklist, m money, n number, d date. */
 export type DsKind = 't' | 'p' | 'm' | 'n' | 'd';
 export const KIND_TAG: Record<DsKind, string> = { t: 'text', p: 'pick', m: 'money', n: '123', d: 'date' };
 
 export interface DsModuleMeta { name: string; color: string; icon: string; category: string }
+const meta = (key: DsModule, icon: string, category: string): DsModuleMeta => ({ name: moduleOf(key)!.name, color: moduleOf(key)!.color, icon, category });
 export const MODULE_META: Record<DsModule, DsModuleMeta> = {
-  leads: { name: 'Leads', color: '#2f6fe0', icon: 'target', category: 'Status' },
-  contacts: { name: 'Contacts', color: '#0f97a8', icon: 'user', category: 'Account industry' },
-  accounts: { name: 'Accounts', color: '#6d4fd6', icon: 'building', category: 'Industry' },
-  deals: { name: 'Deals', color: '#1f9d63', icon: 'deal', category: 'Stage' },
-  tickets: { name: 'Tickets', color: '#d33a3a', icon: 'ticket', category: 'Status' },
-  campaigns: { name: 'Campaigns', color: '#d9467a', icon: 'mega', category: 'Status' },
-  products: { name: 'Products', color: '#b8860b', icon: 'box', category: 'Family' },
-  quotes: { name: 'Quotes', color: '#7a4fd6', icon: 'file', category: 'Status' },
+  leads: meta('leads', 'target', 'Status'),
+  contacts: meta('contacts', 'user', 'Account industry'),
+  accounts: meta('accounts', 'building', 'Industry'),
+  deals: meta('deals', 'deal', 'Stage'),
+  tickets: meta('tickets', 'ticket', 'Status'),
+  campaigns: meta('campaigns', 'mega', 'Status'),
+  products: meta('products', 'box', 'Family'),
+  quotes: meta('quotes', 'file', 'Status'),
 };
-export const isDsModule = (m: string): m is DsModule => (DS_MODULES as readonly string[]).includes(m);
+export const isDsModule = (m: string): m is DsModule => isIn('studio', m);
 export const moduleMeta = (m: string): DsModuleMeta => (isDsModule(m) ? MODULE_META[m] : { name: m, color: '#8a93a6', icon: 'box', category: '' });
 
 type Row = Record<string, any>;

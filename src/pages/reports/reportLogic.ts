@@ -3,6 +3,7 @@
  * numbers are written. The totals themselves are worked out on the server (server/src/reportEngine.ts), so a
  * person only ever receives figures from records and fields their role may see.
  */
+import { type ModuleIn } from '../../modules';
 import { getAllSync } from '../../data/store';
 import type { OrgUnit, StatusCodeSet, User } from '../../types';
 import { bankDate, bankMoney, bankMoneyShort, num } from '../../bankFormat';
@@ -11,7 +12,7 @@ import { MODS, Cond, ViewBody, ViewModule, blankView, fieldIn, viewFields } from
 
 /* ---------- shapes (server/src/types.ts and reportModel.ts; keep in step) ---------- */
 
-export type ReportModule = 'leads' | 'contacts' | 'accounts' | 'deals' | 'products' | 'tickets' | 'campaigns' | 'quotes';
+export type ReportModule = ModuleIn<'fields'>;
 export type By = 'month' | 'quarter' | 'fy';
 export type Period = 'all' | 'month' | 'quarter' | 'fy' | 'lastfy' | 'd90';
 export type ShowAs = 'bar' | 'column' | 'line' | 'donut' | 'table';

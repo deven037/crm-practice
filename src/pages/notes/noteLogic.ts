@@ -3,9 +3,11 @@
  * a note's mentions. The server decides who is really told (server/src/notes.ts).
  */
 
-export const NOTE_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'quotes', 'products', 'campaigns'] as const;
-export type NoteModule = (typeof NOTE_MODULES)[number];
-export const isNoteModule = (m: string): m is NoteModule => (NOTE_MODULES as readonly string[]).includes(m);
+import { isIn, type ModuleIn, modulesIn } from '../../modules';
+
+export const NOTE_MODULES = modulesIn('notes');
+export type NoteModule = ModuleIn<'notes'>;
+export const isNoteModule = (m: string): m is NoteModule => isIn('notes', m);
 
 export const MAX_NOTE = 2000;
 export const MAX_MENTIONS = 10;
