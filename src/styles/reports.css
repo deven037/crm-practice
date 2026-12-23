@@ -1,0 +1,88 @@
+/* Reports (design/v3/reports.html): the Reports page, a report, the builder and the Dashboard card. Forms and tables reuse the sv- styles of Saved views. */
+.rp-page { container-type: inline-size; }
+.rp-sech { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 16px; font-weight: 650; margin: 0 0 10px; }
+.rp-pins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 26px; }
+.rp-pin { padding: 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; min-width: 0; font: inherit; color: var(--text); cursor: pointer; transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast); }
+.rp-pin:hover { transform: translateY(-2px); border-color: var(--bank-soft-line); }
+.rp-pin-h b { display: block; font-family: var(--font-display); font-size: 15px; } .rp-pin-h small { color: var(--text-muted); font-size: 12.5px; }
+.rp-peek b { font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rp-peek small { color: var(--text-muted); font-size: 12.5px; }
+.rp-dash { display: grid; gap: 10px; }
+.db-add-report { width: auto; max-width: 220px; height: 32px; padding-block: 0; font-size: 12.5px; }
+.rp-chg { font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text-muted); } .rp-chg.up { color: var(--tone-ok-text); } .rp-chg.down { color: var(--tone-danger-text); }
+.rp-find { display: flex; flex-wrap: wrap; gap: 8px; } .rp-find select { width: auto; } .rp-find .sv-qs { width: 220px; }
+.rp-lib td { vertical-align: middle; } .rp-lib .sv-vname a { color: var(--bank-ink); } .rp-on { color: var(--bank-ink) !important; background: var(--bank-soft) !important; }
+.rp-back { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; font-size: 13px; color: var(--text-muted); text-decoration: none; } .rp-back:hover { color: var(--bank-ink); }
+
+/* one report */
+.rp-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 12px; margin-bottom: 14px; }
+.rp-ctl label { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; } .rp-ctl select { width: auto; }
+.rp-ctl input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--bank-primary); } .rp-tick:has(input:disabled) { opacity: .55; }
+.rp-sp { flex: 1; }
+.rp-says { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.rp-tag { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px; border-radius: 999px; font-size: 12.5px; background: var(--surface-3); }
+.rp-tag.b { background: var(--bank-soft); color: var(--bank-ink); font-weight: 550; } .rp-tag svg { flex: none; }
+.rp-figs { display: flex; flex-wrap: wrap; gap: 14px 40px; padding: 16px 18px; margin-bottom: 14px; }
+.rp-figs button { text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
+.rp-figs button > span:first-child { display: block; color: var(--text-muted); font-size: 12.5px; }
+.rp-figs b { font-family: var(--font-display); font-size: 30px; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .rp-figs button:hover b { color: var(--bank-ink); }
+.rp-chart { padding: 16px 18px; margin-bottom: 14px; }
+.rp-chart-h { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 10px; } .rp-chart-h h2 { font-family: var(--font-display); font-size: 16px; margin: 0; }
+.rp-wait { opacity: .6; transition: opacity var(--duration-base) .15s; }
+
+/* charts */
+.rp-plot { min-height: var(--h); min-width: 0; } .rp-plot svg { display: block; max-width: 100%; overflow: visible; }
+.rp-plot text { font: 12px var(--font-sans); fill: var(--text-muted); } .rp-plot text.v { fill: var(--text); font-weight: 600; } .rp-plot text.mid { font-family: var(--font-display); font-weight: 700; fill: var(--text); }
+.rp-plot .hit { cursor: pointer; } .rp-plot .hit:hover { filter: brightness(1.12); }
+.rp-hb { display: grid; grid-template-columns: minmax(70px, 30%) minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; font-size: 13px; border-radius: 8px; }
+button.rp-hb { cursor: pointer; } button.rp-hb:hover { background: var(--surface-2); }
+.rp-hb > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-hb .t { height: 16px; border-radius: 5px; background: var(--surface-3); display: flex; overflow: hidden; gap: 2px; } .rp-hb .t i { height: 100%; border-radius: 0 3px 3px 0; }
+.rp-hb b { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; text-align: right; }
+.rp-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; margin-top: 8px; } .rp-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.rp-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.rp-donut { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; } .rp-donut .rp-legend { flex: 1 1 150px; flex-direction: column; margin: 0; }
+.rp-donut .rp-legend > * { display: flex; gap: 8px; align-items: center; min-height: 28px; width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px; color: var(--text); }
+.rp-donut .rp-legend button { cursor: pointer; } .rp-donut .rp-legend button:hover { color: var(--bank-ink); }
+.rp-donut .rp-legend b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rp-none { display: grid; justify-items: center; gap: 4px; padding: 28px 12px; text-align: center; color: var(--text-muted); font-size: 13px; } .rp-none b { color: var(--text); }
+
+/* table of totals */
+.rp-table td { vertical-align: middle; } .rp-table td.num { white-space: nowrap; } .rp-z { color: var(--text-muted); }
+.rp-table .num button { font: inherit; font-variant-numeric: tabular-nums; min-height: 26px; padding: 0 2px; background: none; border: 0; color: inherit; cursor: pointer; } .rp-table .num button:hover { color: var(--bank-ink); text-decoration: underline; }
+.rp-table .sv-tot small { font-weight: 400; } .rp-note { padding: 8px 12px; margin: 0; }
+
+/* records behind a number */
+.rp-behind { margin: 0 0 10px; }
+.rp-recs { list-style: none; margin: 0; padding: 0; } .rp-recs li { padding: 12px 0; border-top: 1px solid var(--border); } .rp-recs li > a { font-weight: 600; color: var(--bank-ink); text-decoration: none; } .rp-recs li > a:hover { text-decoration: underline; }
+.rp-recs dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 6px 0 0; font-size: 13px; } .rp-recs dt { color: var(--text-muted); font-size: 12px; } .rp-recs dd { margin: 0; overflow-wrap: anywhere; }
+
+/* builder */
+.rp-gap { margin-top: 14px; } .rp-by { margin-top: 6px; } .rp-chips { max-height: 190px; overflow-y: auto; } .rp-build .sv-conds { margin-top: 2px; }
+.rp-mrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 34px; gap: 6px; margin-bottom: 6px; align-items: center; } .rp-mrow.r { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) 34px; } .rp-mrow.one { grid-template-columns: minmax(0, 1fr) 34px; }
+.rp-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.rp-type { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.rp-type[aria-pressed='true'] { border-color: var(--bank-ink); background: var(--bank-soft); color: var(--bank-ink); font-weight: 600; } .rp-type:disabled { opacity: .45; cursor: not-allowed; }
+.rp-prev-h { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; margin-bottom: 12px; } .rp-prev-h h2 { font-family: var(--font-display); font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.rp-prev { max-height: calc(100vh - 90px); overflow-y: auto; } .rp-prev .rp-figs { padding: 0; } .rp-prev .rp-figs b { font-size: 24px; }
+.rp-prev .rp-plot { margin-bottom: 12px; } .rp-prev .rp-tw { max-height: 350px; overflow: auto; box-shadow: none; }
+
+.rp-print { display: none; }
+@container (max-width: 960px) { .rp-build .rp-prev { order: -1; max-height: none; } .rp-prev .rp-tw { max-height: 210px; } .rp-pins { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); } }
+@container (max-width: 640px) {
+  .rp-find, .rp-find .sv-qs { width: 100%; } .rp-ctl .rp-sp { display: none; }
+  .rp-mrow.r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; } .rp-mrow.r select:nth-child(3) { grid-row: 2; grid-column: 1 / 3; }
+}
+@media (hover: none) { .rp-table .num button, .rp-donut .rp-legend button { min-height: 34px; } }
+@media (prefers-reduced-motion: reduce) { .rp-page *, .rp-pin { animation: none !important; transition: none !important; } }
+@media print {
+  /* Paper is white in either theme. */
+  html:has(.rp-one), html:has(.rp-one) body, html:has(.rp-one) .app-shell, html:has(.rp-one) .main { background: #fff !important; }
+  html:has(.rp-one) body::before, html:has(.rp-one) body::after, html:has(.rp-one) .app-shell::before, html:has(.rp-one) .app-shell::after { display: none !important; }
+  .rp-one { --text: #111; --text-muted: #555; --surface: #fff; --surface-2: #fff; --surface-3: #eee; --border: #ccc; --bank-soft: #eee; --bank-ink: #111; --tone-ok-text: #14663f; --tone-danger-text: #a32020; color: #111; }
+  .rp-one .card, .rp-one .sv-tw, .rp-one .sv-table th, .rp-one .sv-table tr, .rp-one .sv-table td { background: #fff; color: #111; }
+  .rp-print { display: block; margin-bottom: 14px; } .rp-print h1 { font-size: 20px; margin: 0; } .rp-print p { margin: 2px 0 0; font-size: 12px; }
+  .rp-one .card, .rp-one .sv-tw { box-shadow: none; border-color: #ccc; border-radius: 0; break-inside: avoid; } .rp-one .rp-tw { overflow: visible; break-inside: auto; } .rp-one tr { break-inside: avoid; }
+  .rp-one * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tabbar, .dash-tabbar { display: none !important; }
+}

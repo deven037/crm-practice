@@ -282,7 +282,7 @@ Grouped by priority. Group A is part of 3.0; B and C follow in order unless you 
 - Loan and product application pipeline: application, verification, approval, disbursal, with stage rules.
 - Targets and forecasting per rep, branch and product.
 - Consent and do-not-contact register, checked before any campaign.
-- Reports and dashboard builder: pick a module, group, chart, save and share.
+- Reports and dashboard builder: pick a module, group, chart, save and share. **Built** (design/v3/reports.html): own reports with one linked module, five ready-made ones, CSV and print, Dashboard cards. Reports by email wait for C's mail service.
 - Calendar with meetings and reminders.
 
 **C. Later**

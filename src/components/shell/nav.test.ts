@@ -7,7 +7,7 @@ import { matchPages } from '../CommandBar';
 describe('side menu', () => {
   it('holds only module pages: no Settings, Setup, Test Cases or create links', () => {
     const links = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.to));
-    expect(links).toEqual(['/', '/activity', '/approvals', '/leads', '/contacts', '/accounts', '/deals', '/quotes', '/products', '/campaigns', '/tasks', '/calendar', '/tickets', '/data-studio']);
+    expect(links).toEqual(['/', '/activity', '/approvals', '/leads', '/contacts', '/accounts', '/deals', '/quotes', '/products', '/campaigns', '/tasks', '/calendar', '/tickets', '/reports', '/data-studio']);
     expect(links.some((to) => to.endsWith('/new'))).toBe(false);
   });
 
@@ -17,6 +17,7 @@ describe('side menu', () => {
     expect(placeForPath('/leads/L-7')).toMatchObject({ group: 'Customers', label: 'Leads', recordId: 'L-7', to: '/leads' });
     expect(placeForPath('/leads/new').recordId).toBeNull();
     expect(placeForPath('/data-studio/analysis').recordId).toBeNull();
+    expect(placeForPath('/reports/report-1')).toMatchObject({ group: 'Insights', label: 'Reports', recordId: null });
     expect(placeForPath('/setup/users')).toMatchObject({ group: null, label: 'Setup' });
     expect(placeForPath('/settings').label).toBe('Profile settings');
     expect(placeForPath('/nowhere').label).toBe('Page not found');

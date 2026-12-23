@@ -1177,6 +1177,42 @@ export interface SavedView extends SavedViewBody {
   createdAt: string;
   updatedAt: string;
 }
+
+// ---- Reports (Phase 4, design/v3/reports.html): settings only, kept in bank settings ----
+
+export interface ReportCond { f: string; op: 'in' | 'nin' | 'me' | 'has' | 'gte' | 'lte' | 'period' | 'empty' | 'filled'; v: string | string[] }
+export interface ReportFigure { op: 'count' | 'clink' | 'sum' | 'avg' | 'min' | 'max' | 'rate'; f: string; v: string }
+export interface ReportBody {
+  name: string;
+  desc: string;
+  mod: string;
+  /** The one linked module, as a key of LINKS (reportModel.ts); '' = none. */
+  link: string;
+  also: boolean;
+  conds: ReportCond[];
+  dateF: string;
+  period: 'all' | 'month' | 'quarter' | 'fy' | 'lastfy' | 'd90';
+  cmp: boolean;
+  row: string;
+  rowBy: 'month' | 'quarter' | 'fy';
+  col: string;
+  colBy: 'month' | 'quarter' | 'fy';
+  ms: ReportFigure[];
+  sort: 'order' | 'big';
+  top: number;
+  show: 'bar' | 'column' | 'line' | 'donut' | 'table';
+  share: { mode: 'me' | 'some' | 'all'; roles: string[]; branches: string[] };
+}
+export interface SavedReport extends ReportBody {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  /** Comes with the CRM: can be copied, not changed. */
+  ready?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // ---------- documents (Phase 4, design/v3/documents.html) ----------
 
 /** A line in a file's history: added, renamed, replaced, opened (restricted files) ... */
