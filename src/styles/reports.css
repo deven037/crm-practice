@@ -58,6 +58,8 @@ button.rp-hb { cursor: pointer; } button.rp-hb:hover { background: var(--surface
 .rp-recs dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 6px 0 0; font-size: 13px; } .rp-recs dt { color: var(--text-muted); font-size: 12px; } .rp-recs dd { margin: 0; overflow-wrap: anywhere; }
 
 /* builder */
+/* Cancel and Save sit below the last step and never float over the form (owner, 2026-12-23). */
+.rp-build .sv-foot { position: static; padding: 4px 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; box-shadow: none; }
 .rp-gap { margin-top: 14px; } .rp-by { margin-top: 6px; } .rp-chips { max-height: 190px; overflow-y: auto; } .rp-build .sv-conds { margin-top: 2px; }
 .rp-mrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 34px; gap: 6px; margin-bottom: 6px; align-items: center; } .rp-mrow.r { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) 34px; } .rp-mrow.one { grid-template-columns: minmax(0, 1fr) 34px; }
 .rp-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
@@ -69,6 +71,9 @@ button.rp-hb { cursor: pointer; } button.rp-hb:hover { background: var(--surface
 
 .rp-print { display: none; }
 @container (max-width: 960px) { .rp-build .rp-prev { order: -1; max-height: none; } .rp-prev .rp-tw { max-height: 210px; } .rp-pins { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); } }
+/* In one column the buttons reach the right edge, where the Feedback button floats. */
+@media (min-width: 781px) { @container (max-width: 960px) { .rp-build .sv-foot { padding-right: 150px; } } }
+@media (max-width: 780px) { .rp-build .sv-foot { margin-bottom: 52px; } }
 @container (max-width: 640px) {
   .rp-find, .rp-find .sv-qs { width: 100%; } .rp-ctl .rp-sp { display: none; }
   .rp-mrow.r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; } .rp-mrow.r select:nth-child(3) { grid-row: 2; grid-column: 1 / 3; }
