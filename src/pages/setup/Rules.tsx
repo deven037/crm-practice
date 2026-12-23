@@ -4,7 +4,7 @@
  * apply to every layout of the module or only to the layouts chosen. Everything is saved to the
  * Setup draft and goes live when Setup is published.
  */
-import { oneTitle } from '../../modules';
+import { isIn, moduleOf, oneTitle } from '../../modules';
 import { currencySymbol, usesLakh } from '../../bankFormat';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -14,24 +14,24 @@ import {
 } from 'lucide-react';
 import { getAllSync } from '../../data/store';
 import type { CustomFieldModule, PageLayout, RuleCondition, SetupRule, SetupRuleKind } from '../../types';
-import { CUSTOM_FIELD_MODULES } from '../../types';
 import { useSetup } from './SetupContext';
 import { Dialog, ScreenHead, Switch } from './setupBits';
-import { MODULES, moduleName, stagesOf, STAGE_FIELD } from './setupLogic';
+import { moduleName, setupModules, stagesOf, STAGE_FIELD } from './setupLogic';
 import { testRule, type RuleTestResult } from './setupApi';
+import { moduleIcon } from './moduleIcons';
 import { ApprovalSwitch } from './ApprovalSwitch';
 import {
   blankDraft, condFields, draftOf, EVENT_NAME, eventsFor, fieldFor, KIND_LOOK, KIND_ORDER, layoutsOf, moneyHint, needsValue, one,
   OPS_FOR, problemsOf, sameRule, sentence, toRule, whenText, withKind, type CondField, type Problem, type RuleDraft,
 } from './ruleForm';
 
-const isModule = (m: string | null | undefined): m is CustomFieldModule => !!m && (CUSTOM_FIELD_MODULES as readonly string[]).includes(m);
+const isModule = (m: string | null | undefined): m is CustomFieldModule => isIn('fields', m);
 const KIND_ICON: Record<SetupRuleKind, typeof Route> = { assignment: Route, duplicate: Copy, validation: Ban, stage: Footprints, approval: Stamp };
 const MOD_ICON: Record<string, typeof Target> = { leads: Target, contacts: User, accounts: Building2, deals: TrendingUp, quotes: FileText, products: Package, campaigns: Megaphone, tickets: Ticket };
-const color = (m: CustomFieldModule) => MODULES.find((x) => x.key === m)?.color ?? 'var(--bank-primary)';
+const color = (m: CustomFieldModule) => moduleOf(m)?.color ?? 'var(--bank-primary)';
 
 function ModIcon({ module, size = 20 }: { module: CustomFieldModule; size?: number }) {
-  const I = MOD_ICON[module] ?? Target;
+  const I = MOD_ICON[module] ?? moduleIcon(module);
   return <span className="rx-mod" style={{ ['--c' as string]: color(module) }} aria-hidden="true"><I size={size} /></span>;
 }
 const KindPill = ({ kind }: { kind: SetupRuleKind }) => <span className="pill" style={{ ['--c' as string]: KIND_LOOK[kind].color }}><i />{KIND_LOOK[kind].name}</span>;
@@ -52,7 +52,7 @@ export function Rules() {
       <ScreenHead eyebrow="Build · rules" title="Rules" text="Each module keeps its own rules. Open a module to see, add or change its rules; a rule can apply to every layout or only the layouts you choose." />
       <ApprovalSwitch />
       <div className="rx-ov">
-        {MODULES.map((m, i) => {
+        {setupModules().map((m, i) => {
           const rs = settings.setupRules.filter((r) => r.module === m.key);
           const scoped = rs.filter((r) => r.layouts?.length).length;
           return (

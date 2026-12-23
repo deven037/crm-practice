@@ -6,7 +6,7 @@ import type { FieldAccess, Role, RoleDef, ScopeAction, User } from '../../types'
 import { useToast } from '../../components/Toast';
 import { useSetup } from './SetupContext';
 import { Avatar, CommitInput, Dialog, LevelCell, ScreenHead } from './setupBits';
-import { ACTIONS, cappedBy, defaultAccess, readOnlyRole, cellLocked, MATRIX_ROWS, MODULES, moduleName, newSetupId, nextLevel, plural, rawScopesOf, roleOfUser, scopesOf, maskPreview } from './setupLogic';
+import { ACTIONS, cappedBy, defaultAccess, readOnlyRole, cellLocked, matrixRows, moduleName, newSetupId, nextLevel, plural, rawScopesOf, roleOfUser, scopesOf, maskPreview } from './setupLogic';
 import { createUser, inviteLink, inviteUser, placeUser, toggleUser } from './setupApi';
 import { SwitchOffDialog } from './SwitchOffDialog';
 
@@ -48,7 +48,7 @@ function Roles() {
   const step = (module: string, a: ScopeAction) => {
     put((r) => {
       const cur = rawScopesOf(r, module);
-      const all = Object.fromEntries(MATRIX_ROWS.map((m) => [m.key, { ...rawScopesOf(r, m.key), ...(r.scopes?.[m.key] ?? {}) }]));
+      const all = Object.fromEntries(matrixRows().map((m) => [m.key, { ...rawScopesOf(r, m.key), ...(r.scopes?.[m.key] ?? {}) }]));
       all[module] = { ...cur, [a]: nextLevel(cur[a]) };
       return { ...r, scopes: all };
     });
@@ -88,7 +88,7 @@ function Roles() {
         <table className="perm" data-testid="setup-perm">
           <thead><tr><th>{role.name} can</th>{ACTIONS.map((a) => <th key={a}>{ACT_NAME[a]}</th>)}</tr></thead>
           <tbody>
-            {MATRIX_ROWS.map((m) => {
+            {matrixRows().map((m) => {
               const sc = scopesOf(role, m.key);
               return (
                 <tr key={m.key}>
@@ -170,7 +170,7 @@ function NewRole({ onClose, onMade }: { onClose: () => void; onMade: (id: string
     if (!name.trim() || taken) return;
     const base = settings.roleDefs.find((r) => r.id === from);
     const id = newSetupId('role');
-    const scopes = Object.fromEntries(MATRIX_ROWS.map((m) => [m.key, base ? rawScopesOf(base, m.key) : rawScopesOf({ id, name, description: '', isSystem: false, baseRole: 'rep' }, m.key)]));
+    const scopes = Object.fromEntries(matrixRows().map((m) => [m.key, base ? rawScopesOf(base, m.key) : rawScopesOf({ id, name, description: '', isSystem: false, baseRole: 'rep' }, m.key)]));
     edit((s) => ({ ...s, roleDefs: [...s.roleDefs, { id, name: name.trim(), description: '', isSystem: false, baseRole: base?.baseRole ?? (base?.id === 'role-viewer' ? 'viewer' : base?.id === 'role-admin' ? 'admin' : 'rep'), scopes }] }));
     onClose();
     onMade(id);

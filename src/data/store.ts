@@ -1,7 +1,14 @@
 import { newRecordType } from './newRecordType';
 import { apiFetch, ListEnvelope } from './apiFetch';
+import { type ModuleDef, setModuleDefs } from '../ownModule';
 
 const cache: Record<string, any[]> = {};
+
+/** The bank's own modules and what it renamed or hid; Setup's screens read the draft's instead while they are open. */
+const NO_MODULES: ModuleDef[] = [];
+let draftModules: readonly ModuleDef[] | null = null;
+setModuleDefs(() => draftModules ?? (cache.modules as ModuleDef[] | undefined) ?? NO_MODULES);
+export function showDraftModules(defs: readonly ModuleDef[] | null): void { draftModules = defs; }
 
 export interface BankProfile {
   name: string;

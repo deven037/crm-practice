@@ -5,7 +5,7 @@
  */
 import { type Area, type ModuleIn, isIn, isOwnKey, moduleOf } from './modules.js';
 import {
-  type ModuleDef, type OwnModule, MODULE_GROUPS, NEVER_HIDDEN, OWN_LIMITS, builtInSetting, moduleProblems, ownCoreFields, ownModule, withModules,
+  type ModuleDef, type OwnModule, MODULE_GROUPS, NEVER_HIDDEN, OWN_LIMITS, allModuleDefs, builtInSetting, moduleProblems, ownCoreFields, ownModule, withModules,
 } from './ownModule.js';
 import { z } from 'zod';
 import { store } from './db.js';
@@ -674,8 +674,10 @@ export function diffSnapshots(before: SetupSnapshot, after: SetupSnapshot): { ch
     ['roleDefs', 'Roles'], ['orgUnits', 'Branches & teams'], ['setupRules', 'Rules'],
   ];
   for (const [key, area] of areas) {
-    const a = new Map(((before[key] ?? []) as { id: string }[]).map((x) => [x.id, sameShape(x)]));
-    const b = new Map(((after[key] ?? []) as { id: string }[]).map((x) => [x.id, sameShape(x)]));
+    // A built-in module the bank renames or moves is a change, not a new one: compare it with how it comes.
+    const rows = (s: SetupSnapshot) => (key === 'modules' ? allModuleDefs(s.modules ?? []) : s[key] ?? []) as { id: string }[];
+    const a = new Map(rows(before).map((x) => [x.id, sameShape(x)]));
+    const b = new Map(rows(after).map((x) => [x.id, sameShape(x)]));
     const label = (x: any) => x.label ?? x.name ?? x.id;
     for (const [k, x] of b) {
       if (!a.has(k)) out.push({ change: 'add', area, name: label(x) });

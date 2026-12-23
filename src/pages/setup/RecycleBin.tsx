@@ -10,7 +10,7 @@ import { listBin, purgeBinEntry, restoreBin, type BinRow } from './setupApi';
 import { moduleIcon } from './moduleIcons';
 
 /** Tasks and meetings share one colour here. */
-const colorOf = (m: string) => (isIn('fields', m) ? moduleOf(m)!.color : isIn('guard', m) ? '#0e7c8a' : '#5a6272');
+const colorOf = (m: string) => (m === 'modules' ? 'var(--bank-primary)' : isIn('fields', m) ? moduleOf(m)!.color : isIn('guard', m) ? '#0e7c8a' : '#5a6272');
 
 export function RecycleBin() {
   const { push } = useToast();
@@ -50,7 +50,7 @@ export function RecycleBin() {
           return (
             <div key={r.id} className={`binr${gone.includes(r.id) ? ' gone' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
               <span className="tyc" style={{ ['--c' as string]: colorOf(r.module) }}><Icon size={15} aria-hidden="true" /></span>
-              <span><b style={{ fontWeight: 600 }}>{r.label}</b><small>{oneTitle(r.module)} · deleted by {r.deletedBy} {when(r.deletedAt)}{r.withIt ? ` · with ${plural(r.withIt, 'record')}` : ''}</small></span>
+              <span><b style={{ fontWeight: 600 }}>{r.label}</b><small>{r.module === 'modules' ? 'Module' : oneTitle(r.module)} · deleted by {r.deletedBy} {when(r.deletedAt)}{r.withIt ? ` · with ${plural(r.withIt, 'record')}` : ''}</small></span>
               <span className="left" style={{ ['--c' as string]: c }}>{plural(r.daysLeft, 'day')} left<i><b style={{ width: `${(r.daysLeft / 30) * 100}%` }} /></i></span>
               <span className="su-bin-acts">
                 <button type="button" className="btn" onClick={() => void restore(r)} data-testid={`setup-bin-restore-${r.id}`}><RotateCcw size={15} aria-hidden="true" />Restore</button>

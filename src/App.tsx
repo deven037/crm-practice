@@ -52,6 +52,8 @@ import { TicketEdit } from './pages/TicketEdit';
 import { SlaManagement } from './pages/SlaManagement';
 import { SetupShell } from './pages/setup/SetupShell';
 import { Blueprint } from './pages/setup/Blueprint';
+import { ModulesPage } from './pages/modules/ModulesPage';
+import { ModuleBuilder } from './pages/modules/ModuleBuilder';
 import { Workbench } from './pages/setup/Workbench';
 import { Picklists } from './pages/setup/Picklists';
 import { ModuleRules, RuleEditor, Rules } from './pages/setup/Rules';
@@ -208,6 +210,9 @@ export function App() {
             <Route path="/admin/objects/:module" element={<ModuleFieldsRedirect />} />
             <Route path="/setup" element={<Protected roles={['admin']}><SetupShell /></Protected>}>
               <Route index element={<Blueprint />} />
+              <Route path="modules" element={<ModulesPage />} />
+              <Route path="modules/new" element={<ModuleBuilder />} />
+              <Route path="modules/:id" element={<ModuleBuilder />} />
               <Route path="fields" element={<Workbench />} />
               <Route path="fields/:module" element={<Workbench />} />
               <Route path="picklists" element={<Picklists />} />

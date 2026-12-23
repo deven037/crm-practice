@@ -10,7 +10,7 @@ import type { CustomFieldModule } from '../../types';
 import { getAllSync } from '../../data/store';
 import { useSetup } from '../setup/SetupContext';
 import { Dialog, ScreenHead } from '../setup/setupBits';
-import { MODULES, moduleName } from '../setup/setupLogic';
+import { moduleName, setupModules } from '../setup/setupLogic';
 import { CardIcon, CardView } from './CardView';
 import { blankBody, CARD_TYPES, CardBody, CardDef, CardType, evaluate, Rec, RECORD_ONLY, TYPES } from './cardLogic';
 import { cardsApi } from './cardApi';
@@ -156,7 +156,7 @@ function NewCard({ roles, taken, onClose, onMade }: { roles: string[]; taken: st
         {place === 'record' ? (
           <label className="cb-lab">Which module’s pages
             <select value={module} onChange={(e) => setModule(e.target.value as CustomFieldModule)} data-testid="new-module">
-              {MODULES.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
+              {setupModules().map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
             </select>
           </label>
         ) : <p className="muted">It counts the records in each person’s view: their own, or the whole bank as far as their role reaches.</p>}

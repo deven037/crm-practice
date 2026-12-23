@@ -59,7 +59,7 @@ export function startValues(m: OwnModule, body: Rec, v: Viewer): boolean {
   for (const d of defsOf(m.id)) {
     const def = m.fields[d.key]?.def;
     if (!def || d.key in cf) continue;
-    cf[d.key] = d.type === 'date' && def === 'today' ? today() : def;
+    cf[d.key] = d.type === 'date' && def === 'today' ? today() : d.type === 'checkbox' ? def === 'true' : d.type === 'number' || d.type === 'currency' ? Number(def) : def;
   }
   body.customFields = cf;
   if (m.by === 'number') delete body.name;

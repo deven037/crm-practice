@@ -1,5 +1,5 @@
 /** Setup › Picklists & stages: every list of choices, a colour per value, drag to reorder, won/lost, per record type, dependent lists. */
-import { modulesIn, oneOf } from '../../modules';
+import { modulesNow, oneOf } from '../../modules';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GripVertical, Plus, Trash2, X } from 'lucide-react';
@@ -10,7 +10,6 @@ import { keyFor, moduleName, newSetupId, plural, STAGE_FIELD } from './setupLogi
 import { getAllSync } from '../../data/store';
 
 const COLOURS = ['#2f6fe0', '#0f97a8', '#1f9d63', '#6d4fd6', '#d9467a', '#d33a3a', '#c98a12', '#b8860b', '#0e7c8a', '#8a93a6'];
-const LIST_MODULES = modulesIn('lists');
 
 /**
  * Notes a rename for publishing (fix batch 3, P7): the live name it started as, the newest name, and
@@ -321,7 +320,7 @@ function NewPicklist({ onClose }: { onClose: () => void }) {
       <div className="f"><label htmlFor="pkname">Name</label><input id="pkname" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && make()} placeholder="For example Loan sub-product" /></div>
       {taken && <div className="err">Another picklist has that name.</div>}
       <div className="f" style={{ marginTop: 10 }}><label htmlFor="pkmod">Module</label>
-        <select id="pkmod" value={module} onChange={(e) => setModule(e.target.value as StatusCodeModule)}>{LIST_MODULES.map((m) => <option key={m} value={m}>{moduleName(m)}</option>)}</select>
+        <select id="pkmod" value={module} onChange={(e) => setModule(e.target.value as StatusCodeModule)}>{modulesNow('lists', true).map((m) => <option key={m} value={m}>{moduleName(m)}</option>)}</select>
       </div>
       <p style={{ marginTop: 10 }}>Fields of the kind Picklist can then use it in Modules &amp; fields.</p>
     </Dialog>

@@ -1,14 +1,14 @@
 /** Setup › Modules & fields: a module's fields with an inspector, its record types, and what its ToolBox opens. */
-import { oneOf } from '../../modules';
+import { isIn, isOwnKey, moduleOf, oneOf } from '../../modules';
+import { ownModule } from '../../ownModule';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, Lock, Plus, Trash2 } from 'lucide-react';
 import type { CustomFieldDef, CustomFieldModule, FieldAccess, FieldValueRules, LookupTarget, RecordType } from '../../types';
 import { PATTERN_PRESETS } from '../../components/fieldRules';
-import { CUSTOM_FIELD_MODULES } from '../../types';
 import { useSetup } from './SetupContext';
 import { CommitInput, Dialog, KindTag, ScreenHead, Switch } from './setupBits';
-import { autoPreview, defaultAccess, readOnlyRole, KIND_ORDER, KINDS, keyFor, MODULES, moduleName, newSetupId, plural, STAGE_FIELD, stagesOf, withKind } from './setupLogic';
+import { autoPreview, defaultAccess, readOnlyRole, KIND_ORDER, KINDS, keyFor, moduleName, newSetupId, plural, setupModules, STAGE_FIELD, stagesOf, withKind } from './setupLogic';
 import { getFields, testFormula, type FieldRow } from './setupApi';
 import { moduleIcon } from './moduleIcons';
 import { bankLocale } from '../../bankFormat';
@@ -18,7 +18,7 @@ const ACCESS: { v: FieldAccess; name: string }[] = [{ v: 'edit', name: 'Edit' },
 const CHILDREN: Partial<Record<CustomFieldModule, CustomFieldModule[]>> = {
   accounts: ['contacts', 'deals', 'tickets', 'quotes'], deals: ['quotes'], campaigns: ['leads', 'deals'],
 };
-const isModule = (m?: string): m is CustomFieldModule => !!m && (CUSTOM_FIELD_MODULES as readonly string[]).includes(m);
+const isModule = (m?: string): m is CustomFieldModule => isIn('fields', m);
 
 export function Workbench() {
   const params = useParams();
@@ -57,7 +57,7 @@ export function Workbench() {
     <>
       <ScreenHead eyebrow="Build · module" title="Modules & fields" text="What each module is made of. Fields your bank adds work exactly like the ones it came with." />
       <div className="mod-pick" role="group" aria-label="Module">
-        {MODULES.map((m) => {
+        {setupModules().map((m) => {
           const Icon = moduleIcon(m.key);
           return (
             <button key={m.key} type="button" aria-pressed={m.key === module} style={{ ['--c' as string]: m.color }} onClick={() => navigate(`/setup/fields/${m.key}${tab !== 'fields' ? `?tab=${tab}` : ''}`)} data-testid={`setup-module-${m.key}`}>
@@ -282,7 +282,9 @@ function KindSettings({ def, module, put }: { def: CustomFieldDef; module: Custo
     );
   }
   if (def.type === 'rollup') {
-    const kids = CHILDREN[module] ?? [];
+    // Modules the bank made count through their link field.
+    const linked = settings.customFieldDefs.filter((d) => d.type === 'lookup' && d.target === module && isOwnKey(d.module)).map((d) => d.module);
+    const kids = [...new Set([...(CHILDREN[module] ?? []), ...linked])];
     const r = def.rollup ?? { module: kids[0] ?? 'quotes', op: 'count' as const };
     const numeric = (state?.core[r.module] ?? []).filter((f) => f.type === 'number' || f.type === 'currency').map((f) => ({ key: f.key, label: f.label }))
       .concat(settings.customFieldDefs.filter((f) => f.module === r.module && (f.type === 'number' || f.type === 'currency')).map((f) => ({ key: f.key, label: f.label })));
@@ -314,7 +316,7 @@ function KindSettings({ def, module, put }: { def: CustomFieldDef; module: Custo
       <div className="f">
         <span className="flab">Points to</span>
         <select aria-label="Points to" value={def.target ?? 'accounts'} onChange={(e) => put({ target: e.target.value as LookupTarget })}>
-          {MODULES.filter((m) => m.key !== module).map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
+          {setupModules().filter((m) => m.key !== module).map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
           <option value="users">People (users), e.g. a relationship manager</option>
         </select>
       </div>
@@ -521,7 +523,7 @@ function FormulaEditor({ def, module, put }: { def: CustomFieldDef; module: Cust
 function RecordTypes({ module, rts }: { module: CustomFieldModule; rts: RecordType[] }) {
   const { settings, edit } = useSetup();
   const [del, setDel] = useState<RecordType | null>(null);
-  const color = MODULES.find((m) => m.key === module)?.color ?? '#5a6272';
+  const color = moduleOf(module)?.color ?? '#5a6272';
   const stages = stagesOf(module, settings.statusCodeSets);
   const stageSet = settings.statusCodeSets.find((s) => s.module === (module as string) && s.field === STAGE_FIELD[module]);
   const put = (id: string, patch: Partial<RecordType>) => edit((s) => ({ ...s, recordTypes: s.recordTypes.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));

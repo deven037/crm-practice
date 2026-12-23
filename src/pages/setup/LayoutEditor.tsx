@@ -5,7 +5,7 @@
  * the layout's draft at once; Publish makes it what people see. Fields are made in Setup only.
  * The page model and its changes live in layoutEditorLogic.ts.
  */
-import { oneOf } from '../../modules';
+import { isIn, oneOf } from '../../modules';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
@@ -17,7 +17,6 @@ import { apiFetch } from '../../data/apiFetch';
 import { getAllSync } from '../../data/store';
 import { useToast } from '../../components/Toast';
 import type { CustomFieldModule, RoleDef, StatusCodeSet } from '../../types';
-import { CUSTOM_FIELD_MODULES } from '../../types';
 import { getFields } from './setupApi';
 import { CommitInput, Dialog, Switch } from './setupBits';
 import { kindOf, moduleName, plural, STAGE_FIELD, stagesOf, when } from './setupLogic';
@@ -39,7 +38,7 @@ type DragKind = 'newfld' | 'fld' | 'newcard' | 'card' | 'tab' | 'rzx' | 'rzy' | 
 interface Drag { k: DragKind; key?: string; cardId?: string; kind?: string; tabId?: string; label: string; x: number; y: number; moved: boolean; w0: number; h0: number; col: number; undone: boolean }
 type Hint = { t: 'fld' | 'sec' | 'card' | 'cardin' | 'grid' | 'pal'; id: string } | null;
 
-const isModule = (m?: string): m is CustomFieldModule => !!m && (CUSTOM_FIELD_MODULES as readonly string[]).includes(m);
+const isModule = (m?: string): m is CustomFieldModule => isIn('fields', m);
 const json = (method: string, body?: unknown) => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const singular = oneOf;
 const LOOKUP: Record<string, string> = { ownerId: 'users', accountId: 'accounts', dealId: 'deals', campaignId: 'campaigns', contactId: 'contacts' };

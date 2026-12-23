@@ -4,7 +4,7 @@
  */
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../data/apiFetch';
-import { initStore } from '../../data/store';
+import { initStore, showDraftModules } from '../../data/store';
 import { useToast } from '../../components/Toast';
 import type { SetupSnapshot, User } from '../../types';
 import * as api from './setupApi';
@@ -31,7 +31,7 @@ export interface SetupCtx {
   savedAt: number;
 }
 
-const EMPTY: SetupSnapshot = { statusCodeSets: [], customFieldDefs: [], recordTypes: [], roleDefs: [], orgUnits: [], setupRules: [] };
+const EMPTY: SetupSnapshot = { modules: [], statusCodeSets: [], customFieldDefs: [], recordTypes: [], roleDefs: [], orgUnits: [], setupRules: [] };
 const Ctx = createContext<SetupCtx | null>(null);
 
 export function useSetup(): SetupCtx {
@@ -169,6 +169,9 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   }, [edit, state?.live]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Setup names and lists modules as the draft has them; the rest of the app keeps the published ones.
+  showDraftModules(state?.settings.modules ?? null);
+  useEffect(() => () => showDraftModules(null), []);
 
   const value: SetupCtx = {
     state, settings: state?.settings ?? EMPTY, failed, saving, edit, discard, publish, restore, drop, reload, versions, users, refreshUsers, savedAt,

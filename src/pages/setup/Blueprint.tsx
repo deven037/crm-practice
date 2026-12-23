@@ -6,7 +6,7 @@ import { getAllSync } from '../../data/store';
 import type { PageLayout } from '../../types';
 import { useSetup } from './SetupContext';
 import { ScreenHead } from './setupBits';
-import { AREA_SCREEN, MODULES, plural, when, WIRES, wirePath } from './setupLogic';
+import { AREA_SCREEN, mapHeight, plural, setupModules, when, wirePath, wiresOf } from './setupLogic';
 import { moduleIcon } from './moduleIcons';
 
 export function Blueprint() {
@@ -17,7 +17,8 @@ export function Blueprint() {
   const layouts = getAllSync<PageLayout>('pageLayouts');
   const problems = state?.problems ?? [];
 
-  const stats = MODULES.map((m) => {
+  const modules = setupModules();
+  const stats = modules.map((m) => {
     const f = (state?.core[m.key]?.length ?? 0) + settings.customFieldDefs.filter((d) => d.module === m.key).length;
     const rt = settings.recordTypes.filter((r) => r.module === m.key).length;
     const ly = layouts.filter((l) => l.module === m.key).length;
@@ -43,10 +44,10 @@ export function Blueprint() {
           <span className="sp" />
           <span className="mono su-legend"><span><i style={{ background: 'var(--ok-text)' }} />healthy</span><span><i style={{ background: 'var(--amber)' }} />needs a look</span></span>
         </div>
-        <div className="bp-map">
+        <div className="bp-map" style={{ height: mapHeight() }}>
           <svg className="wires" viewBox="0 0 1000 430" preserveAspectRatio="none" aria-hidden="true">
-            {WIRES.map(([a, b]) => {
-              const A = MODULES.find((m) => m.key === a)!, B = MODULES.find((m) => m.key === b)!;
+            {wiresOf(settings.customFieldDefs).map(([a, b]) => {
+              const A = modules.find((m) => m.key === a)!, B = modules.find((m) => m.key === b)!;
               return <path key={`${a}-${b}`} className={hot && (hot === a || hot === b) ? 'hot' : ''} d={wirePath(A, B)} />;
             })}
           </svg>
@@ -115,6 +116,7 @@ export function Blueprint() {
         <section className="su-card panel" aria-label="Quick builds">
           <div className="sec"><b>Quick builds</b></div>
           <div className="qa">
+            <button type="button" onClick={() => navigate('/setup/modules/new')}><b><Plus size={14} aria-hidden="true" />New module</b><small>Lockers, collateral or anything you track</small></button>
             <button type="button" onClick={() => navigate('/setup/fields/deals?new=1')}><b><Plus size={14} aria-hidden="true" />New field</b><small>Formula, lookup, roll-up and 9 more kinds</small></button>
             <button type="button" onClick={() => navigate('/setup/fields/deals?tab=types')}><b><Plus size={14} aria-hidden="true" />Record type</b><small>Like Gold Loan inside Deals</small></button>
             <button type="button" onClick={() => navigate('/setup/rules?new=1')}><b><Plus size={14} aria-hidden="true" />Rule</b><small>Assign, block, warn on duplicates</small></button>

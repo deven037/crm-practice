@@ -15,6 +15,8 @@ export interface DraftState {
   settings: SetupSnapshot;
   live: SetupSnapshot | null;
   core: Record<string, { key: string; label: string; type: string }[]>;
+  /** Own modules: which are published, how many records each holds and in which stage, and keys already taken. */
+  facts: { published: string[]; taken: string[]; records: Record<string, number>; stages: Record<string, Record<string, number>> };
 }
 
 export interface SetupVersionMeta { id: string; number: number; createdAt: string; author: string; note: string; changes?: SetupChange[] }

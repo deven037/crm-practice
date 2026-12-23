@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowRightLeft, CalendarClock,
   Bell, Check, CheckCheck, CheckSquare, Clock, FileText, Hand, Receipt, SlidersHorizontal, Target, TrendingUp, User, Users, X, type LucideIcon,
 } from 'lucide-react';
 import { apiFetch } from '../../data/apiFetch';
@@ -47,6 +48,8 @@ export const KIND_LOOK: Record<Exclude<NotifKind, 'other'>, { icon: LucideIcon; 
   decided: { icon: Check, tone: 'ok', name: 'Decided' },
   assign: { icon: Users, tone: 'info', name: 'Given to you' },
   handover: { icon: Hand, name: 'Handover' },
+  stage: { icon: ArrowRightLeft, tone: 'info', name: 'Moved' },
+  date: { icon: CalendarClock, tone: 'warn', name: 'Coming up' },
   sla: { icon: Clock, tone: 'warn', name: 'Time limit' },
   note: { icon: FileText, name: 'Note' },
 };
