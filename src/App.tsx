@@ -23,6 +23,7 @@ import { Accounts } from './pages/Accounts';
 import { AccountForm } from './pages/AccountForm';
 import { AccountDetail } from './pages/AccountDetail';
 import { AccountEdit } from './pages/AccountEdit';
+import { OwnFormPage, OwnListPage, OwnRecordPage } from './pages/own/OwnPages';
 import { Products } from './pages/Products';
 import { ProductForm } from './pages/ProductForm';
 import { ProductEdit } from './pages/ProductEdit';
@@ -173,6 +174,11 @@ export function App() {
             <Route path="/accounts/new" element={<Protected roles={['admin', 'rep']}><AccountForm /></Protected>} />
             <Route path="/accounts/:id/edit" element={<Protected roles={['admin', 'rep']}><AccountEdit /></Protected>} />
             <Route path="/accounts/:id" element={<Protected><AccountDetail /></Protected>} />
+            {/* The bank's own modules (Setup › Modules): /m/lockers and its records. */}
+            <Route path="/m/:module" element={<Protected><OwnListPage /></Protected>} />
+            <Route path="/m/:module/new" element={<Protected roles={['admin', 'rep']}><OwnFormPage /></Protected>} />
+            <Route path="/m/:module/:id/edit" element={<Protected roles={['admin', 'rep']}><OwnFormPage /></Protected>} />
+            <Route path="/m/:module/:id" element={<Protected><OwnRecordPage /></Protected>} />
             <Route path="/products" element={<Protected><Products /></Protected>} />
             <Route path="/products/new" element={<Protected roles={['admin', 'rep']}><ProductForm /></Protected>} />
             <Route path="/products/:id/edit" element={<Protected roles={['admin', 'rep']}><ProductEdit /></Protected>} />

@@ -1,3 +1,4 @@
+import { moduleOf } from '../modules';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronLeft, ShieldCheck } from 'lucide-react';
@@ -68,7 +69,7 @@ export function QuoteSettingsPage() {
 
   return (
     <div className="deal3 pq3 pq-form-page" data-testid="quote-settings-page">
-      <Link to="/quotes" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Quotes</Link>
+      <Link to="/quotes" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('quotes')!.name}</Link>
       <div className="deal-fcols pq-fcols">
         <div className="card deal-formcard">
           <div className="acct-fhead">

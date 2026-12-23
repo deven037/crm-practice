@@ -1,14 +1,18 @@
 import {
   Building2, CalendarDays, CheckSquare, FileText, Megaphone, Package, Phone, Plus, Target, Ticket, TrendingUp, User, type LucideIcon,
 } from 'lucide-react';
-import { type ModuleKey, moduleOf, oneTitle, SEARCH_ONES, type SearchOne } from '../../modules';
+import { isOwnKey, type ModuleKey, moduleOf, modulesNow, oneTitle, SEARCH_ONES, type SearchOne } from '../../modules';
+import { ownModule, ownModules, ownPath } from '../../ownModule';
+import { iCan } from '../../auth/myAccess';
+import { ownIcon } from '../setup/moduleIcons';
 import { apiFetch } from '../../data/apiFetch';
 import type { Role } from '../../types';
 import { bankLocale } from '../../bankFormat';
 
 /** Search 3.0 (module 11): what GET /api/search returns. Mirrors server/src/routes/search.ts. */
-export const SEARCH_TYPES = SEARCH_ONES;
 export type SearchType = SearchOne;
+/** The kinds of result, in order: the built-in ones, then the bank's own modules by their key. */
+export const searchTypes = (): SearchType[] => [...SEARCH_ONES, ...(modulesNow('search').filter(isOwnKey) as unknown as SearchType[])];
 
 export interface SearchHit {
   type: SearchType;
@@ -45,9 +49,10 @@ export interface SearchResult {
 
 export const SEARCH_MIN_CHARS = 2;
 
-const T = (key: ModuleKey, icon: LucideIcon) => ({ label: moduleOf(key)!.name, one: oneTitle(key), key: key as string, hue: moduleOf(key)!.color, icon });
+interface TypeMeta { label: string; one: string; key: string; hue: string; icon: LucideIcon }
+const T = (key: ModuleKey, icon: LucideIcon) => ({ key, icon });
 /** Each type's names, colour and icon; colours follow the modules' own pages. `key` is the old grouped search's name, kept for test ids. */
-export const TYPE_META: Record<SearchType, { label: string; one: string; key: string; hue: string; icon: LucideIcon }> = {
+const KINDS: Record<SearchType, { key: string; icon: LucideIcon }> = {
   lead: T('leads', Target),
   contact: T('contacts', User),
   account: T('accounts', Building2),
@@ -59,15 +64,23 @@ export const TYPE_META: Record<SearchType, { label: string; one: string; key: st
   meeting: T('meetings', CalendarDays),
   task: T('tasks', CheckSquare),
 };
+export const TYPE_META: Readonly<Record<SearchType, TypeMeta>> = new Proxy({} as Record<SearchType, TypeMeta>, {
+  get: (_t, type): TypeMeta | undefined => {
+    const own = typeof type === 'string' ? ownModule(type) : undefined;
+    const kind = own ? { key: own.id, icon: ownIcon(own.icon) } : KINDS[type as SearchType];
+    const m = moduleOf(kind?.key);
+    return m && kind ? { label: m.name, one: oneTitle(m.key), key: m.key, hue: m.color, icon: kind.icon } : undefined;
+  },
+});
 
-export const isSearchType = (value: string): value is SearchType => (SEARCH_TYPES as readonly string[]).includes(value);
+export const isSearchType = (value: string): value is SearchType => (searchTypes() as readonly string[]).includes(value);
 
 /** Where a result opens. Meetings and tasks have no page of their own: people who may edit get the form, viewers the list. */
 export function hitPath(hit: Pick<SearchHit, 'type' | 'id'>, role: Role | undefined): string {
   const canEdit = role === 'admin' || role === 'rep';
   if (hit.type === 'meeting') return canEdit ? `/calendar/${hit.id}/edit` : '/calendar';
   if (hit.type === 'task') return canEdit ? `/tasks/${hit.id}/edit` : '/tasks';
-  return `/${TYPE_META[hit.type].key}/${hit.id}`;
+  return `${moduleOf(TYPE_META[hit.type]?.key)?.path ?? ''}/${hit.id}`;
 }
 
 export interface HitAction {
@@ -88,6 +101,7 @@ export function hitActions(hit: Pick<SearchHit, 'type' | 'id'>, role: Role | und
   if (hit.type === 'contact') out.push({ label: 'New ticket', to: `/tickets/new?contact=${encodeURIComponent(hit.id)}` });
   if (hit.type === 'deal') out.push({ label: 'New quote', to: `/quotes/new?deal=${encodeURIComponent(hit.id)}` });
   if (hit.type === 'product') out.push({ label: 'Add to a quote', to: `/quotes/new?product=${encodeURIComponent(hit.id)}` });
+  if (isOwnKey(hit.type)) out.push({ label: 'Edit', to: `${hitPath(hit, role)}/edit` });
   if (EDITABLE.includes(hit.type)) out.push({ label: 'Edit', to: `/${TYPE_META[hit.type].key}/${hit.id}/edit` });
   return out.slice(0, 2);
 }
@@ -116,10 +130,13 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'my-tasks', label: 'Open my tasks', where: 'Tasks', to: '/tasks', icon: CheckSquare, create: false },
 ];
 
-export function matchActions(query: string, role: Role | undefined): QuickAction[] {
+export function matchActions(query: string, role: Role | undefined, user?: Parameters<typeof iCan>[0]): QuickAction[] {
   const canCreate = role === 'admin' || role === 'rep';
   const q = query.replace(/^>/, '').trim().toLowerCase();
-  return QUICK_ACTIONS.filter((a) => (canCreate || !a.create) && (!q || a.label.toLowerCase().includes(q) || a.where.toLowerCase().includes(q)));
+  // Renamed modules read as the bank calls them, and its own modules have their New too.
+  const named = QUICK_ACTIONS.map((a) => { const m = modulesNow('fields').concat('tasks').map(moduleOf).find((x) => a.create && x && a.to === `${x.path}/new`); return m ? { ...a, label: `New ${m.one}`, where: m.name } : a; });
+  const made: QuickAction[] = ownModules().filter((m) => !m.hidden && iCan(user, m.id, 'create')).map((m) => ({ id: `new-${m.id}`, label: `New ${m.one.toLowerCase()}`, where: m.name, to: `${ownPath(m.id)}/new`, icon: Plus, create: true }));
+  return [...named, ...made].filter((a) => (canCreate || !a.create) && (!q || a.label.toLowerCase().includes(q) || a.where.toLowerCase().includes(q)));
 }
 
 export const isActionQuery = (query: string) => query.trimStart().startsWith('>');
@@ -152,7 +169,7 @@ export const matchLine = (hit: Pick<SearchHit, 'matchedIn' | 'matchedValue'>) =>
 
 /** Groups hits by type in the fixed type order, keeping each group's order. */
 export function groupHits(hits: SearchHit[]): { type: SearchType; hits: SearchHit[] }[] {
-  return SEARCH_TYPES.map((type) => ({ type, hits: hits.filter((h) => h.type === type) })).filter((g) => g.hits.length > 0);
+  return searchTypes().map((type) => ({ type, hits: hits.filter((h) => h.type === type) })).filter((g) => g.hits.length > 0);
 }
 
 /** The text of a query with its type:, owner: and status: tokens taken out, and the tokens themselves. */

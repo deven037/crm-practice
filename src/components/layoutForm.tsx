@@ -235,4 +235,5 @@ export interface CustomProps {
   values: CustomFieldValues;
   onChange: (key: string, value: CustomValue) => void;
   errors?: Record<string, string>;
+  saved?: CustomFieldValues;
 }

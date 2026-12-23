@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules';
 import { ChangeEvent, CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronLeft, Clock, MessageCircle, Paperclip, Plus, X } from 'lucide-react';
@@ -184,7 +185,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
     <div className="field">
       <span className="field-label">Account</span>
       <SearchPicker label="Account" find="Type a company" testId="ticket-account" value={draft.accountId ?? ''}
-        options={[{ value: '', label: 'No account' }, ...[...accounts].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]}
+        options={[{ value: '', label: `No ${oneOf('accounts')}` }, ...[...accounts].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name }))]}
         onPick={(v) => set({ accountId: v || null })} />
     </div>
   );
@@ -250,11 +251,11 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
 
   return (
     <div className="deal3 tk3 tk-form-page" data-testid="ticket-form-page">
-      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? ticketRef(existing) : 'Tickets'}</Link>
+      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? ticketRef(existing) : moduleOf('tickets')!.name}</Link>
       <div className="deal-fcols tk-fcols">
         <div className="card deal-formcard">
           <div className="acct-fhead">
-            <h1>{existing ? `Edit ${ticketRef(existing)}` : 'New ticket'}</h1>
+            <h1>{existing ? `Edit ${ticketRef(existing)}` : `New ${oneOf('tickets')}`}</h1>
             <p>{existing ? 'Changing the priority moves the due times. Everything else keeps the clock as it is.' : layout ? `Layout: ${layout.name}` : 'A customer’s problem, from first message to fix.'}</p>
           </div>
 
@@ -315,7 +316,7 @@ export function TicketForm({ existing }: { existing?: Ticket } = {}) {
           <div className="form-actions deal-savebar">
             <Link to={backTo} className="btn">Cancel</Link>
             <button type="button" className="btn btn-primary contacts-primary" disabled={busy} onClick={submit} data-testid="save-ticket">
-              <Check size={15} aria-hidden="true" /> {busy ? 'Saving…' : existing ? 'Save changes' : 'Create ticket'}
+              <Check size={15} aria-hidden="true" /> {busy ? 'Saving…' : existing ? 'Save changes' : `Create ${oneOf('tickets')}`}
             </button>
           </div>
         </div>

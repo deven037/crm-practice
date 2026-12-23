@@ -4,7 +4,7 @@
  * kept until the person leaves the module.
  */
 import { apiFetch } from '../../data/apiFetch';
-import { STANDARD_VIEWS, SavedView, ViewBody, ViewModule, Me, roleIdOf } from './viewLogic';
+import { SavedView, standardViews, ViewBody, ViewModule, Me, roleIdOf } from './viewLogic';
 
 export interface ViewPrefs { defaults: Record<string, string>; used: Record<string, string> }
 interface State {
@@ -38,7 +38,7 @@ export function resetViews() { state = EMPTY; loading = null; session.last = {};
 export function viewsFor(mod: ViewModule, me: Me | null | undefined, s: State = state): SavedView[] {
   const role = me ? roleIdOf(me) : '';
   const admin = me?.role === 'admin';
-  const std = STANDARD_VIEWS.filter((v) => v.mod === mod && (admin || !(s.stdHidden[v.id] ?? []).includes(role)));
+  const std = standardViews(mod).filter((v) => (admin || !(s.stdHidden[v.id] ?? []).includes(role)));
   return [...std, ...s.views.filter((v) => v.mod === mod)];
 }
 

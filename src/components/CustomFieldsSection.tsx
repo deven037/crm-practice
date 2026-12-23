@@ -8,6 +8,8 @@ import type { FormRules } from './layoutForm';
 import { fittingChoices, customText, CustomValue, isComputed, lookupChoices, lookupLink } from './customFieldValue';
 import { newRecordType } from '../data/newRecordType';
 import { ruleProblem } from './fieldRules';
+import { ownModule } from '../ownModule';
+import { currencySymbol } from '../bankFormat';
 
 export type CustomFieldValues = Record<string, CustomValue>;
 
@@ -61,6 +63,7 @@ export function CustomFieldsSection({
   includeIds,
   rules,
   bare,
+  saved,
 }: {
   module: CustomFieldModule;
   target: LayoutTarget;
@@ -72,6 +75,8 @@ export function CustomFieldsSection({
   includeIds?: string[];
   /** The layout's field settings (required, read-only, help, show only when), from useFormRules. */
   rules?: FormRules;
+  /** The values a saved record already has: a field marked "cannot be changed later" is shut once it has one. */
+  saved?: CustomFieldValues;
   /** Only the field boxes, no wrapper: a layout section places them (any of the module's fields). */
   bare?: boolean;
 }) {
@@ -119,7 +124,7 @@ export function CustomFieldsSection({
       case 'currency':
         control = (
           <div className="cf-money">
-            <span aria-hidden="true">$</span>
+            <span aria-hidden="true">{currencySymbol()}</span>
             <input id={controlId} className="input" type="number" inputMode="decimal" min={0} step="any" value={typeof raw === 'number' ? raw : ''} onChange={(e) => set(num(e.target.value))} {...aria} />
           </div>
         );
@@ -179,13 +184,18 @@ export function CustomFieldsSection({
       default:
         control = <input id={controlId} className="input" value={typeof raw === 'string' ? raw : raw == null ? '' : String(raw)} onChange={(e) => set(e.target.value)} {...aria} />;
     }
+    const extra = ownModule(module)?.fields[f.key];
+    if (extra?.long) control = <textarea id={controlId} className="input" rows={4} value={raw == null ? '' : String(raw)} onChange={(e) => set(e.target.value)} {...aria} />;
+    const shut = !!extra?.lock && !!saved && !isBlank(saved[f.key]);
+    if (shut) control = <output id={controlId} className="input cf-computed">{customText(f, raw)}</output>;
     const box = (
-      <div className="field" key={f.id} data-testid={`custom-field-${f.key}`}>
+      <div className={extra?.long ? 'field field-span' : 'field'} key={f.id} data-testid={`custom-field-${f.key}`}>
         <label className="field-label" htmlFor={controlId}>
           {f.label}
           {f.required && !isComputed(f) ? ' *' : ''}
         </label>
         {control}
+        {shut && <span className="lf-help">Cannot be changed after saving.</span>}
         {f.help && <span className="lf-help">{f.help}</span>}
         {error && <span className="field-error" id={errorId}>{error}</span>}
       </div>

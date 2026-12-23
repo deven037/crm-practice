@@ -16,10 +16,16 @@ import {
 } from './activity/activityLogic';
 import { activityTypes, Face, findTarget, hue, linkTargets, RecordChip, typeStyle } from './activity/activityBits';
 import { bankLocale } from '../bankFormat';
+import { iCan } from '../auth/myAccess';
+import { ownModules, ownPath, stageOf } from '../ownModule';
+import { defsOf, type OwnRecord, valueOf } from './own/ownLogic';
 
 const HOUR = 52;
 const HOURS = (DAY_END - DAY_START) / 60;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Something due on a day: a task, or a record of a module whose builder puts one of its dates on the calendar. */
+type Due = TaskItem & { to?: string; hue?: string; what?: string };
 
 interface Drag {
   id: string;
@@ -52,9 +58,21 @@ export function Calendar() {
   const wrap = useRef<HTMLDivElement>(null);
   const targets = useMemo(() => linkTargets(), [meetings]);
   const now = new Date();
+  const [dated, setDated] = useState<Due[]>([]);
+
+  const loadDated = () => Promise.all(ownModules().filter((m) => m.cfg.calendar && !m.hidden && iCan(user, m.id, 'view')).map(async (m) => {
+    const rows = await getAll<OwnRecord>(m.id).catch((): OwnRecord[] => []);
+    const label = defsOf(m.id).find((x) => x.key === m.cfg.calendar)?.label ?? m.one;
+    return rows.flatMap((r): Due[] => {
+      const on = valueOf(r, m.cfg.calendar);
+      if (typeof on !== 'string' || !on || stageOf(m, r.stage)?.kind === 'bad') return [];
+      return [{ id: `${m.id}:${r.id}`, title: `${r.name}: ${label.toLowerCase()}`, dueDate: on.slice(0, 10), priority: 'Medium', completed: false, ownerId: r.ownerId ?? '', to: `${ownPath(m.id)}/${r.id}`, hue: m.color, what: m.one } as Due];
+    });
+  })).then((l) => setDated(l.flat()));
 
   const load = async () => {
     setFailed(false);
+    void loadDated();
     try {
       const [m, t, u] = await Promise.all([
         getAll<Meeting>('meetings'),
@@ -84,8 +102,8 @@ export function Calendar() {
 
   const shown = meetings.filter((m) => !people.length || people.includes(m.ownerId) || m.attendeeIds.some((id) => people.includes(id)));
   // Tasks due on a day, for the people shown (fix batch 4, A6 + W7). Timed ones sit at their time.
-  const tasksOn = (d: Date) => tasks.filter((t) => dayOffset(t.dueDate, d) === 0 && ownedBy(t, people));
-  const timeOf = (t: TaskItem) => parseHm(t.dueTime);
+  const tasksOn = (d: Date): Due[] => [...tasks, ...dated].filter((t) => dayOffset(t.dueDate, d) === 0 && ownedBy(t, people));
+  const timeOf = (t: Due) => parseHm(t.dueTime);
   const days = Array.from({ length: 7 }, (_, i) => addDays(anchor, i));
   const personChoices = [...users].sort((a, b) => a.name.localeCompare(b.name));
   const step = (by: number) => {
@@ -178,13 +196,13 @@ export function Calendar() {
         ))}
       </div>
       <div className="act-wk-all">
-        <div>Tasks</div>
+        <div>{dated.length ? 'Due' : 'Tasks'}</div>
         {days.map((d) => {
           const due = tasksOn(d).filter((t) => timeOf(t) === null);
           return (
             <div key={d.toISOString()}>
               {due.slice(0, 2).map((t) => (
-                <Link key={t.id} to="/tasks" className={classNames('act-wk-task', t.completed && 'done')} style={hue(PRIORITY_HUE[t.priority])} title={t.title}>{t.title}</Link>
+                <Link key={t.id} to={t.to ?? '/tasks'} className={classNames('act-wk-task', t.completed && 'done')} style={hue(t.hue ?? PRIORITY_HUE[t.priority])} title={t.title}>{t.title}</Link>
               ))}
               {due.length > 2 && <Link to="/tasks" className="act-more">+{due.length - 2} more</Link>}
             </div>
@@ -276,7 +294,7 @@ export function Calendar() {
                   </button>
                 ))}
                 {ts.slice(0, Math.max(0, 3 - ms.length)).map((t) => (
-                  <Link key={t.id} to="/tasks" className="act-mo-ev act-mo-task" style={hue(PRIORITY_HUE[t.priority])} data-testid="calendar-month-task">
+                  <Link key={t.id} to={t.to ?? '/tasks'} className="act-mo-ev act-mo-task" style={hue(t.hue ?? PRIORITY_HUE[t.priority])} data-testid="calendar-month-task">
                     <i /><span>{t.dueTime ? `${t.dueTime} ` : ''}{t.title}</span>
                   </Link>
                 ))}
@@ -304,8 +322,8 @@ export function Calendar() {
               </button>
             ))}
             {ts.map((t) => (
-              <Link key={t.id} to="/tasks" className="act-ag-ev act-ag-task" style={hue(PRIORITY_HUE[t.priority])} data-testid="calendar-agenda-task">
-                <time>{t.dueTime ?? 'Any time'}</time><i /><span><b>{t.title}</b><small>Task · {t.priority}</small></span>
+              <Link key={t.id} to={t.to ?? '/tasks'} className="act-ag-ev act-ag-task" style={hue(t.hue ?? PRIORITY_HUE[t.priority])} data-testid="calendar-agenda-task">
+                <time>{t.dueTime ?? 'Any time'}</time><i /><span><b>{t.title}</b><small>{t.what ?? `Task · ${t.priority}`}</small></span>
               </Link>
             ))}
           </div>

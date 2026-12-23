@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { moneyShort } from './quotes/quoteLogic';
 import {
-  agoText, fetchSearch, groupHits, hitActions, hitPath, isSearchType, matchLine, rememberSearch, SEARCH_MIN_CHARS, SEARCH_TYPES,
+  agoText, fetchSearch, groupHits, hitActions, hitPath, isSearchType, matchLine, rememberSearch, SEARCH_MIN_CHARS, searchTypes,
   splitTokens, TYPE_META, type SearchHit, type SearchResult,
 } from './search/searchLogic';
 import { LockNote, Marked, TypeIcon } from './search/searchBits';
@@ -124,7 +124,7 @@ export default function SearchPage() {
   const filtered = types.length + owners.length + statuses.length > 0;
   const best = data && data.page === 1 && data.items[0] && data.items[0].score >= 50 ? data.items[0] : null;
   const rest = useMemo(() => (data ? (best ? data.items.slice(1) : data.items) : []), [data, best]);
-  const typeTotal = data ? SEARCH_TYPES.reduce((sum, t) => sum + (data.counts[t] ?? 0), 0) : 0;
+  const typeTotal = data ? searchTypes().reduce((sum, t) => sum + (data.counts[t] ?? 0), 0) : 0;
   const open = (hit: SearchHit) => navigate(hitPath(hit, role));
 
   const removeToken = (token: string) => update({ q: [...tokens.filter((t) => t !== token), draft].join(' ').replace(/\s+/g, ' ').trim(), owners: [], statuses: [] }, true);
@@ -173,7 +173,7 @@ export default function SearchPage() {
       {data && data.total > 0 && (
         <>
           <div className={`sx-spec${types.length ? ' picked' : ''}`} role="group" aria-label="Results by type" data-testid="search-type-bar">
-            {SEARCH_TYPES.filter((t) => data.counts[t]).map((t, i) => {
+            {searchTypes().filter((t) => data.counts[t]).map((t, i) => {
               const Icon = TYPE_META[t].icon;
               return (
                 <button
@@ -192,7 +192,7 @@ export default function SearchPage() {
             })}
           </div>
           <div className="sx-spec-k">
-            {SEARCH_TYPES.filter((t) => data.counts[t]).map((t) => (
+            {searchTypes().filter((t) => data.counts[t]).map((t) => (
               <span key={t} style={{ ['--c' as string]: TYPE_META[t].hue }}><i />{TYPE_META[t].label} {data.counts[t]}</span>
             ))}
             {typeTotal > 0 && filtered && (

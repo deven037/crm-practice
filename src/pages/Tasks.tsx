@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -296,7 +297,7 @@ export function Tasks() {
       <div className="page-header">
         <div>
           <span className="act-eyebrow">{now.toLocaleDateString(bankLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-          <h1>Tasks</h1>
+          <h1>{moduleOf('tasks')!.name}</h1>
           <p className="page-subtitle">What needs doing, by when, and for which customer.</p>
         </div>
         <div className="page-actions">
@@ -304,7 +305,7 @@ export function Tasks() {
           {canManage && <Link className="btn" to="/activity/new"><CalendarDays size={16} /> Log activity</Link>}
           {canManage && (
             <button className="btn btn-primary contacts-primary" data-testid="new-task" onClick={() => navigate('/tasks/new')}>
-              <Plus size={16} /> New task
+              <Plus size={16} /> New {oneOf('tasks')}
             </button>
           )}
         </div>
@@ -386,7 +387,7 @@ export function Tasks() {
         <section className="card act-tasks" data-testid="task-list">
           {openCount === 0 && (
             <div className="act-cele">
-              <b>{shown.length === 0 && !filtering ? 'No tasks yet' : 'All clear'}</b>
+              <b>{shown.length === 0 && !filtering ? `No ${manyOf('tasks')} yet` : 'All clear'}</b>
               {filtering ? 'Nothing open matches these filters.' : canManage ? 'Add a task above.' : 'Tasks appear here once a rep or admin adds them.'}
             </div>
           )}
@@ -451,7 +452,7 @@ export function Tasks() {
           footer={
             <>
               <button className="btn" onClick={() => setDeleting(null)}>Keep task</button>
-              <button className="btn btn-danger" data-testid="confirm-delete-btn" onClick={confirmDelete}><Trash2 size={14} /> Delete task</button>
+              <button className="btn btn-danger" data-testid="confirm-delete-btn" onClick={confirmDelete}><Trash2 size={14} /> Delete {oneOf('tasks')}</button>
             </>
           }
         >

@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -110,7 +111,7 @@ export function Deals() {
 
   // The saved view comes after the page's own useState and useEffect calls (page tests count them in order).
   const sv = useSavedView('deals', deals);
-  const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? 'No account';
+  const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? `No ${oneOf('accounts')}`;
   const ownerName = (id: string) => users.find((u) => u.id === id)?.name ?? '—';
   const shown = filterPipeline(sv.rows, { query, owners, close }, accountName).filter((d) => !openOnly || isOpenStage(d.stage));
   const open = shown.filter((d) => isOpenStage(d.stage));
@@ -175,7 +176,7 @@ export function Deals() {
     <div className="deal3 deal-list-page" data-testid="deals-page">
       <div className="page-header">
         <div>
-          <h1>Deals</h1>
+          <h1>{moduleOf('deals')!.name}</h1>
           <p className="page-subtitle">Every opportunity, from first conversation to signed facility.</p>
         </div>
         <div className="page-actions">
@@ -183,7 +184,7 @@ export function Deals() {
           <ExportButton module="deals" ids={shown.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-deal" onClick={() => (sv.newLayout ? navigate(`/deals/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} /> New deal
+              <Plus size={16} /> New {oneOf('deals')}
             </button>
           )}
         </div>
@@ -264,17 +265,17 @@ export function Deals() {
         </div>
       ) : deals.length === 0 ? (
         <div className="empty-cell" data-testid="deals-empty">
-          <strong>No deals yet</strong>
+          <strong>No {manyOf('deals')} yet</strong>
           <p>{canWrite ? 'Create your first deal to start the pipeline.' : 'Deals will appear here once a rep or admin adds them.'}</p>
           {canWrite && (
             <button className="btn btn-primary contacts-primary" onClick={() => setLayoutPickerOpen(true)}>
-              <Plus size={16} /> New deal
+              <Plus size={16} /> New {oneOf('deals')}
             </button>
           )}
         </div>
       ) : shown.length === 0 ? (
         <div className="empty-cell" data-testid="deals-no-match">
-          <strong>{query.trim() ? `No deals match “${query.trim()}”` : 'No deals match these filters'}</strong>
+          <strong>{query.trim() ? `No ${manyOf('deals')} match “${query.trim()}”` : `No ${manyOf('deals')} match these filters`}</strong>
           <p>Check the spelling, or clear the filters to see all {deals.length} deals.</p>
           <button type="button" className="btn" onClick={clear}>Clear filters</button>
         </div>
@@ -314,7 +315,7 @@ export function Deals() {
                           <MiniCrest account={account} />
                           <div>
                             <Link to={`/deals/${d.id}`} onClick={(e) => e.stopPropagation()}>{d.name}</Link>
-                            <small>{account?.name ?? 'No account'}</small>
+                            <small>{account?.name ?? `No ${oneOf('accounts')}`}</small>
                           </div>
                         </div>
                       </td>

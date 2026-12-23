@@ -1,3 +1,4 @@
+import { manyOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getById } from '../data/store';
@@ -27,7 +28,7 @@ export function QuoteEdit() {
 
   if (state === 'loading') return <Spinner label="Loading quote…" />;
   if (state === 'failed') return <div className="banner banner-error" role="alert">This quote couldn’t load. Check your connection and reload the page.</div>;
-  if (state === 'missing' || !quote) return <div className="empty-cell">Quote not found. <Link to="/quotes">Back to quotes</Link></div>;
+  if (state === 'missing' || !quote) return <div className="empty-cell">Quote not found. <Link to="/quotes">Back to {manyOf('quotes')}</Link></div>;
   if (quote.status === 'Accepted') {
     return <div className="empty-cell">{quote.quoteNumber} is accepted and can’t change. <Link to={`/quotes/new?from=${quote.id}`}>Duplicate it</Link> to quote again.</div>;
   }

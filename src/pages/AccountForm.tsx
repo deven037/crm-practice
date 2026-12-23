@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
@@ -93,12 +94,12 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
 
   return (
     <div className="acct3 acct-form-page" data-testid="account-form-page">
-      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : 'Accounts'}</Link>
+      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : moduleOf('accounts')!.name}</Link>
 
       <div className="acct-fcols">
         <div className="card acct-formcard">
           <div className="acct-fhead">
-            <h1>{existing ? 'Edit account' : 'New account'}</h1>
+            <h1>{existing ? `Edit ${oneOf('accounts')}` : `New ${oneOf('accounts')}`}</h1>
             <p>{layout ? `Layout: ${layout.name}` : 'A customer organisation that contacts, deals and quotes are tied to.'}</p>
           </div>
 
@@ -239,7 +240,7 @@ export function AccountForm({ existing }: { existing?: Account } = {}) {
               Cancel
             </button>
             <button className="btn btn-primary contacts-primary" data-testid="save-account-btn" disabled={busy} onClick={submit}>
-              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : 'Create account'}
+              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : `Create ${oneOf('accounts')}`}
             </button>
           </div>
         </div>

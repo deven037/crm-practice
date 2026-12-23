@@ -3,9 +3,8 @@
  * a note's mentions. The server decides who is really told (server/src/notes.ts).
  */
 
-import { isIn, type ModuleIn, modulesIn } from '../../modules';
+import { isIn, type ModuleIn } from '../../modules';
 
-export const NOTE_MODULES = modulesIn('notes');
 export type NoteModule = ModuleIn<'notes'>;
 export const isNoteModule = (m: string): m is NoteModule => isIn('notes', m);
 

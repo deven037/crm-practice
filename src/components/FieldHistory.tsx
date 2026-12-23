@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CustomFieldModule, FieldHistoryEntry } from '../types';
 import { apiFetch } from '../data/apiFetch';
+import { isOwnKey } from '../modules';
 import { formatDate, formatDateTime } from '../utils';
 import { fieldShapes, shapeFor, valueText, type FieldShape } from './LayoutRecordPages';
 
@@ -40,7 +41,7 @@ export function mergeHistory(entries: FieldHistoryEntry[], older: HistoryLine[],
 }
 
 /** Fields whose moves the record's own history already tells (a deal's stage, a quote's status). */
-export const toldElsewhere = (module: string) => (module === 'deals' ? ['stage'] : module === 'quotes' || module === 'campaigns' ? ['status'] : []);
+export const toldElsewhere = (module: string) => (module === 'deals' || isOwnKey(module) ? ['stage', 'stageAt', 'stageHistory'] : module === 'quotes' || module === 'campaigns' ? ['status'] : []);
 
 /**
  * The History card (fix batch 2, findings K8 and F21): every saved change, field by field,

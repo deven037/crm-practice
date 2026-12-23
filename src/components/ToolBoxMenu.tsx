@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Wrench } from 'lucide-react';
+import { ChevronDown, ExternalLink, Wrench } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 
 /** Setup screens are for admins; these few set-up pages stay open to the people who work in the module. */
@@ -11,6 +11,8 @@ export const linksFor = (links: ToolBoxLink[], role: string | undefined) =>
 export interface ToolBoxLink {
   label: string;
   to: string;
+  /** An address outside the app: opens in a new tab, for everyone. */
+  out?: boolean;
 }
 
 /** The module's set-up shortcuts (rules, status codes, import, fields, layout) behind one button in the page header. */
@@ -45,7 +47,11 @@ export function ToolBoxMenu({ links: all }: { links: ToolBoxLink[] }) {
       </button>
       {open && (
         <div className="toolbox-menu-pop" role="menu">
-          {links.map((link) => (
+          {links.map((link) => link.out ? (
+            <a key={link.to + link.label} href={link.to} target="_blank" rel="noopener noreferrer" role="menuitem" className="toolbox-menu-link" onClick={() => setOpen(false)}>
+              {link.label} <ExternalLink size={13} aria-label="(opens in a new tab)" />
+            </a>
+          ) : (
             <Link key={link.to} to={link.to} role="menuitem" className="toolbox-menu-link" onClick={() => setOpen(false)}>
               {link.label}
             </Link>

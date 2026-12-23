@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -112,7 +113,7 @@ export function Quotes() {
         <QuoteThumb quote={q} />
         <span className="pq-qm">
           <span className="t"><b>{q.quoteNumber}</b><span>{accountName(q.accountId)}</span></span>
-          <small>{dealName(q.dealId) || 'No deal'} · {plural(q.lineItems.length, 'line')}{owner ? ` · ${owner.name}` : ''}</small>
+          <small>{dealName(q.dealId) || `No ${oneOf('deals')}`} · {plural(q.lineItems.length, 'line')}{owner ? ` · ${owner.name}` : ''}</small>
         </span>
         <span className={classNames('pq-vd', v.tone)}>
           {v.kind === 'draft' && <><Clock size={15} aria-hidden="true" /><span>Valid till <b>{shortDay(q.validUntil, now)}</b></span></>}
@@ -136,7 +137,7 @@ export function Quotes() {
     <div className="pq3" data-testid="quotes-page">
       <div className="page-header">
         <div>
-          <h1>Quotes</h1>
+          <h1>{moduleOf('quotes')!.name}</h1>
           <p className="pq-sub">{moneyShort(openValue)} first-year value still open across {plural(open.length, 'quote')}.</p>
         </div>
         <div className="page-actions">
@@ -144,7 +145,7 @@ export function Quotes() {
           <ExportButton module="quotes" ids={shown.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-quote" onClick={() => navigate('/quotes/new')}>
-              <Plus size={16} aria-hidden="true" /> New quote
+              <Plus size={16} aria-hidden="true" /> New {oneOf('quotes')}
             </button>
           )}
         </div>
@@ -194,7 +195,7 @@ export function Quotes() {
 
       {loading && <div className="pq-card-box pq-empty">Loading quotes…</div>}
       {!loading && !failed && quotes.length === 0 && (
-        <div className="pq-card-box pq-empty"><b>No quotes yet</b>{canWrite ? 'Make the first one with New quote.' : ''}</div>
+        <div className="pq-card-box pq-empty"><b>No {manyOf('quotes')} yet</b>{canWrite ? `Make the first one with New ${oneOf('quotes')}.` : ''}</div>
       )}
       {!loading && quotes.length > 0 && filter !== 'all' && (
         <section className="pq-grp">

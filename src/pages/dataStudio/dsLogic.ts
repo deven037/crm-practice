@@ -4,12 +4,14 @@
  * the rows that go to the pipeline. The pipeline itself is the bank's repository on GitHub
  * Actions (server/src/routes/analysis.ts); nothing here runs Python.
  */
-import { isIn, type ModuleIn, moduleOf, modulesIn } from '../../modules';
+import { isIn, type ModuleIn, moduleOf, modulesNow } from '../../modules';
+import { ownCoreFields, ownModule } from '../../ownModule';
+import { getAllSync } from '../../data/store';
 import type { Account, Campaign, CustomFieldDef, Deal, OrgUnit, Quote, User } from '../../types';
 import { lineAmount } from '../quotes/quoteMath';
 import { bankLocale, bankTimeZone } from '../../bankFormat';
 
-export const DS_MODULES = modulesIn('studio');
+export const dsModules = (): DsModule[] => modulesNow('studio') as DsModule[];
 export type DsModule = ModuleIn<'studio'>;
 
 /** t text, p picklist, m money, n number, d date. */
@@ -17,8 +19,8 @@ export type DsKind = 't' | 'p' | 'm' | 'n' | 'd';
 export const KIND_TAG: Record<DsKind, string> = { t: 'text', p: 'pick', m: 'money', n: '123', d: 'date' };
 
 export interface DsModuleMeta { name: string; color: string; icon: string; category: string }
-const meta = (key: DsModule, icon: string, category: string): DsModuleMeta => ({ name: moduleOf(key)!.name, color: moduleOf(key)!.color, icon, category });
-export const MODULE_META: Record<DsModule, DsModuleMeta> = {
+const meta = (_key: DsModule, icon: string, category: string) => ({ icon, category });
+const LOOKS: Record<DsModule, { icon: string; category: string }> = {
   leads: meta('leads', 'target', 'Status'),
   contacts: meta('contacts', 'user', 'Account industry'),
   accounts: meta('accounts', 'building', 'Industry'),
@@ -29,7 +31,11 @@ export const MODULE_META: Record<DsModule, DsModuleMeta> = {
   quotes: meta('quotes', 'file', 'Status'),
 };
 export const isDsModule = (m: string): m is DsModule => isIn('studio', m);
-export const moduleMeta = (m: string): DsModuleMeta => (isDsModule(m) ? MODULE_META[m] : { name: m, color: '#8a93a6', icon: 'box', category: '' });
+export function moduleMeta(m: string): DsModuleMeta {
+  const e = moduleOf(m), own = ownModule(m);
+  if (!e || !(own || LOOKS[m as DsModule])) return { name: e?.name ?? m, color: '#8a93a6', icon: 'box', category: '' };
+  return { name: e.name, color: e.color, ...(own ? { icon: own.icon, category: 'Stage' } : LOOKS[m as DsModule]) };
+}
 
 type Row = Record<string, any>;
 
@@ -102,21 +108,37 @@ const CUSTOM_KIND: Record<string, DsKind> = {
   number: 'n', currency: 'm', rollup: 'n', dropdown: 'p', checkbox: 'p', date: 'd',
 };
 
+/** A module the bank made: its name, stage, next step and created date, then its owner. */
+function ownFields(module: DsModule): DsField[] | undefined {
+  const m = ownModule(module);
+  return m && [
+    ...ownCoreFields(m).filter((f) => f.key !== 'ownerId').map((f) => own(f.key, f.label, f.key === 'stage' ? 'p' : f.type === 'date' ? 'd' : 't')),
+    own('layoutName', 'Layout', 'p'),
+  ];
+}
+const baseFields = (module: DsModule): DsField[] => ownFields(module) ?? OWN_FIELDS[module];
+const relatedFields = (module: DsModule): DsField[] => { const m = ownModule(module); return m ? (m.cfg.owner === 'none' ? [] : OWNER) : RELATED[module]; };
+
 /** Every field a module offers: its own, the bank's custom fields, then those read from related records. */
 export function fieldsFor(module: DsModule, customDefs: CustomFieldDef[] = []): DsField[] {
   const custom = customDefs.filter((d) => d.module === module && d.type !== 'file').map((d): DsField => {
     const kind = CUSTOM_KIND[d.type] ?? 't';
     return { key: `cf.${d.key}`, label: d.label, kind, via: '', get: (r) => {
       const v = (r.customFields ?? {})[d.key];
+      if (d.type === 'lookup' && d.target && v) {
+        const title = moduleOf(d.target)?.title ?? 'name';
+        return (getAllSync<Row>(d.target).find((x) => x.id === v) ?? {})[title] ?? v;
+      }
       return d.type === 'checkbox' ? yesNo(v) : v;
     } };
   });
-  const taken = new Set(OWN_FIELDS[module].map((f) => f.label.toLowerCase()));
-  return [...OWN_FIELDS[module], ...custom.filter((f) => !taken.has(f.label.toLowerCase())), ...RELATED[module]];
+  const base = baseFields(module);
+  const taken = new Set(base.map((f) => f.label.toLowerCase()));
+  return [...base, ...custom.filter((f) => !taken.has(f.label.toLowerCase())), ...relatedFields(module)];
 }
 
 /** The fields a new dataset starts with. */
-export const defaultFields = (module: DsModule) => OWN_FIELDS[module].slice(0, 5).map((f) => f.key);
+export const defaultFields = (module: DsModule) => baseFields(module).slice(0, 5).map((f) => f.key);
 
 /* ---------- values ---------- */
 
@@ -265,7 +287,7 @@ export function profile(module: DsModule, chosen: string[], filters: DsFilter[],
   if (duplicates) checks.push({ level: 'warn', title: `${duplicates.toLocaleString(bankLocale())} ${duplicates === 1 ? 'row looks' : 'rows look'} the same`, sub: 'The pipeline removes exact duplicates while cleaning.' });
   if (fields.length && !fields.some((f) => f.kind === 'm' || f.kind === 'n')) checks.push({ level: 'info', title: 'No number or amount fields', sub: 'Add one to get averages, spread and outliers in the report.' });
   if (fields.length && !fields.some((f) => f.kind === 'p')) {
-    const hint = all.find((f) => f.label === MODULE_META[module].category && f.kind === 'p') ?? all.find((f) => f.kind === 'p');
+    const hint = all.find((f) => f.label === moduleMeta(module).category && f.kind === 'p') ?? all.find((f) => f.kind === 'p');
     checks.push({ level: 'info', title: 'No picklist field', sub: hint ? `Add ${hint.label} to get counts by category.` : 'Add one to get counts by category.' });
   }
   const skippedFilters = filters.length - ready.length;

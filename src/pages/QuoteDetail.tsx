@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Check, ChevronLeft, Copy, Hourglass, MoreHorizontal, Pencil, Printer, Send, ShieldCheck, Trash2, Undo2, X } from 'lucide-react';
@@ -77,7 +78,7 @@ export function QuoteDetail() {
 
   if (state === 'loading') return <Spinner label="Loading quote…" />;
   if (state === 'failed') return <div className="banner banner-error" role="alert">This quote couldn’t load. Check your connection and reload the page.</div>;
-  if (state === 'missing' || !quote) return <div className="empty-cell">Quote not found. <Link to="/quotes">Back to quotes</Link></div>;
+  if (state === 'missing' || !quote) return <div className="empty-cell">Quote not found. <Link to="/quotes">Back to {manyOf('quotes')}</Link></div>;
 
   const settings = quoteSettingsNow();
   const account = getAllSync<Account>('accounts').find((a) => a.id === quote.accountId);
@@ -180,7 +181,7 @@ export function QuoteDetail() {
 
   return (
     <div className="pq3" data-testid="quote-detail-page">
-      <Link to="/quotes" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All quotes</Link>
+      <Link to="/quotes" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All {moduleOf('quotes')!.name.toLowerCase()}</Link>
       <div className="pq-qph">
         <div>
           <h1>{quote.quoteNumber} <QuoteStatusPill status={quote.status} /></h1>
@@ -195,7 +196,7 @@ export function QuoteDetail() {
               <button type="button" className="btn pq-sq" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu} data-testid="quote-more" onClick={() => setMenu(!menu)}><MoreHorizontal size={17} aria-hidden="true" /></button>
               {menu && (
                 <div className="pq-pop right" role="menu">
-                  <button type="button" role="menuitem" className="pq-opt danger" data-testid="delete-quote-btn" onClick={() => { setMenu(false); setDeleting(true); }}><Trash2 size={16} aria-hidden="true" /> Delete quote</button>
+                  <button type="button" role="menuitem" className="pq-opt danger" data-testid="delete-quote-btn" onClick={() => { setMenu(false); setDeleting(true); }}><Trash2 size={16} aria-hidden="true" /> Delete {oneOf('quotes')}</button>
                 </div>
               )}
             </div>
@@ -265,7 +266,7 @@ export function QuoteDetail() {
       {rejecting && <RejectDialog who={customer} onCancel={() => setRejecting(false)} onConfirm={(reason, note) => transition('Rejected', reason, note || undefined)} />}
       {deleting && (
         <Modal title={`Delete ${quote.quoteNumber}?`} onClose={() => setDeleting(false)}
-          footer={<><button className="btn" onClick={() => setDeleting(false)}>Cancel</button><button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy} onClick={doDelete}>Delete quote</button></>}>
+          footer={<><button className="btn" onClick={() => setDeleting(false)}>Cancel</button><button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy} onClick={doDelete}>Delete {oneOf('quotes')}</button></>}>
           <DeleteImpactNote module="quotes" id={quote.id} />
         </Modal>
       )}

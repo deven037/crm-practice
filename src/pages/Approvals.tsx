@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Check, Clock, X } from 'lucide-react';
 import { apiFetch } from '../data/apiFetch';
 import { useToast } from '../components/Toast';
+import { recordPath } from '../utils/recordPath';
 import { moduleName, when } from './setup/setupLogic';
 import { fetchPolicy, type Policy } from './setup/ApprovalSwitch';
 
@@ -76,7 +77,7 @@ export function Approvals() {
           {rows.map((a) => (
             <section key={a.id} className="card ap-row" data-testid={`approval-${a.id}`}>
               <div className="ap-main">
-                <b>{what(a)}: <Link to={`/${a.module}/${a.recordId}`}>{a.label}</Link></b>
+                <b>{what(a)}: <Link to={recordPath(a.module, a.recordId)}>{a.label}</Link></b>
                 <span className="muted">{a.ruleName} · {moduleName(a.module)} · asked by {a.requestedBy} {when(a.requestedAt)}{a.escalated ? ' · waiting long, now with the escalation role too' : ''}</span>
                 {a.status !== 'pending' && <span className={`ap-st ${a.status}`}>{STATUS[a.status]}{a.decidedBy ? ` by ${a.decidedBy}` : ''}{a.note ? `: ${a.note}` : ''}</span>}
               </div>

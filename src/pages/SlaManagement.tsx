@@ -1,3 +1,4 @@
+import { moduleOf } from '../modules';
 import { CSSProperties, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Bell, Check, ChevronLeft, Minus, Pencil, Plus, Shuffle, X } from 'lucide-react';
@@ -99,7 +100,7 @@ export function SlaManagement() {
 
   return (
     <div className="tk3 tk-sla" data-testid="sla-page">
-      <Link to="/tickets" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Tickets</Link>
+      <Link to="/tickets" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('tickets')!.name}</Link>
       <div className="page-header">
         <div>
           <h1>SLA policies</h1>

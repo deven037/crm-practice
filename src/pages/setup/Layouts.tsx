@@ -12,7 +12,8 @@ import { useToast } from '../../components/Toast';
 import type { CustomFieldModule, OrgUnit, RecordType, RoleDef } from '../../types';
 import { Dialog, ScreenHead, Switch } from './setupBits';
 import { moduleName, plural, when } from './setupLogic';
-import { isIn, moduleOf } from '../../modules';
+import { isIn, isOwnKey, moduleOf } from '../../modules';
+import { ownModules } from '../../ownModule';
 
 interface Category { id: string; module: string; name: string; description: string; color: string; order: number; layouts?: number }
 interface LayoutCard {
@@ -42,6 +43,7 @@ export function Layouts() {
   const head = (
     <div className="su-crumb"><Link to={moduleOf(module)!.path} className="link"><ArrowLeft size={14} aria-hidden="true" /> {moduleName(module)}</Link><span className="muted"> / ToolBox / Customise page layout</span></div>
   );
+  if (isOwnKey(module) && !ownModules().some((m) => m.id === module)) return <div className="su3">{head}<div className="su-card empty"><b>Publish the module first</b>Its page layout is made when you publish. Until then, change its form in <Link className="link" to={`/setup/modules/${module}`}>Setup › Modules</Link>.</div></div>;
   if (err) return <div className="su3">{head}<div className="su-card empty" role="alert"><b>Layouts unavailable</b>{err}</div></div>;
   if (!data) return <div className="su3">{head}<div className="su-card empty" aria-busy="true"><b>Opening layouts…</b></div></div>;
   if (view === 'form') return <div className="su3">{head}<LayoutForm module={module} data={data} editId={sp.get('id')} onDone={() => { load(); go(null); }} /></div>;

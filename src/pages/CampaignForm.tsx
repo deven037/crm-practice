@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarRange, ChevronLeft, Flag, Play } from 'lucide-react';
@@ -226,11 +227,11 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
 
   return (
     <div className="deal3 pq3 cp3 pq-form-page" data-testid="campaign-form-page">
-      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : 'Campaigns'}</Link>
+      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : moduleOf('campaigns')!.name}</Link>
       <div className="deal-fcols pq-fcols">
         <div className="card deal-formcard">
           <div className="acct-fhead">
-            <h1>{existing ? `Edit ${existing.name}` : 'New campaign'}</h1>
+            <h1>{existing ? `Edit ${existing.name}` : `New ${oneOf('campaigns')}`}</h1>
             <p>{layout ? `Layout: ${layout.name}` : 'Plan the run, the money and the leads you want from it.'}</p>
           </div>
 
@@ -277,7 +278,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
           <div className="form-actions contact-form-actions">
             <Link to={backTo} className="btn">Cancel</Link>
             <button type="button" className="btn btn-primary contacts-primary" disabled={busy} onClick={submit} data-testid="save-campaign-btn">
-              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : 'Create campaign'}
+              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : `Create ${oneOf('campaigns')}`}
             </button>
           </div>
         </div>
@@ -298,7 +299,7 @@ export function CampaignForm({ existing }: { existing?: Campaign } = {}) {
               <span className="pq-lab">Cost per lead compared</span>
               <div>This plan<span className="t"><i style={{ '--w': `${plannedCpl ? (plannedCpl / most) * 100 : 0}%`, '--c': col } as CSSProperties} /></span><b>{plannedCpl ? moneyShort(plannedCpl) : '—'}</b></div>
               <div>{channel || 'Channel'}<span className="t"><i style={{ '--w': `${channelCpl ? (channelCpl / most) * 100 : 0}%`, '--c': '#8a93a6' } as CSSProperties} /></span><b>{channelCpl ? moneyShort(channelCpl) : '—'}</b></div>
-              <div>All campaigns<span className="t"><i style={{ '--w': `${bankCpl ? (bankCpl / most) * 100 : 0}%`, '--c': '#c3c8d2' } as CSSProperties} /></span><b>{bankCpl ? moneyShort(bankCpl) : '—'}</b></div>
+              <div>All {manyOf('campaigns')}<span className="t"><i style={{ '--w': `${bankCpl ? (bankCpl / most) * 100 : 0}%`, '--c': '#c3c8d2' } as CSSProperties} /></span><b>{bankCpl ? moneyShort(bankCpl) : '—'}</b></div>
             </div>
           </section>
           {overlaps.length > 0 && (

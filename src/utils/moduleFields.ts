@@ -1,4 +1,5 @@
 import { isIn } from '../modules';
+import { ownCoreFields, ownModule } from '../ownModule';
 import { getAllSync } from '../data/store';
 import {
   CAMPAIGN_CHANNELS,
@@ -105,6 +106,11 @@ function systemFieldsFor(module: CustomFieldModule): ModuleFieldDef[] {
         { key: 'accountId', label: 'Account', kind: 'text' },
         { key: 'validUntil', label: 'Valid until', kind: 'text' },
       ];
+    default: {
+      // A module the bank made: its name, stage, owner and next step.
+      const m = ownModule(module);
+      return m ? ownCoreFields(m).filter((f) => f.key !== 'createdAt').map((f) => ({ key: f.key, label: f.label, ...(f.key === 'stage' ? { kind: 'select' as const, options: m.stages.map((s) => s.name) } : { kind: 'text' as const }) })) : [];
+    }
   }
 }
 

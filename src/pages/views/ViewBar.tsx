@@ -9,6 +9,7 @@ import { getAllSync } from '../../data/store';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../../components/Modal';
 import type { OrgUnit, RoleDef } from '../../types';
+import { ownModule, showsAs } from '../../ownModule';
 import { CondRows } from './CondRows';
 import {
   Ctx, MODS, Me, Rec, SavedView, Show, VField, ViewBody, ViewModule, applyView, condText, fieldIn, firstGroupField, groupable, layoutsOf, logicWords, showName, toBody,
@@ -58,6 +59,10 @@ export function ViewBar({ mod, me, list, saved, view, fields, count, dirty, rows
   const moreRef = useOutside(open === 'more', close);
   const s = viewState();
   const m = MODS[mod];
+  // A module the bank made shows only what its builder switched on.
+  const own = ownModule(mod);
+  const shows: Show[] = own ? showsAs(own) : ['page', 'table', 'board'];
+  const views = own?.cfg.views ?? true;
   const layouts = layoutsOf(mod);
   const editable = canEdit(saved, me);
   const isDefault = s.prefs.defaults[mod] === saved.id;
@@ -119,7 +124,7 @@ export function ViewBar({ mod, me, list, saved, view, fields, count, dirty, rows
   return (
     <div className="sv-wrap" data-testid="view-bar">
       <div className="sv-bar">
-        <div className="sv-pick" ref={pickRef}>
+        {views ? <div className="sv-pick" ref={pickRef}>
           <button type="button" className="sv-vbtn" aria-haspopup="menu" aria-expanded={open === 'views'} onClick={() => setOpen(open === 'views' ? null : 'views')} data-testid="view-picker">
             <List size={18} aria-hidden="true" />
             <span className="nm">{saved.name}</span>
@@ -148,19 +153,19 @@ export function ViewBar({ mod, me, list, saved, view, fields, count, dirty, rows
               {item(<Settings2 size={16} />, 'Manage views', () => go(`/views?mod=${mod}`))}
             </div>
           )}
-        </div>
+        </div> : <span />}
         <div className="sv-tools">
-          <div className="sv-seg" role="group" aria-label="Show as">
-            {(['page', 'table', 'board'] as Show[]).map((sh) => (
+          {shows.length > 1 && <div className="sv-seg" role="group" aria-label="Show as">
+            {shows.map((sh) => (
               <button key={sh} type="button" aria-pressed={view.show === sh} onClick={() => look(sh)} title={sh === 'page' ? `This page’s own ${m.look}, with its tools` : undefined}>
                 {sh === 'page' ? 'Page' : sh === 'table' ? 'Table' : 'Board'}
               </button>
             ))}
-          </div>
-          <button type="button" className={`btn sv-fbtn${panel ? ' on' : ''}`} aria-expanded={panel} onClick={() => setPanel(!panel)} data-testid="view-filter">
+          </div>}
+          {(own?.cfg.filter ?? true) && <button type="button" className={`btn sv-fbtn${panel ? ' on' : ''}`} aria-expanded={panel} onClick={() => setPanel(!panel)} data-testid="view-filter">
             <Filter size={15} /> Filter{view.conds.length ? ` · ${view.conds.length}` : ''}
-          </button>
-          <div className="sv-pick" ref={moreRef}>
+          </button>}
+          {views && <div className="sv-pick" ref={moreRef}>
             <button type="button" className="icon-btn sv-more-btn" aria-label="View options" aria-haspopup="menu" aria-expanded={open === 'more'} onClick={() => setOpen(open === 'more' ? null : 'more')} data-testid="view-more">
               <MoreHorizontal size={20} />
             </button>
@@ -177,17 +182,17 @@ export function ViewBar({ mod, me, list, saved, view, fields, count, dirty, rows
                 {item(<Trash2 size={16} />, 'Delete this view', () => { close(); setConfirm(true); }, !editable && whyNot(saved))}
               </div>
             )}
-          </div>
+          </div>}
         </div>
       </div>
 
-      <div className="sv-meta">
+      {views && <div className="sv-meta">
         <span>{saved.std ? <Lock size={13} /> : saved.ownerId === me.id ? <UserIcon size={13} /> : <Share2 size={13} />}{ownerLine}</span>
         {layouts.length > 0 && <span><Layers size={13} />{view.layouts.length ? view.layouts.join(', ') : 'All layouts'}</span>}
         <span><Eye size={13} />{showName(view)}</span>
         {isDefault && <span><Star size={13} className="sv-star" />Your default</span>}
         {saved.desc && <span className="sv-desc">{saved.desc}</span>}
-      </div>
+      </div>}
 
       {(view.conds.length > 0 || view.layouts.length > 0) && (
         <div className="sv-cbar" aria-label="What this view shows">

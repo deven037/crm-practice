@@ -7,6 +7,7 @@ import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { useAuth } from '../../auth/AuthContext';
 import { classNames, formatDateTime, timeAgo } from '../../utils';
+import { recordPath } from '../../utils/recordPath';
 import { MentionInput } from './MentionInput';
 import { Note, RecordNotes, addNote, deleteNote, editNote, listNotes } from './noteApi';
 import { NoteModule, andList, initials, noteFromHash, segments } from './noteLogic';
@@ -149,7 +150,7 @@ export function NotesCard({ module, recordId, recordName, testId = 'record-card-
 
   const copyLink = (n: Note) => {
     setMenu('');
-    const url = `${window.location.origin}/${module}/${recordId}#note-${n.id}`;
+    const url = `${window.location.origin}${recordPath(module, recordId)}#note-${n.id}`;
     navigator.clipboard?.writeText(url).then(
       () => push('success', `Link copied. It opens ${recordName ?? `this ${kind}`} with this note highlighted.`),
       () => push('error', 'The link couldn’t be copied.'),

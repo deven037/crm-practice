@@ -28,6 +28,7 @@ import './styles/cards.css';
 import './styles/views.css';
 import './styles/reports.css';
 import './styles/modules.css';
+import './styles/own.css';
 import './styles/documents.css';
 import './styles/notes.css';
 import './styles/front-door.css';

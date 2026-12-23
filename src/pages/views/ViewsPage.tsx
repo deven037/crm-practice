@@ -8,7 +8,7 @@ import { useToast } from '../../components/Toast';
 import { Modal } from '../../components/Modal';
 import type { RoleDef } from '../../types';
 import { ago } from '../cards/cardLogic';
-import { MODS, Me, SavedView, VIEW_MODULES, ViewModule, condText, isViewModule, layoutsOf, logicWords, showName, viewFields } from './viewLogic';
+import { MODS, Me, SavedView, viewModules, ViewModule, condText, isViewModule, layoutsOf, logicWords, showName, viewFields } from './viewLogic';
 import { loadViews, session, subscribe, viewState, viewsApi, viewsFor } from './viewStore';
 import { canEdit, shareText } from './ViewBar';
 
@@ -70,7 +70,7 @@ export function ViewsPage() {
       </div>
 
       <div className="sv-tabs" role="tablist" aria-label="Module">
-        {VIEW_MODULES.map((k) => (
+        {viewModules().map((k) => (
           <button key={k} type="button" role="tab" aria-selected={k === mod} className="sv-tab" onClick={() => { setParams({ mod: k }); setTab('all'); }}>{MODS[k].name}</button>
         ))}
       </div>

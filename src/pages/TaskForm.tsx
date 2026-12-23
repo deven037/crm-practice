@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
@@ -58,10 +59,10 @@ export function TaskForm({ existing }: { existing?: TaskItem } = {}) {
 
   return (
     <div className="act3 act-form-page" data-testid="task-form-page">
-      <Link to="/tasks" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Tasks</Link>
+      <Link to="/tasks" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('tasks')!.name}</Link>
       <div className="card act-formcard">
         <div className="acct-fhead">
-          <h1>{existing ? 'Edit task' : 'New task'}</h1>
+          <h1>{existing ? `Edit ${oneOf('tasks')}` : `New ${oneOf('tasks')}`}</h1>
           <p>Something to do, by when, and for which customer.</p>
         </div>
         <div className="acct-fields">
@@ -156,6 +157,6 @@ export function TaskEdit() {
     return () => { cancelled = true; };
   }, [id]);
   if (state === 'loading') return <Spinner label="Loading task…" />;
-  if (!task) return <div className="empty-cell">Task not found. <Link to="/tasks">Back to tasks</Link></div>;
+  if (!task) return <div className="empty-cell">Task not found. <Link to="/tasks">Back to {manyOf('tasks')}</Link></div>;
   return <TaskForm key={task.id} existing={task} />;
 }

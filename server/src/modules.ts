@@ -135,7 +135,9 @@ export const isIn = <A extends Area>(area: A, key: string | null | undefined): k
 
 /** One of them, in a sentence: "lead". A name that is not a module loses its last s. */
 export const oneOf = (key: string): string => moduleOf(key)?.one ?? key.replace(/s$/, '');
-/** The same, starting a line: "Lead". */
+/** Many of them, in a sentence: "leads". */
+export const manyOf = (key: string): string => moduleOf(key)?.name.toLowerCase() ?? key;
+/** The same as oneOf, starting a line: "Lead". */
 export const oneTitle = (key: string): string => oneOf(key).replace(/^./, (c) => c.toUpperCase());
 
 /** Search calls each kind of result by the word for one: "lead". */

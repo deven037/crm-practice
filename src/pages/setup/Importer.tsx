@@ -1,5 +1,6 @@
-/** Setup › Import: a CSV into Leads, Contacts, Accounts, Deals, Products or Tickets, with column matching, duplicates and row errors caught first. */
-import { isIn, type ModuleIn, modulesIn, oneOf } from '../../modules';
+/** Setup › Import: a CSV into any module that takes one (the bank's own included), with column matching, duplicates and row errors caught first. */
+import { isIn, isOwnKey, type ModuleIn, modulesNow, oneOf } from '../../modules';
+import { ownCoreFields, ownModule } from '../../ownModule';
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Upload } from 'lucide-react';
@@ -7,7 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/Toast';
 import { getAllSync, newId, removeEach, upsert } from '../../data/store';
 import { apiFetch, ApiError } from '../../data/apiFetch';
-import { choicesOf } from '../../components/customFieldValue';
+import { choicesOf, lookupChoices } from '../../components/customFieldValue';
 import { getStatusOptions, industries, leadSources } from '../../utils/rules';
 import { COMPUTED_FIELD_TYPES } from '../../types';
 import { useSetup } from './SetupContext';
@@ -16,7 +17,6 @@ import { moduleName, plural, stagesOf } from './setupLogic';
 import { autoMatch, findExisting, matchedBy, parseCsv, readRow, repeatsInFile, type ImportValue, type Target } from './importLogic';
 
 type ImportModule = ModuleIn<'import'>;
-const MODULES = modulesIn('import');
 /** The built-in fields a file can fill, per module (others are set by the CRM). */
 const BUILT_IN: Record<ImportModule, Target[]> = {
   leads: [{ key: 'name', label: 'Name', type: 'text', required: true }, { key: 'email', label: 'Email', type: 'text', required: true }, { key: 'phone', label: 'Phone', type: 'text' }, { key: 'company', label: 'Company', type: 'text' }, { key: 'source', label: 'Source', type: 'text' }, { key: 'value', label: 'Value', type: 'currency' }],
@@ -26,17 +26,23 @@ const BUILT_IN: Record<ImportModule, Target[]> = {
   deals: [{ key: 'name', label: 'Name', type: 'text', required: true }, { key: 'amount', label: 'Amount', type: 'currency' }, { key: 'stage', label: 'Stage', type: 'text' }, { key: 'probability', label: 'Probability', type: 'number' }, { key: 'closeDate', label: 'Close date', type: 'date' }, { key: 'nextStep', label: 'Next step', type: 'text' }],
   tickets: [{ key: 'subject', label: 'Subject', type: 'text', required: true }, { key: 'requester', label: 'Requester', type: 'text', required: true }, { key: 'description', label: 'Description', type: 'text' }, { key: 'priority', label: 'Priority', type: 'text' }, { key: 'category', label: 'Category', type: 'text' }, { key: 'channel', label: 'Channel', type: 'text' }],
 };
+/** A module the bank made: its name (when people type it), stage and next step. */
+const builtIn = (m: ImportModule): Target[] => {
+  const own = ownModule(m);
+  return own ? ownCoreFields(own).filter((f) => (f.key === 'name' ? own.by === 'name' : f.key === 'stage' || f.key === 'nextStep')).map((f) => ({ key: f.key, label: f.label, type: 'text', ...(f.key === 'name' ? { required: true } : {}) })) : BUILT_IN[m];
+};
 /** The Setup list each built-in list field takes its values from (fix batch 3, U4). */
 const listOf = (m: ImportModule, key: string, stages: string[]): string[] | undefined => {
   if (m === 'leads' && key === 'source') return leadSources();
   if (m === 'accounts' && key === 'industry') return industries();
-  if (m === 'deals' && key === 'stage') return stages;
+  if (key === 'stage') return stages;
   if (m === 'tickets' && ['priority', 'category', 'channel'].includes(key)) return getStatusOptions('tickets', key, []);
   return undefined;
 };
 /** How two rows of one file are the same record, per module (fix batch 3, U5). */
 const sameKey = (m: ImportModule) => (v: Record<string, ImportValue>) => {
   const s = (k: string) => String(v[k] ?? '').trim().toLowerCase();
+  if (isOwnKey(m)) return s('name');
   if (m === 'accounts' || m === 'products' || m === 'deals') return s('name');
   if (m === 'tickets') return s('subject') && `${s('subject')}|${s('requester')}`;
   return s('email') || s('phone').replace(/\D/g, '') || (s('name') && `${s('name')}|${s('company')}`);
@@ -63,14 +69,14 @@ export function Importer() {
   const [made, setMade] = useState<string[]>([]);
 
   const targetsFor = (m: ImportModule): Target[] => {
-    const stages = stagesOf('deals', settings.statusCodeSets);
+    const stages = stagesOf(isOwnKey(m) ? m : 'deals', settings.statusCodeSets);
     return [
-      ...BUILT_IN[m].map((t) => {
+      ...builtIn(m).map((t) => {
         const choices = listOf(m, t.key, stages);
         return choices?.length ? { ...t, choices } : t;
       }),
-      ...settings.customFieldDefs.filter((f) => f.module === m && !COMPUTED_FIELD_TYPES.includes(f.type) && f.type !== 'file' && f.type !== 'lookup')
-        .map((f) => ({ key: `cf:${f.key}`, label: f.label, type: f.type, required: f.required, custom: true, ...(f.type === 'dropdown' || f.type === 'multi' ? { choices: choicesOf(f) } : {}) })),
+      ...settings.customFieldDefs.filter((f) => f.module === m && !COMPUTED_FIELD_TYPES.includes(f.type) && f.type !== 'file' && (f.type !== 'lookup' || (isOwnKey(m) && !!f.target)))
+        .map((f) => ({ key: `cf:${f.key}`, label: f.label, type: f.type, required: f.required, custom: true, ...(f.type === 'dropdown' || f.type === 'multi' ? { choices: choicesOf(f) } : f.type === 'lookup' ? { choices: lookupChoices(f).map((c) => c.label) } : {}) })),
     ];
   };
   const targets = useMemo(() => targetsFor(module), [module, settings.customFieldDefs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,11 +122,16 @@ export function Importer() {
     const now = new Date().toISOString();
     const leadStatus = stagesOf('leads', settings.statusCodeSets)[0] ?? 'New';
     const dealStage = stagesOf('deals', settings.statusCodeSets)[0] ?? 'Qualification';
+    // A link column holds the other record's name; the record keeps its id.
+    const linkId = (key: string, v: ImportValue): ImportValue => {
+      const f = settings.customFieldDefs.find((d) => d.module === module && d.key === key && d.type === 'lookup');
+      return f ? lookupChoices(f).find((c) => c.label === v)?.value ?? v : v;
+    };
     const inAMonth = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     for (const r of todo) {
       const custom: Record<string, ImportValue> = {};
       const plain: Record<string, ImportValue> = {};
-      for (const [k, v] of Object.entries(r.values)) (k.startsWith('cf:') ? (custom[k.slice(3)] = v) : (plain[k] = v));
+      for (const [k, v] of Object.entries(r.values)) (k.startsWith('cf:') ? (custom[k.slice(3)] = linkId(k.slice(3), v)) : (plain[k] = v));
       try {
         if (r.match && dup === 'update') {
           const cur = r.match as Record<string, unknown> & { id: string; customFields?: Record<string, unknown> };
@@ -137,8 +148,8 @@ export function Importer() {
             products: { sku: '', category: '', price: 0, description: '', active: true },
             deals: { amount: 0, stage: dealStage, probability: 20, closeDate: inAMonth, accountId: null, ownerId: user?.id, nextStep: '', lostReason: '' },
             tickets: { description: '', priority: 'Medium', channel: getStatusOptions('tickets', 'channel', ['Email'])[0], category: getStatusOptions('tickets', 'category', ['General'])[0], ownerId: null },
-          }[module];
-          const saved = await upsert(module, { id: newId(oneOf(module)), ...base, ...plain, createdAt: now, ...(Object.keys(custom).length ? { customFields: custom } : {}) } as { id: string });
+          }[module as string] ?? {};
+          const saved = await upsert(module, { id: newId('import'), ...base, ...plain, ...(isOwnKey(module) ? {} : { createdAt: now }), ...(Object.keys(custom).length ? { customFields: custom } : {}) } as { id: string });
           if ((saved as { possibleDuplicates?: unknown }).possibleDuplicates) flagged++;
           created.push(saved.id);
         }
@@ -178,7 +189,7 @@ export function Importer() {
       <div className="steps">{['File', 'Match columns', 'Check', 'Import'].map((s, i) => <span key={s} className={i < step || (i === 2 && step >= 1) ? 'done' : i === step ? 'on' : ''}>{s}</span>)}</div>
       <div className="su-imp-top">
         <div className="mod-pick" role="group" aria-label="Import into">
-          {MODULES.map((m) => <button key={m} type="button" aria-pressed={m === module} style={{ ['--c' as string]: 'var(--bank-ink)' }} onClick={() => pickModule(m)}>{moduleName(m)}</button>)}
+          {(modulesNow('import') as ImportModule[]).map((m) => <button key={m} type="button" aria-pressed={m === module} style={{ ['--c' as string]: 'var(--bank-ink)' }} onClick={() => pickModule(m)}>{moduleName(m)}</button>)}
         </div>
         <input ref={input} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} data-testid="setup-import-file" />
         <button type="button" className="btn" onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" />{file ? 'Choose another file' : 'Choose a CSV file'}</button>

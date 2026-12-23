@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, Info } from 'lucide-react';
@@ -174,11 +175,11 @@ export function ProductForm({ existing }: { existing?: Product } = {}) {
 
   return (
     <div className="deal3 pq3 pq-form-page" data-testid="product-form-page">
-      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : 'Products'}</Link>
+      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : moduleOf('products')!.name}</Link>
       <div className="deal-fcols pq-fcols">
         <div className="card deal-formcard">
           <div className="acct-fhead">
-            <h1>{existing ? `Edit ${existing.name}` : 'New product'}</h1>
+            <h1>{existing ? `Edit ${existing.name}` : `New ${oneOf('products')}`}</h1>
             <p>{layout ? `Layout: ${layout.name}` : 'A product the bank sells, as quotes will show it.'}</p>
           </div>
 
@@ -220,7 +221,7 @@ export function ProductForm({ existing }: { existing?: Product } = {}) {
           <div className="form-actions contact-form-actions">
             <Link to={backTo} className="btn">Cancel</Link>
             <button type="button" className="btn btn-primary contacts-primary" disabled={busy} onClick={submit} data-testid="save-product-btn">
-              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : 'Create product'}
+              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : `Create ${oneOf('products')}`}
             </button>
           </div>
         </div>

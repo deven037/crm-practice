@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -91,15 +92,15 @@ export function Products() {
     <div className="pq3" data-testid="products-page">
       <div className="page-header">
         <div>
-          <h1>Products</h1>
-          <p className="pq-sub">{onSale} {onSale === 1 ? 'product' : 'products'} on sale in {familyCount} {familyCount === 1 ? 'family' : 'families'}. Prices here are what new quotes start from.</p>
+          <h1>{moduleOf('products')!.name}</h1>
+          <p className="pq-sub">{onSale} {onSale === 1 ? oneOf('products') : manyOf('products')} on sale in {familyCount} {familyCount === 1 ? 'family' : 'families'}. Prices here are what new quotes start from.</p>
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={PRODUCT_TOOLBOX_LINKS} />
           <ExportButton module="products" ids={visible.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-product" onClick={() => (sv.newLayout ? navigate(`/products/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} aria-hidden="true" /> New product
+              <Plus size={16} aria-hidden="true" /> New {oneOf('products')}
             </button>
           )}
         </div>
@@ -144,7 +145,7 @@ export function Products() {
       {failed && <div className="banner banner-error" role="alert">Products couldn’t load. Check your connection and reload the page.</div>}
       {loading && <div className="pq-card-box pq-empty">Loading products…</div>}
       {!loading && !failed && visible.length === 0 && (
-        <div className="pq-card-box pq-empty"><b>{products.length ? 'No products match' : 'No products yet'}</b>{products.length ? 'Try another word, or clear the filters.' : canWrite ? 'Add the first one with New product.' : ''}</div>
+        <div className="pq-card-box pq-empty"><b>{products.length ? `No ${manyOf('products')} match` : `No ${manyOf('products')} yet`}</b>{products.length ? 'Try another word, or clear the filters.' : canWrite ? 'Add the first one with New product.' : ''}</div>
       )}
 
       {!loading && visible.length > 0 && view === 'cards' && shelves.map((s) => (

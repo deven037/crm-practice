@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Ban, ChevronLeft, Copy, Flag, MoreHorizontal, Pencil, Play, Plus, Trash2, TrendingUp, User as UserIcon } from 'lucide-react';
@@ -90,7 +91,7 @@ export function CampaignDetail() {
 
   if (state === 'loading') return <Spinner label="Loading campaign…" />;
   if (state === 'failed') return <div className="banner banner-error" role="alert">This campaign couldn’t load. Check your connection and reload the page.</div>;
-  if (state === 'missing' || !campaign) return <div className="empty-cell">Campaign not found. <Link to="/campaigns">Back to campaigns</Link></div>;
+  if (state === 'missing' || !campaign) return <div className="empty-cell">Campaign not found. <Link to="/campaigns">Back to {manyOf('campaigns')}</Link></div>;
 
   const c = campaign;
   const users = getAllSync<User>('users');
@@ -208,7 +209,7 @@ export function CampaignDetail() {
 
   return (
     <div className="pq3 cp3" data-testid="campaign-detail-page">
-      <Link to="/campaigns" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All campaigns</Link>
+      <Link to="/campaigns" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All {moduleOf('campaigns')!.name.toLowerCase()}</Link>
 
       <div className="cp-head">
         <ChannelBadge channel={c.channel} />
@@ -227,7 +228,7 @@ export function CampaignDetail() {
             {c.status === 'Active' && <button type="button" className="btn btn-primary contacts-primary" disabled={busy} data-testid="complete-campaign-btn" onClick={() => setStatus('Completed')}><Flag size={15} aria-hidden="true" /> Mark complete</button>}
             <Link to={`/campaigns/${c.id}/edit`} className="btn" data-testid="edit-campaign-btn"><Pencil size={14} aria-hidden="true" /> Edit</Link>
             {/* A cancelled campaign takes no new leads (re-test 2026-12-10, G2). */}
-            {c.status !== 'Cancelled' && <Link to={`/leads/new?campaignId=${c.id}`} className="btn" data-testid="new-lead-for-campaign-btn"><Plus size={14} aria-hidden="true" /> New lead</Link>}
+            {c.status !== 'Cancelled' && <Link to={`/leads/new?campaignId=${c.id}`} className="btn" data-testid="new-lead-for-campaign-btn"><Plus size={14} aria-hidden="true" /> New {oneOf('leads')}</Link>}
             <div className="pq-menu" ref={menuRef}>
               <button type="button" className="btn pq-sq" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu} data-testid="campaign-more" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={17} aria-hidden="true" /></button>
               {menu && (
@@ -359,7 +360,7 @@ export function CampaignDetail() {
             <>
               {(c.status === 'Planned' || c.status === 'Active') && <button className="btn" onClick={() => { setReason(''); setDeleting(false); setCancelling(true); }}>Cancel it instead</button>}
               <button className="btn" onClick={() => setDeleting(false)}>Keep</button>
-              <button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy || (hasDependents && confirmName !== c.name)} onClick={doDelete}>Delete campaign</button>
+              <button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy || (hasDependents && confirmName !== c.name)} onClick={doDelete}>Delete {oneOf('campaigns')}</button>
             </>
           }
         >

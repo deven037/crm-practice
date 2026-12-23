@@ -678,7 +678,7 @@ export function diffSnapshots(before: SetupSnapshot, after: SetupSnapshot): { ch
     const rows = (s: SetupSnapshot) => (key === 'modules' ? allModuleDefs(s.modules ?? []) : s[key] ?? []) as { id: string }[];
     const a = new Map(rows(before).map((x) => [x.id, sameShape(x)]));
     const b = new Map(rows(after).map((x) => [x.id, sameShape(x)]));
-    const label = (x: any) => x.label ?? x.name ?? x.id;
+    const label = (x: any) => (key === 'modules' ? x.name : x.label ?? x.name) ?? x.id;
     for (const [k, x] of b) {
       if (!a.has(k)) out.push({ change: 'add', area, name: label(x) });
       else if (stableJson(a.get(k)) !== stableJson(x)) out.push({ change: 'change', area, name: label(x) });

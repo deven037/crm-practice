@@ -1,3 +1,4 @@
+import { manyOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getById } from '../data/store';
@@ -27,6 +28,6 @@ export function CampaignEdit() {
 
   if (state === 'loading') return <Spinner label="Loading campaign…" />;
   if (state === 'failed') return <div className="banner banner-error" role="alert">This campaign couldn’t load. Check your connection and reload the page.</div>;
-  if (state === 'missing' || !campaign) return <div className="empty-cell">Campaign not found. <Link to="/campaigns">Back to campaigns</Link></div>;
+  if (state === 'missing' || !campaign) return <div className="empty-cell">Campaign not found. <Link to="/campaigns">Back to {manyOf('campaigns')}</Link></div>;
   return <CampaignForm key={campaign.id} existing={campaign} />;
 }

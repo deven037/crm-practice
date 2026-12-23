@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { PipelineConfig, RunStatus } from './dsApi';
 import { moduleMeta } from './dsLogic';
+import { ownIcon } from '../setup/moduleIcons';
 import { bankLocale } from '../../bankFormat';
 
 const ICONS: Record<string, typeof Target> = { target: Target, user: User, building: Building2, deal: TrendingUp, ticket: Ticket, mega: Megaphone, box: Box, file: FileText };
@@ -22,7 +23,7 @@ export function GitHubIcon({ size = 16 }: { size?: number }) {
 /** A module's coloured icon tile. */
 export function ModIcon({ module, small, size }: { module: string; small?: boolean; size?: number }) {
   const meta = moduleMeta(module);
-  const Icon = ICONS[meta.icon] ?? Box;
+  const Icon = ICONS[meta.icon] ?? ownIcon(meta.icon);
   return <span className={`ds-ic${small ? ' sm' : ''}`} style={{ '--c': meta.color } as CSSProperties}><Icon size={size ?? (small ? 14 : 17)} aria-hidden="true" /></span>;
 }
 

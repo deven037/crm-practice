@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -132,7 +133,7 @@ export function Accounts() {
     <div className="acct3 acct-list" data-testid="accounts-page">
       <div className="page-header">
         <div>
-          <h1>Accounts</h1>
+          <h1>{moduleOf('accounts')!.name}</h1>
           <p className="page-subtitle">Customer organisations and the people and deals tied to them.</p>
         </div>
         <div className="page-actions">
@@ -140,7 +141,7 @@ export function Accounts() {
           <ExportButton module="accounts" ids={filtered.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-account" onClick={() => (sv.newLayout ? navigate(`/accounts/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} /> New account
+              <Plus size={16} /> New {oneOf('accounts')}
             </button>
           )}
         </div>
@@ -275,17 +276,17 @@ export function Accounts() {
       {ready && filtered.length === 0 &&
         (accountsEmptyKind(accounts.length, query) === 'none-yet' && industries.length === 0 ? (
           <div className="empty-cell" data-testid="accounts-empty">
-            <strong>No accounts yet</strong>
+            <strong>No {manyOf('accounts')} yet</strong>
             <p>Add the first customer organisation to start linking contacts and deals.</p>
             {canWrite && (
               <button className="btn btn-primary contacts-primary" onClick={() => setLayoutPickerOpen(true)}>
-                <Plus size={16} /> New account
+                <Plus size={16} /> New {oneOf('accounts')}
               </button>
             )}
           </div>
         ) : (
           <div className="empty-cell" data-testid="accounts-no-match">
-            <strong>{query.trim() ? `No accounts match “${query}”` : 'No accounts in these industries'}</strong>
+            <strong>{query.trim() ? `No ${manyOf('accounts')} match “${query}”` : 'No accounts in these industries'}</strong>
             <p>
               {accounts.length > 0
                 ? `Check the spelling, or clear the search to see all ${accounts.length} accounts.`

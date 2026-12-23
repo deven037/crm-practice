@@ -4,7 +4,8 @@
  * It is worked out here, in the browser, from the records this person already has: the server sends only
  * what their role may open, so a view can never show more. The server side is server/src/viewModel.ts.
  */
-import { isIn, type ModuleIn, moduleOf, modulesIn } from '../../modules';
+import { isIn, type ModuleIn, moduleOf, modulesNow } from '../../modules';
+import { builtInSetting, opensAs, type OwnModule, ownCoreFields, ownModule } from '../../ownModule';
 import { getAllSync } from '../../data/store';
 import { fieldsOf, valueOf, show as showValue, daysFrom } from '../cards/cardLogic';
 import { formatCurrency } from '../../utils';
@@ -12,7 +13,8 @@ import type { OrgUnit, PageLayout, User } from '../../types';
 
 /* ---------- modules ---------- */
 
-export const VIEW_MODULES = modulesIn('views');
+/** The modules that have views for this bank, its own included. */
+export const viewModules = (): ViewModule[] => modulesNow('views') as ViewModule[];
 export type ViewModule = ModuleIn<'views'>;
 
 export interface ModuleMeta {
@@ -24,11 +26,9 @@ export interface ModuleMeta {
   layouts: boolean;
 }
 export type Dir = 'asc' | 'desc';
-const M = (key: ViewModule, look: string, cols: string[], f: string, dir: Dir): ModuleMeta => {
-  const { name, one, path, title } = moduleOf(key)!;
-  return { name, one, path, title, look, cols, sort: { f, dir }, layouts: isIn('fields', key) };
-};
-export const MODS: Record<ViewModule, ModuleMeta> = {
+type Look = Pick<ModuleMeta, 'look' | 'cols' | 'sort'>;
+const M = (_key: ViewModule, look: string, cols: string[], f: string, dir: Dir): Look => ({ look, cols, sort: { f, dir } });
+const LOOKS: Record<ViewModule, Look> = {
   leads: M('leads', 'table and triage', ['name', 'company', 'status', 'source', 'value', 'ownerId', 'createdAt'], 'createdAt', 'desc'),
   contacts: M('contacts', 'cards and list', ['name', 'email', 'phone', 'accountId', 'createdAt'], 'name', 'asc'),
   accounts: M('accounts', 'map and ledger', ['name', 'industry', 'revenue', 'ownerId', 'createdAt'], 'name', 'asc'),
@@ -40,9 +40,26 @@ export const MODS: Record<ViewModule, ModuleMeta> = {
   tasks: M('tasks', 'task list', ['title', 'dueDate', 'priority', 'completed', 'ownerId'], 'dueDate', 'asc'),
   activities: M('activities', 'timeline', ['text', 'type', 'when', 'userName'], 'when', 'desc'),
 };
+/** How a module the bank made starts: the columns and order picked in the builder (step 3 and Module page). */
+function ownLook(m: OwnModule): Look {
+  const defs = getAllSync<{ key: string; module: string }>('customFieldDefs').filter((d) => d.module === m.id).map((d) => d.key);
+  const listed = defs.filter((k) => m.fields[k]?.list), core = ownCoreFields(m).map((f) => f.key);
+  const by = m.cfg.sortKey;
+  return {
+    look: 'key figures, board and list',
+    cols: ['name', ...listed.map((k) => `cf.${k}`), ...core.filter((k) => k === 'stage' || k === 'ownerId')],
+    sort: by && core.includes(by) ? { f: by, dir: m.cfg.sortDir } : by && defs.includes(by) ? { f: `cf.${by}`, dir: m.cfg.sortDir } : { f: 'createdAt', dir: 'desc' },
+  };
+}
+export const modOf = (key: string): ModuleMeta | undefined => {
+  const e = moduleOf(key), own = ownModule(key), look = own ? ownLook(own) : LOOKS[key as ViewModule];
+  return e && look ? { name: e.name, one: e.one, path: e.path, title: e.title, ...look, layouts: isIn('fields', key) } : undefined;
+};
+/** Each module's names and look, as the bank has it now. */
+export const MODS: Readonly<Record<ViewModule, ModuleMeta>> = new Proxy({} as Record<ViewModule, ModuleMeta>, { get: (_t, key) => (typeof key === 'string' ? modOf(key) : undefined) });
 export const isViewModule = (m: string | null | undefined): m is ViewModule => isIn('views', m);
 /** The module a path belongs to (/leads/123 → leads), for keeping unsaved changes until the person leaves it. */
-export const moduleOfPath = (path: string): ViewModule | null => VIEW_MODULES.find((m) => path === MODS[m].path || path.startsWith(`${MODS[m].path}/`)) ?? null;
+export const moduleOfPath = (path: string): ViewModule | null => viewModules().find((m) => path === MODS[m].path || path.startsWith(`${MODS[m].path}/`)) ?? null;
 
 /** A record's own page, when it has one. */
 export const recordLink = (mod: ViewModule, id: string): string | null => (mod === 'activities' ? null : mod === 'tasks' ? `/tasks/${id}/edit` : `${MODS[mod].path}/${id}`);
@@ -86,7 +103,7 @@ function std(mod: ViewModule, key: string, name: string, desc: string, o: Partia
   return { ...blankView(mod), show: 'page', id: `std-${mod}-${key}`, name, desc, ownerId: '', ownerName: 'Harbor CRM', createdAt: STD_AT, updatedAt: STD_AT, std: true, ...o };
 }
 const mine: Cond = { f: 'ownerId', op: 'me', v: '' };
-export const STANDARD_VIEWS: SavedView[] = [
+const STANDARD: SavedView[] = [
   std('leads', 'all', 'All leads', 'Every lead you can open.'),
   std('leads', 'mine', 'My leads', 'Leads you own.', { conds: [mine] }),
   std('leads', 'new', 'New this week', 'Leads made in the last 7 days.', { conds: [{ f: 'createdAt', op: 'last', v: '7' }] }),
@@ -112,6 +129,28 @@ export const STANDARD_VIEWS: SavedView[] = [
   std('activities', 'all', 'All activity', 'Everything logged that you can see.'),
   std('activities', 'week', 'This week', 'Activity from the last 7 days.', { conds: [{ f: 'when', op: 'last', v: '7' }] }),
 ];
+/** A module's standard views. The bank's own modules get All, My and New this week, opening the way the builder says. */
+export function standardViews(mod: string): SavedView[] {
+  const own = ownModule(mod);
+  if (!own) {
+    const list = STANDARD.filter((v) => v.mod === mod), was = builtInSetting(mod), now = moduleOf(mod);
+    if (!was || !now || (was.name === now.name && was.one === now.one)) return list;
+    // The bank renamed this module: its standard views say the new name.
+    const [w, o] = [was.name.toLowerCase(), was.one.toLowerCase()];
+    const say = (t: string) => t.replace(new RegExp(`\\b(${w}|${o})\\b`, 'gi'), (x) => {
+      const to = x.toLowerCase() === w ? now.name : now.one;
+      return x[0] === x[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to.toLowerCase();
+    });
+    return list.map((v) => ({ ...v, name: say(v.name), desc: say(v.desc) }));
+  }
+  const key = mod as ViewModule, many = own.name.toLowerCase(), show = opensAs(own);
+  const look: Partial<ViewBody> = { show, group: show === 'board' ? 'stage' : '' };
+  return [
+    std(key, 'all', `All ${many}`, `Every ${own.one.toLowerCase()} you can open.`, look),
+    ...(own.cfg.owner === 'none' ? [] : [std(key, 'mine', `My ${many}`, `${own.name} you own.`, { ...look, conds: [mine] })]),
+    std(key, 'new', 'New this week', `${own.name} made in the last 7 days.`, { ...look, conds: [{ f: 'createdAt', op: 'last', v: '7' }] }),
+  ];
+}
 
 /* ---------- fields ---------- */
 
@@ -121,7 +160,6 @@ export interface VField {
   /** Layouts the field is on, when it is not on every layout of the module (a layout's own field). */
   layouts?: string[];
 }
-const COLL: Record<ViewModule, string> = { ...Object.fromEntries(VIEW_MODULES.map((m) => [m, m])) } as Record<ViewModule, string>;
 const typeOf = (key: string, t: string): FType => {
   if (key === 'ownerId') return 'user';
   if (t === 'dropdown' || t === 'multi' || t === 'checkbox') return 'pick';
@@ -147,7 +185,7 @@ export function layoutOfRow(mod: ViewModule, r: Rec): string {
 export function viewFields(mod: ViewModule): VField[] {
   const layouts = layoutsOf(mod);
   const defs = getAllSync<{ id: string; key: string; module: string }>('customFieldDefs').filter((d) => d.module === mod);
-  const out: VField[] = fieldsOf(COLL[mod]).filter((f) => f.type !== 'file').map((f) => {
+  const out: VField[] = fieldsOf(mod).filter((f) => f.type !== 'file').map((f) => {
     const type = typeOf(f.key, f.type);
     const v: VField = { key: f.key, label: f.label, type };
     if (f.type === 'checkbox') v.options = ['Yes', 'No'];
@@ -223,7 +261,7 @@ export function cellValue(mod: ViewModule, f: VField | undefined, r: Rec, key: s
   const v = valueOf(r, key);
   if (!f) return v;
   if (f.options?.[0] === 'Yes' && f.options[1] === 'No' && f.options.length === 2) return v === true || v === 'true' || v === 'Yes' ? 'Yes' : v === undefined || v === null || v === '' ? '' : 'No';
-  if (f.type === 'link') return isEmpty(v) ? '' : showValue(COLL[mod], key, r);
+  if (f.type === 'link') return isEmpty(v) ? '' : showValue(mod, key, r);
   return v;
 }
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(String(v).replace(/[^0-9.-]/g, '')));
@@ -365,7 +403,7 @@ export function cellText(mod: ViewModule, fields: VField[], key: string, r: Rec)
   if (key === 'layoutName') return layoutOfRow(mod, r) || '—';
   if (!fieldIn(fields, key)) return '—';
   if (key === 'ownerId') { const v = r.ownerId as string | undefined; return v ? userName(v) : '—'; }
-  return showValue(COLL[mod], key, r);
+  return showValue(mod, key, r);
 }
 export const groupable = (f: VField | undefined) => !!f && (f.type === 'pick' || f.type === 'user');
 export interface Group { key: string; label: string; rows: Rec[]; sums: Record<string, number> }

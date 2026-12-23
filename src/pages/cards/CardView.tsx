@@ -8,6 +8,7 @@ import {
   AlertTriangle, ArrowRight, BarChart3, Box, Building2, Calendar, CheckSquare, ChevronDown, ChevronUp, Circle, Check, EyeOff, FileText, History,
   Lock, MapPin, Phone, PieChart, Plus, Shield, Star, Ticket, TrendingUp, User, Zap, ExternalLink, PhoneCall, type LucideIcon,
 } from 'lucide-react';
+import { modulePath } from '../../utils/recordPath';
 import { moneyShort } from '../quotes/quoteLogic';
 import { actionTarget, ago, CardBody, CardContext, CardResult, evaluate, show, linkOf, rowsFor, collectionName } from './cardLogic';
 
@@ -62,7 +63,7 @@ export function CardView({ card, ctx, phone, ghost, span = 0, result, testId, ex
         <div className="bc-at"><b>{name}</b><span>{body.message}</span></div>
         {card.alert.button && (card.alert.scope === 'self'
           ? <Link className="btn btn-small" to={actionTarget({ label: '', kind: 'log', module: '', prefill: '', url: '' }, ctx).to!}>{card.alert.button}</Link>
-          : <Link className="btn btn-small" to={`/${card.alert.scope.split('.')[0]}`}>{card.alert.button}</Link>)}
+          : <Link className="btn btn-small" to={modulePath(card.alert.scope.split('.')[0])}>{card.alert.button}</Link>)}
         {extra}
       </div>
     );
