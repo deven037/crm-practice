@@ -8,7 +8,7 @@
   position: relative; min-width: 0; max-width: 1400px; margin: 0 auto; container-type: inline-size;
   --fast: var(--duration-fast); --base: var(--duration-base); --slow: var(--duration-slow);
   --ok-bg: var(--tone-ok-bg); --ok-text: var(--tone-ok-text); --warn-bg: var(--tone-warn-bg); --warn-text: var(--tone-warn-text);
-  --danger-bg: var(--tone-danger-bg); --danger-text: var(--tone-danger-text); --bank-on: var(--on-accent);
+  --danger-bg: var(--tone-danger-bg); --danger-text: var(--tone-danger-text);
   --chrome-strong: #fff; --chrome-muted: var(--chrome-text-muted); --chrome-line: var(--chrome-border); --chrome-hover: var(--chrome-bg-hover);
   --scrim: var(--overlay);
 }
@@ -134,7 +134,7 @@
 .su3 .qa b { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; } .su3 .qa small { color: var(--text-muted); font-size: 12px; }
 
 /* draft bar */
-.su3 .draft { position: sticky; bottom: 12px; z-index: 6; margin: 16px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px 10px 22px; border-radius: 16px; overflow: hidden;
+.su3 .draft { position: sticky; bottom: 72px; /* clears the Feedback button */ z-index: 6; margin: 16px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px 10px 22px; border-radius: 16px; overflow: hidden;
   color: var(--chrome-text); background: var(--chrome-bg); border: 1px solid var(--chrome-line); box-shadow: var(--shadow-lg); animation: su-rise var(--slow) var(--ease-spring); }
 .su3 .draft::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: repeating-linear-gradient(-45deg, var(--amber) 0 6px, #1b1b1b 6px 12px); }
 @keyframes su-rise { from { transform: translateY(30px); opacity: 0; } }
@@ -206,7 +206,7 @@
 .su3 .su-switch[aria-checked="true"]::after { transform: translateX(16px); }
 .su3 .rtcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; padding: 14px; }
 .su3 .rtc { padding: 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); display: grid; gap: 8px; animation: su-enter var(--base) var(--ease-out) backwards; }
-.su3 .rtc .ab { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-family: var(--mono); font-weight: 700; color: var(--bank-on); background: var(--c); }
+.su3 .rtc .ab { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-family: var(--mono); font-weight: 700; color: var(--on-accent); background: var(--c); }
 .su3 .rtc b { font-weight: 650; font-size: 15px; }
 .su3 .rtc dl { margin: 0; display: grid; gap: 4px; font-size: 12.5px; }
 .su3 .rtc dl div { display: flex; justify-content: space-between; gap: 8px; } .su3 .rtc dt { color: var(--text-muted); } .su3 .rtc dd { margin: 0; font-family: var(--mono); font-size: 12px; }
@@ -254,7 +254,7 @@
 .su3 .flow { padding: 16px; display: grid; gap: 0; }
 .su3 .step { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; padding: 12px 0; }
 .su3 .step + .step::before { content: ''; position: absolute; left: 36px; top: -12px; height: 24px; width: 2px; background: var(--border-strong); }
-.su3 .step .kw { align-self: start; justify-self: start; padding: 5px 10px; border-radius: 8px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--bank-on); background: var(--c); }
+.su3 .step .kw { align-self: start; justify-self: start; padding: 5px 10px; border-radius: 8px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--on-accent); background: var(--c); }
 .su3 .sent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; line-height: 30px; }
 .su3 .tok2 { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 9px; font-weight: 600; background: var(--surface); color: var(--bank-ink); box-shadow: inset 0 0 0 1px var(--bank-soft-line); white-space: nowrap; }
 .su3 .tok2:hover { background: var(--bank-soft); }
@@ -448,7 +448,7 @@
 .su3 .vrow2 .su-ci input { font-weight: 550; }
 .su3 .swatch.none { box-shadow: inset 0 0 0 1.5px var(--amber); background: repeating-linear-gradient(45deg, var(--surface-2) 0 4px, var(--surface) 4px 8px); }
 .su3 .su-rtsw button { width: 22px; height: 18px; border-radius: 5px; display: grid; place-items: center; font-family: var(--mono); font-size: 9.5px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--border); }
-.su3 .su-rtsw button.on { background: var(--bank-primary); color: var(--on-accent); box-shadow: none; }
+.su3 .su-rtsw button.on { background: var(--bank-primary); color: var(--bank-on); box-shadow: none; }
 .su3 button.meaning { cursor: pointer; }
 .su3 .su-x { width: 28px; height: 28px; min-height: 0; }
 .su3 .su-addval { display: flex; gap: 8px; align-items: center; } .su3 .su-addval input, .su3 .su-addval select { flex: 1; }
@@ -684,7 +684,7 @@
 .su3 .rx-oi .btn { margin-left: auto; height: 28px; width: 28px; border-radius: 8px; }
 .su3 .rx-preview { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--danger-bg); color: var(--danger-text); font-weight: 500; font-size: 13px; animation: su-enter var(--base) var(--ease-out); }
 .su3 .rx-preview b { display: block; } .su3 .rx-preview.warn { background: var(--warn-bg); color: var(--warn-text); }
-.su3 .rx-foot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
+.su3 .rx-foot { position: sticky; bottom: 72px; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--glass-line); box-shadow: var(--shadow); }
 .su3 .rx-foot .sp { flex: 1; } .su3 .rx-left { font-size: 12.5px; }
 .su3 .rx-sum { padding: 16px 18px; }
 .su3 .rx-sum p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; } .su3 .rx-sum p b { color: var(--bank-ink); font-weight: 600; }
@@ -732,3 +732,10 @@
 /* A field no layout places yet (fix batch 4, S3). */
 .su-hint { margin-bottom: 12px; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: var(--text); background: color-mix(in srgb, var(--warn-text, #b7791f) 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn-text, #b7791f) 30%, transparent); }
 .su-hint a { color: var(--bank-ink); font-weight: 600; text-decoration: underline; }
+
+/* Bottom bars: the rule editor's own bar sits above the draft bar; on a phone both clear the menu bar. */
+.su3:has(.draft) .rx-foot { bottom: 140px; }
+@media (max-width: 780px) {
+  .su3 .draft, .su3 .rx-foot { bottom: 148px; }
+  .su3:has(.draft) .rx-foot { position: static; }
+}
