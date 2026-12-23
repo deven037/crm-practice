@@ -1,3 +1,4 @@
+import { isIn } from '../modules';
 import { getAllSync } from '../data/store';
 import {
   CAMPAIGN_CHANNELS,
@@ -128,10 +129,6 @@ export function getAllModuleFields(module: CustomFieldModule): ModuleFieldDef[] 
   return [...getSystemFields(module), ...getCustomFieldsAsModuleFields(module)];
 }
 
-/** Modules whose create forms offer a Page Layout picker (see LayoutPickerPanel.tsx) — the only
- * modules where a "which layout was this created with" condition is meaningful. */
-const MODULES_WITH_LAYOUT_PICKER: CustomFieldModule[] = ['leads', 'contacts', 'accounts', 'products', 'campaigns'];
-
 /**
  * getAllModuleFields() plus a "Layout" option (maps to the record's own `layoutName`) — for
  * condition pickers only (Assignment Rule conditions, AutoFlow Decision/Gateway conditions).
@@ -142,7 +139,7 @@ const MODULES_WITH_LAYOUT_PICKER: CustomFieldModule[] = ['leads', 'contacts', 'a
  */
 export function getConditionFields(module: CustomFieldModule): ModuleFieldDef[] {
   const fields = getAllModuleFields(module);
-  if (!MODULES_WITH_LAYOUT_PICKER.includes(module)) return fields;
+  if (!isIn('layoutRule', module)) return fields;
   const layoutNames = getAllSync<PageLayout>('pageLayouts')
     .filter((l) => l.module === module)
     .map((l) => l.name);

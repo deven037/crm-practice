@@ -1,3 +1,4 @@
+import { oneOf } from '../../modules';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
@@ -15,10 +16,6 @@ import { NoteModule, andList, initials, noteFromHash, segments } from './noteLog
  * colleagues with @, see the notes that mention you, and edit or delete your own. Opening a
  * mention from the bell lands here with the note highlighted (#note-<id> in the address).
  */
-
-const SINGULAR: Record<NoteModule, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', quotes: 'quote', products: 'product', campaigns: 'campaign',
-};
 
 interface Editing { id: string; text: string; picked: string[] }
 
@@ -46,7 +43,7 @@ export function NotesCard({ module, recordId, recordName, testId = 'record-card-
     a.focus();
     a.setSelectionRange(a.value.length, a.value.length);
   }, [editingId]);
-  const kind = SINGULAR[module];
+  const kind = oneOf(module);
 
   const load = useCallback(() => {
     listNotes(module, recordId).then((d) => { setData(d); setLoadError(''); }, (e: Error) => setLoadError(e.message));

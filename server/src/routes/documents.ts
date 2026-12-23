@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules.js';
 import express, { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { newId, store } from '../db.js';
@@ -35,9 +36,6 @@ const me = (req: Request): User => {
 const bankId = (req: Request) => req.user!.bankId as string;
 
 const labelOf = (r: Record<string, unknown> | undefined) => String(r?.name ?? r?.subject ?? r?.quoteNumber ?? r?.title ?? '');
-const SINGULAR: Record<string, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', tickets: 'ticket', quotes: 'quote', products: 'product', campaigns: 'campaign',
-};
 
 function loadDoc(id: string): DocumentItem {
   const d = store.documents.get(id) as DocumentItem | undefined;
@@ -122,7 +120,7 @@ documentsRouter.get('/space', requireAuth, requireRole('admin'), wrap(async (req
   const all = store.documents.all() as DocumentItem[];
   const where = (d: DocumentItem) => {
     const r = recordOf(d.recordModule, d.recordId);
-    return { recordLabel: labelOf(r) || 'Deleted record', recordKind: SINGULAR[d.recordModule] ?? d.recordModule, recordGone: !r };
+    return { recordLabel: labelOf(r) || 'Deleted record', recordKind: moduleOf(d.recordModule)?.one ?? d.recordModule, recordGone: !r };
   };
   const counts: Record<string, number> = {};
   for (const d of all) if (!d.deletedAt) counts[d.categoryId] = (counts[d.categoryId] ?? 0) + 1;
@@ -245,7 +243,7 @@ documentsRouter.post('/', requireAuth, raw, wrap(async (req, res) => {
     createdAt: now, updatedAt: now,
   };
   store.documents.create(doc);
-  store.logAudit(u.name, 'document.add', `Added ${name} to the ${SINGULAR[module]} ${labelOf(record)}`);
+  store.logAudit(u.name, 'document.add', `Added ${name} to the ${oneOf(module)} ${labelOf(record)}`);
   res.status(201).json({ doc: view(u, doc, s), freeBytes: Math.max(0, await freeBytes(req)) });
 }));
 

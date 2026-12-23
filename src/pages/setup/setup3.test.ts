@@ -82,7 +82,10 @@ describe('setup logic', () => {
 
   it('gives every module the same ToolBox, with its own extras first', () => {
     expect(toolboxLinks('tickets', [{ label: 'SLA policies', to: '/setup/sla' }]).map((l) => l.label)).toEqual(['SLA policies', 'Customise page layout', 'Fields', 'Picklists & stages', 'Rules', 'Import', 'Who can do what']);
-    expect(toolboxLinks('deals').find((l) => l.label === 'Import')?.to).toBe('/setup/import');
+    const importOf = (m: string) => toolboxLinks(m).find((l) => l.label === 'Import')?.to;
+    expect(importOf('deals')).toBe('/setup/import?module=deals');
+    expect(importOf('tickets')).toBe('/setup/import?module=tickets');
+    expect(importOf('campaigns')).toBe('/setup/import');
     expect(toolboxLinks('tasks', [], { layouts: false, fields: false }).map((l) => l.label)).toEqual(['Picklists & stages', 'Import', 'Who can do what']);
   });
 });

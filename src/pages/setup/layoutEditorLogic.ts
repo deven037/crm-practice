@@ -3,6 +3,7 @@
  * the editor makes to it, as pure functions (each returns new pages; the input is never changed).
  * Shapes match the server's LayoutPage (server/src/types.ts) and its checks (server/src/layoutModel.ts).
  */
+import { ALWAYS_NEEDED } from '../../modules';
 import type { CustomFieldModule, FieldAccess } from '../../types';
 import { newSetupId, STAGE_FIELD } from './setupLogic';
 import { isCardKind, liveCard, liveCards, TYPES } from '../cards/cardLogic';
@@ -19,11 +20,8 @@ export const FIXED_PAGES = ['New/Edit', 'Detail'];
 export const CARD_W = { min: 3, max: 12 };
 export const CARD_H = { min: 2, max: 12 };
 
-/** Fields a record cannot be saved without, beyond those marked required in Setup. Keep in step with server/src/layoutModel.ts. */
-export const ALWAYS_REQUIRED: Record<CustomFieldModule, string[]> = {
-  leads: ['name'], contacts: ['name'], accounts: ['name'], deals: ['name'], products: ['name'],
-  tickets: ['subject'], campaigns: ['name'], quotes: [],
-};
+/** Fields a record cannot be saved without, beyond those marked required in Setup. */
+export const ALWAYS_REQUIRED = ALWAYS_NEEDED;
 /** Kinds the CRM works out itself: never typed in, so read-only everywhere. */
 const COMPUTED = ['formula', 'rollup', 'auto'];
 const SYSTEM_READ_ONLY = ['createdAt', 'quoteNumber'];

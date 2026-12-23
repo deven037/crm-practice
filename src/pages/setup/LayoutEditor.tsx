@@ -5,6 +5,7 @@
  * the layout's draft at once; Publish makes it what people see. Fields are made in Setup only.
  * The page model and its changes live in layoutEditorLogic.ts.
  */
+import { oneOf } from '../../modules';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
@@ -40,7 +41,7 @@ type Hint = { t: 'fld' | 'sec' | 'card' | 'cardin' | 'grid' | 'pal'; id: string 
 
 const isModule = (m?: string): m is CustomFieldModule => !!m && (CUSTOM_FIELD_MODULES as readonly string[]).includes(m);
 const json = (method: string, body?: unknown) => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-const singular = (m: CustomFieldModule) => moduleName(m).toLowerCase().replace(/s$/, '');
+const singular = oneOf;
 const LOOKUP: Record<string, string> = { ownerId: 'users', accountId: 'accounts', dealId: 'deals', campaignId: 'campaigns', contactId: 'contacts' };
 const nameOf = (key: string, id: string) => getAllSync<{ id: string; name?: string }>(LOOKUP[key] ?? '').find((r) => r.id === id)?.name ?? null;
 const titleOf = (r?: Record<string, unknown>) => String(r?.name ?? r?.subject ?? r?.quoteNumber ?? 'Sample record');

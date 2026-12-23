@@ -1,3 +1,4 @@
+import { CRM_MODULES, type ModuleIn, modulesIn } from './modules.js';
 import { store } from './db.js';
 import { can, ownerOf, viewerOf } from './access.js';
 import { roleIdOf } from './layoutModel.js';
@@ -14,8 +15,8 @@ import type { NoteItem, OrgUnit, RoleDef, User } from './types.js';
  */
 
 /** Modules whose record pages have a Notes card (decision 1). Tickets keep their conversation. */
-export const NOTE_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'quotes', 'products', 'campaigns'] as const;
-export type NoteModule = (typeof NOTE_MODULES)[number];
+export const NOTE_MODULES = modulesIn('notes');
+export type NoteModule = ModuleIn<'notes'>;
 /** Modules where mentions work: the note modules, and ticket internal notes. */
 export const MENTION_MODULES = [...NOTE_MODULES, 'tickets'] as const;
 
@@ -23,9 +24,7 @@ export const MAX_NOTE = 2000;
 /** People one note may name (decision 3). */
 export const MAX_MENTIONS = 10;
 
-export const SINGULAR: Record<string, string> = {
-  leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', tickets: 'ticket', quotes: 'quote', products: 'product', campaigns: 'campaign',
-};
+export const SINGULAR: Record<string, string> = Object.fromEntries(CRM_MODULES.map((m) => [m.key, m.one]));
 
 type Rec = { id: string } & Record<string, unknown>;
 

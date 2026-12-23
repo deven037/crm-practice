@@ -1,3 +1,4 @@
+import { type ModuleIn, modulesIn } from './modules.js';
 import { store } from './db.js';
 import { getDb } from './pg.js';
 import { getBank } from './banks.js';
@@ -15,8 +16,8 @@ import type { DocCategory, DocSettings, DocumentItem, RoleDef, User } from './ty
  */
 
 /** Modules whose record pages have a Documents card (decision 7). */
-export const DOC_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'tickets', 'quotes', 'products', 'campaigns'] as const;
-export type DocModule = (typeof DOC_MODULES)[number];
+export const DOC_MODULES = modulesIn('documents');
+export type DocModule = ModuleIn<'documents'>;
 
 /** File kinds a bank may allow (decision 4). Programs, zips and macro files are never allowed. */
 export const FILE_KINDS = ['pdf', 'jpg', 'png', 'webp', 'docx', 'xlsx', 'csv', 'txt'] as const;

@@ -1,4 +1,5 @@
 /** Setup 3.0 (module 12): pure helpers for the Setup screens. No React, no fetching: tested in setup3.test.ts. */
+import { moduleOf, modulesIn, STAGE_FIELDS } from '../../modules';
 import type {
   CustomFieldDef,
   CustomFieldModule,
@@ -22,17 +23,11 @@ import { bankLocale, bankTimeZone } from '../../bankFormat';
 
 export interface ModuleMeta { key: CustomFieldModule; name: string; color: string; x: number; y: number }
 
-/** Where each module sits on the blueprint map (percent of the map) and its colour. */
-export const MODULES: ModuleMeta[] = [
-  { key: 'leads', name: 'Leads', color: '#2f6fe0', x: 13, y: 28 },
-  { key: 'contacts', name: 'Contacts', color: '#0f97a8', x: 38, y: 14 },
-  { key: 'accounts', name: 'Accounts', color: '#6d4fd6', x: 38, y: 52 },
-  { key: 'deals', name: 'Deals', color: '#1f9d63', x: 63, y: 32 },
-  { key: 'quotes', name: 'Quotes', color: '#7a4fd6', x: 87, y: 20 },
-  { key: 'products', name: 'Products', color: '#b8860b', x: 87, y: 62 },
-  { key: 'campaigns', name: 'Campaigns', color: '#d9467a', x: 13, y: 72 },
-  { key: 'tickets', name: 'Tickets', color: '#d33a3a', x: 63, y: 84 },
-];
+/** Where each module sits on the blueprint map (percent of the map). */
+const SPOT: Record<CustomFieldModule, [number, number]> = {
+  leads: [13, 28], contacts: [38, 14], accounts: [38, 52], deals: [63, 32], quotes: [87, 20], products: [87, 62], campaigns: [13, 72], tickets: [63, 84],
+};
+export const MODULES: ModuleMeta[] = modulesIn('map').map((key) => ({ key, name: moduleOf(key)!.name, color: moduleOf(key)!.color, x: SPOT[key][0], y: SPOT[key][1] }));
 export const moduleName = (m: string) => MODULES.find((x) => x.key === m)?.name ?? m.charAt(0).toUpperCase() + m.slice(1);
 
 /** How modules point at each other (lookups the CRM is built on). */
@@ -186,7 +181,7 @@ export const EVENT_TEXT: Record<SetupRule['when']['event'], string> = {
 };
 
 /** The field records move through, per module (stages or statuses). */
-export const STAGE_FIELD: Partial<Record<CustomFieldModule, string>> = { deals: 'stage', leads: 'status', tickets: 'status', quotes: 'status', campaigns: 'status' };
+export const STAGE_FIELD = STAGE_FIELDS;
 
 /** The stages a module's records move through, from its picklist. */
 export function stagesOf(module: CustomFieldModule, sets: StatusCodeSet[]): string[] {

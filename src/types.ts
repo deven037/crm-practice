@@ -1,3 +1,4 @@
+import { type ModuleIn, modulesIn } from './modules';
 export type Role = 'admin' | 'rep' | 'viewer';
 
 export interface User {
@@ -211,7 +212,7 @@ export type TaskPriority = 'Low' | 'Medium' | 'High';
 export const TASK_PRIORITIES: TaskPriority[] = ['Low', 'Medium', 'High'];
 
 /** The kinds of record a task, meeting or activity can be about. */
-export type LinkedModule = 'deals' | 'contacts' | 'accounts' | 'leads';
+export type LinkedModule = ModuleIn<'about'>;
 
 export interface TaskItem {
   id: string;
@@ -462,17 +463,8 @@ export interface DeleteImpact {
 }
 
 /** Modules that support admin-defined custom fields and designable layouts. */
-export const CUSTOM_FIELD_MODULES = [
-  'leads',
-  'contacts',
-  'accounts',
-  'deals',
-  'products',
-  'tickets',
-  'campaigns',
-  'quotes',
-] as const;
-export type CustomFieldModule = (typeof CUSTOM_FIELD_MODULES)[number];
+export const CUSTOM_FIELD_MODULES = modulesIn('fields');
+export type CustomFieldModule = ModuleIn<'fields'>;
 
 /** 'dropdown' is the picklist kind (name kept from 2.x). Mirrors server/src/types.ts. */
 export type CustomFieldType =
@@ -758,7 +750,7 @@ export interface DedupeRule {
 }
 
 /** Fields whose options are safe to reconfigure — never Ticket/Quote status, which have protected transition maps. */
-export type StatusCodeModule = 'leads' | 'deals' | 'campaigns' | 'activities' | 'tickets' | 'products' | 'quotes' | 'accounts' | 'tasks';
+export type StatusCodeModule = ModuleIn<'lists'>;
 
 export interface StatusCodeSet {
   id: string;

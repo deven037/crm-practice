@@ -1,3 +1,4 @@
+import { oneOf } from '../modules.js';
 import { Router } from 'express';
 import { store } from '../db.js';
 import { notFound } from '../errors.js';
@@ -34,7 +35,7 @@ recycleBinRouter.post('/:id/restore', (req, res) => {
   const entry = store.recycleBin.get(req.params.id);
   if (!entry) throw notFound('Deleted record');
   const result = restoreFromBin(entry);
-  store.logAudit(req.user!.name, 'recycleBin.restore', `Restored ${entry.module.replace(/s$/, '')} ${entry.label}`);
+  store.logAudit(req.user!.name, 'recycleBin.restore', `Restored ${oneOf(entry.module)} ${entry.label}`);
   res.json(result);
 });
 
@@ -42,6 +43,6 @@ recycleBinRouter.delete('/:id', (req, res) => {
   const entry = store.recycleBin.get(req.params.id);
   if (!entry) throw notFound('Deleted record');
   store.recycleBin.remove(entry.id);
-  store.logAudit(req.user!.name, 'recycleBin.delete', `Deleted ${entry.module.replace(/s$/, '')} ${entry.label} for good`);
+  store.logAudit(req.user!.name, 'recycleBin.delete', `Deleted ${oneOf(entry.module)} ${entry.label} for good`);
   res.status(204).end();
 });

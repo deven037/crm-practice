@@ -3,6 +3,7 @@
  * and rules. Holds the shapes (zod), the checks run before publishing (broken formulas, missing
  * references, a field still in use), and applying a published snapshot to the bank's live data.
  */
+import { modulesIn } from './modules.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import { checkFormula, formulaName, formulaRefs, parseFormula } from './formula.js';
@@ -93,7 +94,7 @@ const moduleEnum = z.enum(CUSTOM_FIELD_MODULES);
 
 export const statusSetSchema = z.object({
   id,
-  module: z.enum(['leads', 'deals', 'campaigns', 'activities', 'tickets', 'products', 'quotes', 'accounts', 'tasks']),
+  module: z.enum(modulesIn('lists')),
   field: z.string().trim().min(1).max(80),
   name,
   options: z.array(z.string().trim().min(1).max(120)).min(1, 'Add at least one value.').max(300),

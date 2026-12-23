@@ -1,6 +1,7 @@
 import { withSystemLists } from '../systemLists.js';
 import { Request, Router } from 'express';
 import { store } from '../db.js';
+import { modulesIn } from '../modules.js';
 import { activityVisible, shapeRecord, viewerOf, visible } from '../access.js';
 import { policies, rulesInForce } from '../ruleEngine.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -38,19 +39,11 @@ bootstrapRouter.get('/', requireAuth, (req, res) => {
   res.json({
     bankProfile: bankProfile(req),
     users: store.users.all().map(publicUser),
-    accounts: mine('accounts', store.accounts.all()),
-    products: mine('products', store.products.all()),
-    leads: mine('leads', store.leads.all()),
-    contacts: mine('contacts', store.contacts.all()),
-    deals: mine('deals', store.deals.all()),
-    tasks: mine('tasks', store.tasks.all()),
-    meetings: mine('meetings', store.meetings.all()),
-    tickets: mine('tickets', store.tickets.all()),
+    // Every module whose records are guarded.
+    ...Object.fromEntries(modulesIn('guard').map((m) => [m, mine(m, store[m].all() as { id: string }[])])),
     activities: store.activities.all().filter((a) => activityVisible(viewer, a)),
     // Only this person's bell items (finding R2).
     notifications: store.notifications.all().filter((n) => n.userId === req.user!.id),
-    campaigns: mine('campaigns', store.campaigns.all()),
-    quotes: mine('quotes', store.quotes.all()),
     customFieldDefs: store.customFieldDefs.all(),
     layouts: store.layouts.all(),
     roleDefs: store.roleDefs.all(),

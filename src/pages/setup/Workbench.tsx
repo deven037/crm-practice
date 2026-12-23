@@ -1,4 +1,5 @@
 /** Setup › Modules & fields: a module's fields with an inspector, its record types, and what its ToolBox opens. */
+import { oneOf } from '../../modules';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Check, Lock, Plus, Trash2 } from 'lucide-react';
@@ -123,7 +124,7 @@ function Inspector({ module, fieldKey, used, onDeleted, onRekey }: { module: Cus
       <aside className="su-card insp" aria-label="Field settings" data-testid="setup-inspector">
         <div className="insp-h"><KindTag type={core.type} showName={false} /><h3>{core.label}</h3><span className="mono muted" style={{ fontSize: 11 }}>{core.key}</span></div>
         <div className="insp-b">
-          <div className="muted" style={{ fontSize: 13 }}><Lock size={13} aria-hidden="true" /> Every {moduleName(module).toLowerCase().replace(/s$/, '')} has this field; its kind is fixed. Where it shows is set in {moduleName(module)} › ToolBox › Customise page layout.</div>
+          <div className="muted" style={{ fontSize: 13 }}><Lock size={13} aria-hidden="true" /> Every {oneOf(module)} has this field; its kind is fixed. Where it shows is set in {moduleName(module)} › ToolBox › Customise page layout.</div>
           <UsedIn used={used} />
         </div>
       </aside>
@@ -338,7 +339,7 @@ function RollupFilter({ r, put }: { r: NonNullable<CustomFieldDef['rollup']>; pu
         const l = lists.find((x) => x.key === e.target.value);
         put({ rollup: { ...r, where: l ? { field: l.key, values: [l.values[0]] } : null } });
       }}>
-        <option value="">Every {moduleName(r.module).toLowerCase().replace(/s$/, '')}</option>
+        <option value="">Every {oneOf(r.module)}</option>
         {lists.map((l) => <option key={l.key} value={l.key}>Only when {l.label} is…</option>)}
       </select>
       {where && field && (

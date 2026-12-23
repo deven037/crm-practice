@@ -4,6 +4,7 @@
  * apply to every layout of the module or only to the layouts chosen. Everything is saved to the
  * Setup draft and goes live when Setup is published.
  */
+import { oneTitle } from '../../modules';
 import { currencySymbol, usesLakh } from '../../bankFormat';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -104,7 +105,7 @@ export function ModuleRules() {
     edit((s) => ({ ...s, setupRules: s.setupRules.map((x) => (x.id === r.id ? { ...x, order: b } : x.id === other.id ? { ...x, order: a } : x)) }));
   };
   const open = (r: SetupRule) => navigate(`/setup/rules/${module}/${encodeURIComponent(r.id)}`);
-  const title = `${moduleName(module).replace(/s$/, '')} rules`;
+  const title = `${oneTitle(module)} rules`;
 
   return (
     <>
@@ -284,7 +285,7 @@ export function RuleEditor() {
 
   return (
     <div className="rx-form" data-testid="rule-form">
-      <button type="button" className="rx-back" onClick={back}><ArrowLeft size={15} aria-hidden="true" />{moduleName(module).replace(/s$/, '')} rules</button>
+      <button type="button" className="rx-back" onClick={back}><ArrowLeft size={15} aria-hidden="true" />{oneTitle(module)} rules</button>
       <div className="rx-head">
         <span className="rx-mod" style={{ ['--c' as string]: d.kind ? KIND_LOOK[d.kind].color : color(module) }} aria-hidden="true">{d.kind ? (() => { const I = KIND_ICON[d.kind!]; return <I size={20} />; })() : <Split size={20} />}</span>
         <div><h2>{existing ? existing.name : `New ${one(module)} rule`}</h2><p>Saved to the Setup draft. It goes live for everyone when Setup is published.</p></div>

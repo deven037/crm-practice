@@ -1,3 +1,4 @@
+import { oneOf } from '../modules.js';
 import { Router } from 'express';
 import { asyncRoute, listRecords } from '../lists.js';
 import { z } from 'zod';
@@ -187,7 +188,7 @@ function handOver(from: User, toId: string, by: string, byId?: string) {
   const moved = counts(work);
   const total = Object.values(moved).reduce((s, n) => s + n, 0);
   if (total) {
-    const what = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? k.replace(/s$/, '') : k}`).join(', ');
+    const what = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? oneOf(k) : k}`).join(', ');
     notify([to.id], `${by} handed you ${from.name}'s open work: ${what}`, { kind: 'handover', actorId: byId ?? null, actorName: by, skip: byId });
     store.logAudit(by, 'user.handover', `Handed ${from.name}'s open work to ${to.name}: ${what}`);
   }

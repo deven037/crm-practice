@@ -5,13 +5,14 @@
  * more than its viewer's role allows. Here we keep them, check them and decide who may pick, change or share each.
  * The browser side is src/pages/views/viewLogic.ts; keep the two in step.
  */
+import { type ModuleIn, modulesIn } from './modules.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import { roleIdOf } from './layoutModel.js';
 import { OrgUnit, RoleDef, SavedView, SavedViewBody, User, ViewPrefs } from './types.js';
 
-export const VIEW_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'quotes', 'campaigns', 'tasks', 'activities'] as const;
-export type ViewModule = (typeof VIEW_MODULES)[number];
+export const VIEW_MODULES = modulesIn('views');
+export type ViewModule = ModuleIn<'views'>;
 
 /** Decision 6: 30 personal views per person per module, 50 shared views per module. */
 export const VIEW_LIMITS = { personal: 30, shared: 50, conds: 20, cols: 20, totals: 10, layouts: 20 };

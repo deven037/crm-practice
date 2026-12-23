@@ -5,6 +5,7 @@
  * masked, so a card can never show more than its viewer may see.
  * Sources and field keys follow server/src/cardModel.ts; keep the two in step.
  */
+import { isIn, LINK_FIELDS, moduleOf, modulesIn, oneOf, oneTitle } from '../../modules';
 import { getAllSync } from '../../data/store';
 import { formatCurrency, formatDate } from '../../utils';
 import { moneyShort } from '../quotes/quoteLogic';
@@ -75,13 +76,12 @@ const CORE: Record<string, CField[]> = {
   tasks: [F('title', 'Task', 'text'), F('dueDate', 'Due', 'date'), F('priority', 'Priority', 'dropdown'), F('completed', 'Done', 'checkbox'), F('ownerId', 'Owner', 'lookup')],
   activities: [F('text', 'What happened', 'text'), F('type', 'Type', 'dropdown'), F('when', 'When', 'date'), F('userName', 'By', 'text'), F('outcome', 'Outcome', 'text')],
 };
-const MODULE_KEYS: CustomFieldModule[] = ['leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'campaigns', 'quotes'];
+const MODULE_KEYS = modulesIn('fields');
 export const COLLECTIONS = [...MODULE_KEYS, 'tasks', 'activities'];
-const LOOKUP_TARGET: Record<string, string> = { accountId: 'accounts', contactId: 'contacts', dealId: 'deals', productId: 'products', campaignId: 'campaigns', ownerId: 'users' };
-const LABEL_FIELD: Record<string, string> = { users: 'name', accounts: 'name', contacts: 'name', deals: 'name', products: 'name', campaigns: 'name', quotes: 'quoteNumber', tickets: 'subject' };
+const LOOKUP_TARGET: Record<string, string> = { ...LINK_FIELDS, ownerId: 'users' };
 
 export const collectionName = (c: string) => (c === 'activities' ? 'Activity' : c === 'tasks' ? 'Tasks' : moduleName(c));
-const singular = (m: string) => moduleName(m).toLowerCase().replace(/ies$/, 'y').replace(/s$/, '');
+const singular = oneOf;
 
 /** Fields a collection has: its own, then those made in Setup (keys cf.<key>), with picklist options. */
 export function fieldsOf(collection: string): CField[] {
@@ -89,7 +89,7 @@ export function fieldsOf(collection: string): CField[] {
   const sets = getAllSync<StatusCodeSet>('statusCodeSets');
   const core = (CORE[collection] ?? []).map((f) => {
     if (f.type !== 'dropdown') return f;
-    const options = MODULE_KEYS.includes(collection as CustomFieldModule) ? listOptions(collection as CustomFieldModule, f.key, sets) : [];
+    const options = isIn('fields', collection) ? listOptions(collection, f.key, sets) : [];
     return { ...f, options: options.length ? options : distinct(collection, f.key) };
   });
   return [...core, ...defs.map((d) => ({ key: `cf.${d.key}`, label: d.label, type: String(d.type), options: d.options?.length ? d.options : undefined }))];
@@ -233,14 +233,14 @@ export function show(collection: string, key: string, row: Rec): string {
   if (f.type === 'lookup' && LOOKUP_TARGET[key]) {
     const coll = LOOKUP_TARGET[key];
     const hit = getAllSync<Rec>(coll).find((r) => r.id === v);
-    return hit ? String(hit[LABEL_FIELD[coll] ?? 'name'] ?? v) : String(v);
+    return hit ? String(hit[moduleOf(coll)?.title ?? 'name'] ?? v) : String(v);
   }
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return formatDate(v);
   return String(v);
 }
 /** A link to a row's own page, when it has one. */
 export function linkOf(collection: string, row: Rec): string | null {
-  return MODULE_KEYS.includes(collection as CustomFieldModule) ? `/${collection}/${row.id}` : null;
+  return isIn('fields', collection) ? `${moduleOf(collection)!.path}/${row.id}` : null;
 }
 export function ago(v: unknown): string {
   const n = daysFrom(v);
@@ -356,7 +356,7 @@ export function evaluate(b: CardBody, ctx: CardContext, o: { phone?: boolean } =
           const date = fs.find((f) => f.type === 'date')?.key ?? 'createdAt';
           return rowsFor(s, ctx).map((row) => ({
             at: String(valueOf(row, date) ?? row.createdAt ?? ''),
-            text: c === 'activities' ? String(row.text ?? '') : `${collectionName(c).replace(/s$/, '')}: ${show(c, title, row)}`,
+            text: c === 'activities' ? String(row.text ?? '') : `${oneTitle(c)}: ${show(c, title, row)}`,
             by: String(row.userName ?? (row.ownerId ? show(c, 'ownerId', row) : '') ?? ''),
             to: linkOf(c, row),
           }));

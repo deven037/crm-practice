@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { modulesIn } from '../modules.js';
 
-export const LINKED_MODULES = ['deals', 'contacts', 'accounts', 'leads'] as const;
+export const LINKED_MODULES = modulesIn('about');
 
 /** An activity a person logs: a call, meeting, visit, email or note about one record. */
 export const activitySchema = z.object({

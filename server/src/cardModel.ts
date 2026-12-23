@@ -5,6 +5,7 @@
  * The server only keeps the settings: cards are worked out in the browser from the records the person
  * already has, so record access and field permissions apply without anything extra here.
  */
+import { LINK_FIELDS } from './modules.js';
 import { store } from './db.js';
 import { CORE_FIELDS } from './setupModel.js';
 import { CUSTOM_FIELD_MODULES, CardBody, CardDef, CustomFieldDef, CustomFieldModule, RECORD_ONLY_CARD_TYPES } from './types.js';
@@ -19,12 +20,10 @@ const OTHER_FIELDS: Record<string, { key: string; type: string }[]> = {
   activities: [{ key: 'text', type: 'text' }, { key: 'type', type: 'dropdown' }, { key: 'when', type: 'date' }, { key: 'userName', type: 'text' }, { key: 'outcome', type: 'text' }],
 };
 export const CARD_COLLECTIONS = [...CUSTOM_FIELD_MODULES, 'tasks', 'activities'] as const;
-/** Lookup fields that point at another module (the owner is a person, not a record, so it is left out). */
-const LOOKUP_TARGET: Record<string, CustomFieldModule> = { accountId: 'accounts', contactId: 'contacts', dealId: 'deals', productId: 'products', campaignId: 'campaigns' };
 
 function lookupsOf(collection: string): string[] {
   const core = (CORE_FIELDS as Record<string, { key: string; type: string }[]>)[collection] ?? [];
-  return core.filter((f) => f.type === 'lookup' && LOOKUP_TARGET[f.key]).map((f) => f.key);
+  return core.filter((f) => f.type === 'lookup' && LINK_FIELDS[f.key]).map((f) => f.key);
 }
 
 /**
@@ -33,11 +32,11 @@ function lookupsOf(collection: string): string[] {
  */
 export function recordSources(module: CustomFieldModule): string[] {
   const out = ['self'];
-  for (const c of CUSTOM_FIELD_MODULES) for (const f of lookupsOf(c)) if (LOOKUP_TARGET[f] === module) out.push(`${c}.${f}`);
+  for (const c of CUSTOM_FIELD_MODULES) for (const f of lookupsOf(c)) if (LINK_FIELDS[f] === module) out.push(`${c}.${f}`);
   out.push('tasks.record', 'activities.record');
   for (const own of lookupsOf(module)) {
-    const target = LOOKUP_TARGET[own];
-    for (const c of CUSTOM_FIELD_MODULES) for (const f of lookupsOf(c)) if (LOOKUP_TARGET[f] === target) out.push(`${c}.${f}@${own}`);
+    const target = LINK_FIELDS[own];
+    for (const c of CUSTOM_FIELD_MODULES) for (const f of lookupsOf(c)) if (LINK_FIELDS[f] === target) out.push(`${c}.${f}@${own}`);
   }
   return out;
 }

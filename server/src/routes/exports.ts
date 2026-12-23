@@ -4,6 +4,7 @@
  * role may not see are left out and masked ones stay masked. Dates are written as YYYY-MM-DD so the file
  * imports again. Every export is written to the audit log.
  */
+import { oneOf } from '../modules.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { store } from '../db.js';
@@ -29,7 +30,6 @@ export const EXPORT_COLUMNS: Record<string, Column[]> = {
   campaigns: [c('name', 'Name'), c('channel', 'Channel'), c('status', 'Status'), c('startDate', 'Start date', 'date'), c('endDate', 'End date', 'date'), c('budget', 'Budget', 'number'), c('spent', 'Spent', 'number'), c('targetLeads', 'Target leads', 'number'), c('ownerId', 'Owner', 'owner'), c('audience', 'Audience')],
   tickets: [c('subject', 'Subject'), c('requester', 'Requester'), c('status', 'Status'), c('priority', 'Priority'), c('category', 'Category'), c('channel', 'Channel'), c('contactId', 'Contact', 'contact'), c('accountId', 'Account', 'account'), c('ownerId', 'Owner', 'owner'), c('slaDue', 'SLA due', 'date'), c('resolvedAt', 'Resolved', 'date'), c('createdAt', 'Created', 'date')],
 };
-const NOUN: Record<string, string> = { leads: 'lead', contacts: 'contact', accounts: 'account', deals: 'deal', products: 'product', quotes: 'quote', campaigns: 'campaign', tickets: 'ticket' };
 
 const col = (module: string) => (store as unknown as Record<string, { all: () => Rec[]; get: (id: string) => Rec | undefined }>)[module];
 const nameIn = (module: string, id: unknown) => {
@@ -135,7 +135,7 @@ exportsRouter.post('/:module', validateBody(bodySchema), (req, res) => {
   if (!picked.length) throw forbidden('None of those columns can be exported.');
   const want = ids ? new Set(ids) : null;
   const rows = visible(v, module, col(module).all()).filter((r) => (!want || want.has(r.id)) && inScope(v, module, level, r));
-  const noun = NOUN[module];
+  const noun = oneOf(module);
   store.logAudit(req.user!.name, 'export', `Exported ${rows.length} ${noun}${rows.length === 1 ? '' : 's'} (${picked.length} column${picked.length === 1 ? '' : 's'})`);
   res.json({ filename: `${module}-${new Date().toISOString().slice(0, 10)}.csv`, rows: rows.length, csv: recordsCsv(v, module, rows, picked) });
 });

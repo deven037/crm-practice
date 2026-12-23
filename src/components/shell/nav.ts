@@ -2,6 +2,7 @@ import {
   Activity as ActivityIcon, BarChart3, Building2, CalendarDays, CheckSquare, Database, LayoutDashboard, Megaphone, Package, Receipt, Stamp, Target, Ticket, TrendingUp, User,
   type LucideIcon,
 } from 'lucide-react';
+import { type ModuleKey, moduleOf } from '../../modules';
 
 export interface NavItem {
   to: string;
@@ -13,6 +14,9 @@ export interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+/** A module's line in the menu: its name and address come from the shared list. */
+const item = (key: ModuleKey, icon: LucideIcon): NavItem => ({ to: moduleOf(key)!.path, label: moduleOf(key)!.name, icon });
 
 /** The side menu. Setup, Profile settings and Log out live in the profile menu at the top right. */
 export const NAV_GROUPS: NavGroup[] = [
@@ -28,26 +32,26 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Customers',
     items: [
-      { to: '/leads', label: 'Leads', icon: Target },
-      { to: '/contacts', label: 'Contacts', icon: User },
-      { to: '/accounts', label: 'Accounts', icon: Building2 },
+      item('leads', Target),
+      item('contacts', User),
+      item('accounts', Building2),
     ],
   },
   {
     label: 'Sales',
     items: [
-      { to: '/deals', label: 'Deals', icon: TrendingUp },
-      { to: '/quotes', label: 'Quotes', icon: Receipt },
-      { to: '/products', label: 'Products', icon: Package },
-      { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
+      item('deals', TrendingUp),
+      item('quotes', Receipt),
+      item('products', Package),
+      item('campaigns', Megaphone),
     ],
   },
   {
     label: 'Service',
     items: [
-      { to: '/tasks', label: 'Tasks', icon: CheckSquare },
+      item('tasks', CheckSquare),
       { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-      { to: '/tickets', label: 'Tickets', icon: Ticket },
+      item('tickets', Ticket),
     ],
   },
   { label: 'Insights', items: [{ to: '/reports', label: 'Reports', icon: BarChart3 }, { to: '/data-studio', label: 'Data Studio', icon: Database }] },

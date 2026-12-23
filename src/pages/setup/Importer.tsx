@@ -1,4 +1,5 @@
 /** Setup › Import: a CSV into Leads, Contacts, Accounts, Deals, Products or Tickets, with column matching, duplicates and row errors caught first. */
+import { isIn, type ModuleIn, modulesIn, oneOf } from '../../modules';
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Upload } from 'lucide-react';
@@ -14,8 +15,8 @@ import { ScreenHead } from './setupBits';
 import { moduleName, plural, stagesOf } from './setupLogic';
 import { autoMatch, findExisting, matchedBy, parseCsv, readRow, repeatsInFile, type ImportValue, type Target } from './importLogic';
 
-type ImportModule = 'leads' | 'contacts' | 'accounts' | 'deals' | 'products' | 'tickets';
-const MODULES: ImportModule[] = ['leads', 'contacts', 'accounts', 'deals', 'products', 'tickets'];
+type ImportModule = ModuleIn<'import'>;
+const MODULES = modulesIn('import');
 /** The built-in fields a file can fill, per module (others are set by the CRM). */
 const BUILT_IN: Record<ImportModule, Target[]> = {
   leads: [{ key: 'name', label: 'Name', type: 'text', required: true }, { key: 'email', label: 'Email', type: 'text', required: true }, { key: 'phone', label: 'Phone', type: 'text' }, { key: 'company', label: 'Company', type: 'text' }, { key: 'source', label: 'Source', type: 'text' }, { key: 'value', label: 'Value', type: 'currency' }],
@@ -46,7 +47,8 @@ const conf = (n: number) => (n >= 90 ? '#1f9d63' : n >= 60 ? '#c98a12' : '#8a93a
 
 export function Importer() {
   const [sp] = useSearchParams();
-  const first = MODULES.includes(sp.get('module') as ImportModule) ? (sp.get('module') as ImportModule) : 'leads';
+  const asked = sp.get('module');
+  const first: ImportModule = isIn('import', asked) ? asked : 'leads';
   const [module, setModule] = useState<ImportModule>(first);
   const { settings } = useSetup();
   const { user } = useAuth();
@@ -136,7 +138,7 @@ export function Importer() {
             deals: { amount: 0, stage: dealStage, probability: 20, closeDate: inAMonth, accountId: null, ownerId: user?.id, nextStep: '', lostReason: '' },
             tickets: { description: '', priority: 'Medium', channel: getStatusOptions('tickets', 'channel', ['Email'])[0], category: getStatusOptions('tickets', 'category', ['General'])[0], ownerId: null },
           }[module];
-          const saved = await upsert(module, { id: newId(module.replace(/s$/, '')), ...base, ...plain, createdAt: now, ...(Object.keys(custom).length ? { customFields: custom } : {}) } as { id: string });
+          const saved = await upsert(module, { id: newId(oneOf(module)), ...base, ...plain, createdAt: now, ...(Object.keys(custom).length ? { customFields: custom } : {}) } as { id: string });
           if ((saved as { possibleDuplicates?: unknown }).possibleDuplicates) flagged++;
           created.push(saved.id);
         }
@@ -168,7 +170,7 @@ export function Importer() {
     apiFetch('/imports/log', { method: 'POST', body: JSON.stringify({ module, file: file?.name ?? 'file', added: 0, updated: 0, failed: r.failed.length, undone: r.done.length }) }).catch(() => undefined);
   };
 
-  const noun = moduleName(module).toLowerCase().replace(/s$/, '');
+  const noun = oneOf(module);
   const step = !file ? 0 : result ? 3 : 1;
   return (
     <>

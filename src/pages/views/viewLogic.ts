@@ -4,6 +4,7 @@
  * It is worked out here, in the browser, from the records this person already has: the server sends only
  * what their role may open, so a view can never show more. The server side is server/src/viewModel.ts.
  */
+import { isIn, type ModuleIn, moduleOf, modulesIn } from '../../modules';
 import { getAllSync } from '../../data/store';
 import { fieldsOf, valueOf, show as showValue, daysFrom } from '../cards/cardLogic';
 import { formatCurrency } from '../../utils';
@@ -11,8 +12,8 @@ import type { OrgUnit, PageLayout, User } from '../../types';
 
 /* ---------- modules ---------- */
 
-export const VIEW_MODULES = ['leads', 'contacts', 'accounts', 'deals', 'products', 'tickets', 'quotes', 'campaigns', 'tasks', 'activities'] as const;
-export type ViewModule = (typeof VIEW_MODULES)[number];
+export const VIEW_MODULES = modulesIn('views');
+export type ViewModule = ModuleIn<'views'>;
 
 export interface ModuleMeta {
   name: string; one: string; path: string; title: string;
@@ -23,21 +24,23 @@ export interface ModuleMeta {
   layouts: boolean;
 }
 export type Dir = 'asc' | 'desc';
-const M = (name: string, one: string, path: string, title: string, look: string, cols: string[], f: string, dir: Dir, layouts = true): ModuleMeta =>
-  ({ name, one, path, title, look, cols, sort: { f, dir }, layouts });
-export const MODS: Record<ViewModule, ModuleMeta> = {
-  leads: M('Leads', 'lead', '/leads', 'name', 'table and triage', ['name', 'company', 'status', 'source', 'value', 'ownerId', 'createdAt'], 'createdAt', 'desc'),
-  contacts: M('Contacts', 'contact', '/contacts', 'name', 'cards and list', ['name', 'email', 'phone', 'accountId', 'createdAt'], 'name', 'asc'),
-  accounts: M('Accounts', 'account', '/accounts', 'name', 'map and ledger', ['name', 'industry', 'revenue', 'ownerId', 'createdAt'], 'name', 'asc'),
-  deals: M('Deals', 'deal', '/deals', 'name', 'board, list and runway', ['name', 'accountId', 'stage', 'amount', 'closeDate', 'ownerId'], 'closeDate', 'asc'),
-  products: M('Products', 'product', '/products', 'name', 'cards and list', ['name', 'sku', 'category', 'price', 'active'], 'name', 'asc'),
-  tickets: M('Tickets', 'ticket', '/tickets', 'subject', 'queue and team', ['subject', 'contactId', 'priority', 'status', 'ownerId', 'createdAt'], 'createdAt', 'desc'),
-  quotes: M('Quotes', 'quote', '/quotes', 'quoteNumber', 'quote list', ['quoteNumber', 'accountId', 'status', 'total', 'validUntil'], 'validUntil', 'asc'),
-  campaigns: M('Campaigns', 'campaign', '/campaigns', 'name', 'runway and scores', ['name', 'channel', 'status', 'budget', 'spent', 'startDate'], 'startDate', 'desc'),
-  tasks: M('Tasks', 'task', '/tasks', 'title', 'task list', ['title', 'dueDate', 'priority', 'completed', 'ownerId'], 'dueDate', 'asc', false),
-  activities: M('Activity', 'activity', '/activity', 'text', 'timeline', ['text', 'type', 'when', 'userName'], 'when', 'desc', false),
+const M = (key: ViewModule, look: string, cols: string[], f: string, dir: Dir): ModuleMeta => {
+  const { name, one, path, title } = moduleOf(key)!;
+  return { name, one, path, title, look, cols, sort: { f, dir }, layouts: isIn('fields', key) };
 };
-export const isViewModule = (m: string | null | undefined): m is ViewModule => VIEW_MODULES.includes(m as ViewModule);
+export const MODS: Record<ViewModule, ModuleMeta> = {
+  leads: M('leads', 'table and triage', ['name', 'company', 'status', 'source', 'value', 'ownerId', 'createdAt'], 'createdAt', 'desc'),
+  contacts: M('contacts', 'cards and list', ['name', 'email', 'phone', 'accountId', 'createdAt'], 'name', 'asc'),
+  accounts: M('accounts', 'map and ledger', ['name', 'industry', 'revenue', 'ownerId', 'createdAt'], 'name', 'asc'),
+  deals: M('deals', 'board, list and runway', ['name', 'accountId', 'stage', 'amount', 'closeDate', 'ownerId'], 'closeDate', 'asc'),
+  products: M('products', 'cards and list', ['name', 'sku', 'category', 'price', 'active'], 'name', 'asc'),
+  tickets: M('tickets', 'queue and team', ['subject', 'contactId', 'priority', 'status', 'ownerId', 'createdAt'], 'createdAt', 'desc'),
+  quotes: M('quotes', 'quote list', ['quoteNumber', 'accountId', 'status', 'total', 'validUntil'], 'validUntil', 'asc'),
+  campaigns: M('campaigns', 'runway and scores', ['name', 'channel', 'status', 'budget', 'spent', 'startDate'], 'startDate', 'desc'),
+  tasks: M('tasks', 'task list', ['title', 'dueDate', 'priority', 'completed', 'ownerId'], 'dueDate', 'asc'),
+  activities: M('activities', 'timeline', ['text', 'type', 'when', 'userName'], 'when', 'desc'),
+};
+export const isViewModule = (m: string | null | undefined): m is ViewModule => isIn('views', m);
 /** The module a path belongs to (/leads/123 → leads), for keeping unsaved changes until the person leaves it. */
 export const moduleOfPath = (path: string): ViewModule | null => VIEW_MODULES.find((m) => path === MODS[m].path || path.startsWith(`${MODS[m].path}/`)) ?? null;
 

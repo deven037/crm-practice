@@ -1,4 +1,5 @@
 /** Setup › Recycle bin: records deleted in the last 30 days, with what went with them; restore or delete for good. */
+import { isIn, moduleOf, oneTitle } from '../../modules';
 import { useEffect, useState } from 'react';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -8,7 +9,8 @@ import { moduleName, plural, when } from './setupLogic';
 import { listBin, purgeBinEntry, restoreBin, type BinRow } from './setupApi';
 import { moduleIcon } from './moduleIcons';
 
-const COLOR: Record<string, string> = { leads: '#2f6fe0', contacts: '#0f97a8', accounts: '#6d4fd6', deals: '#1f9d63', quotes: '#7a4fd6', products: '#b8860b', campaigns: '#d9467a', tickets: '#d33a3a', tasks: '#0e7c8a', meetings: '#0e7c8a' };
+/** Tasks and meetings share one colour here. */
+const colorOf = (m: string) => (isIn('fields', m) ? moduleOf(m)!.color : isIn('guard', m) ? '#0e7c8a' : '#5a6272');
 
 export function RecycleBin() {
   const { push } = useToast();
@@ -47,8 +49,8 @@ export function RecycleBin() {
           const c = r.daysLeft <= 7 ? 'var(--danger-text)' : r.daysLeft <= 14 ? 'var(--amber)' : 'var(--ok-text)';
           return (
             <div key={r.id} className={`binr${gone.includes(r.id) ? ' gone' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
-              <span className="tyc" style={{ ['--c' as string]: COLOR[r.module] ?? '#5a6272' }}><Icon size={15} aria-hidden="true" /></span>
-              <span><b style={{ fontWeight: 600 }}>{r.label}</b><small>{moduleName(r.module).replace(/s$/, '')} · deleted by {r.deletedBy} {when(r.deletedAt)}{r.withIt ? ` · with ${plural(r.withIt, 'record')}` : ''}</small></span>
+              <span className="tyc" style={{ ['--c' as string]: colorOf(r.module) }}><Icon size={15} aria-hidden="true" /></span>
+              <span><b style={{ fontWeight: 600 }}>{r.label}</b><small>{oneTitle(r.module)} · deleted by {r.deletedBy} {when(r.deletedAt)}{r.withIt ? ` · with ${plural(r.withIt, 'record')}` : ''}</small></span>
               <span className="left" style={{ ['--c' as string]: c }}>{plural(r.daysLeft, 'day')} left<i><b style={{ width: `${(r.daysLeft / 30) * 100}%` }} /></i></span>
               <span className="su-bin-acts">
                 <button type="button" className="btn" onClick={() => void restore(r)} data-testid={`setup-bin-restore-${r.id}`}><RotateCcw size={15} aria-hidden="true" />Restore</button>

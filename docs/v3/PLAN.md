@@ -270,6 +270,7 @@ Grouped by priority. Group A is part of 3.0; B and C follow in order unless you 
 - Recycle bin: restore deleted records for 30 days.
 - Full audit trail: who changed what, when, old and new value.
 - *Added 2026-11-17, customisation foundations (every screen is built on these, so they come with the Setup module):*
+- **Own modules** (owner approved 2026-12-23, design `design/v3/modules.html`, ten decisions on its last tab): an admin builds a module (for example Lockers) that works like the ones the CRM came with, in eight steps, with switches for its features and its ToolBox. History, audit log, role access and the Recycle Bin are always on. Later, not now: own buttons on a record, PDF or letter from a record, SLA on any module, copying a module. Two parts: (1) one shared module list, `src/modules.ts` and its identical copy `server/src/modules.ts`, that every page and check reads, with no visible change; (2) building own modules on it.
   - One shared formula language for formula fields, validation rules, workflow conditions, scoring and default values, with a tester.
   - Dependent picklists (product → sub-product, state → city) and shared picklists used by many fields.
   - Record types: for example Home Loan, Car Loan and Gold Loan inside Deals, each with its own layout, stages and picklist values.

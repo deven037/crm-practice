@@ -5,6 +5,7 @@
  * Before Setup is first published, the 2.x assignment and dedupe rules are read as rules of
  * the same shape, so nothing changes for a bank until it publishes its own.
  */
+import { STAGE_FIELDS } from './modules.js';
 import { store } from './db.js';
 import { allValues } from './fieldValues.js';
 import { FormulaValue, formulaName, runFormula } from './formula.js';
@@ -14,9 +15,7 @@ import { BankPolicies, CustomFieldModule, RuleCondition, SetupRule, User } from 
 type Rec = { id: string } & Record<string, unknown>;
 
 /** The field a module's records move through (stages or statuses). */
-export const STAGE_FIELD: Partial<Record<CustomFieldModule, string>> = {
-  deals: 'stage', leads: 'status', tickets: 'status', quotes: 'status', campaigns: 'status',
-};
+export const STAGE_FIELD = STAGE_FIELDS;
 
 /** The bank's switches; approvals are on unless an admin switched them off. */
 export function policies(): BankPolicies {

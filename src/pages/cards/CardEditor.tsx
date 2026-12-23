@@ -3,6 +3,7 @@
  * the step in the middle and a live preview on the right, worked out from real records for any role.
  * The draft saves itself; people see a card only once it is published, and every version can be rolled back.
  */
+import { oneOf } from '../../modules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, Check, CircleAlert, Info, Plus, RotateCcw, Smartphone, Monitor, Trash2, X } from 'lucide-react';
@@ -261,7 +262,7 @@ function DataStep({ b, change }: { b: CardBody; change: Change }) {
       <div className="cb-fields">
         <label className="cb-lab">Shows when
           <select value={b.alert.scope} onChange={(e) => change({ alert: { ...b.alert, scope: e.target.value, conds: [newCond(collectionOf(e.target.value, b.module))] } })} data-testid="card-alert-scope">
-            {scopes.map((s) => <option key={s} value={s}>{s === 'self' ? `this ${moduleName(b.module ?? '').toLowerCase().replace(/s$/, '')} is…` : `any of ${sourceName(s, b).toLowerCase()} is…`}</option>)}
+            {scopes.map((s) => <option key={s} value={s}>{s === 'self' ? `this ${oneOf(b.module ?? '')} is…` : `any of ${sourceName(s, b).toLowerCase()} is…`}</option>)}
           </select>
         </label>
         <Conds coll={sc} conds={b.alert.conds} onChange={(conds) => change({ alert: { ...b.alert, conds } })} label="Alert condition" testId="card-alert-conds" />

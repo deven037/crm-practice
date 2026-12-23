@@ -8,6 +8,7 @@
  * actions (stage, Won/Lost, Accept/Reject, replies) that no card can replace, so a layout adds pages
  * and never hides them.
  */
+import { moduleOf, oneTitle } from '../modules';
 import { CSSProperties, ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAllSync } from '../data/store';
@@ -56,7 +57,6 @@ const LOOKUPS: Record<string, [string, string]> = {
   ownerId: ['users', 'name'], accountId: ['accounts', 'name'], contactId: ['contacts', 'name'], campaignId: ['campaigns', 'name'],
   dealId: ['deals', 'name'], productId: ['products', 'name'],
 };
-const LINK_BASE: Record<string, string> = { accounts: '/accounts', contacts: '/contacts', campaigns: '/campaigns', deals: '/deals', products: '/products' };
 
 export interface FieldShape { key: string; label: string; type: string; customKey?: string; def?: CustomFieldDef }
 
@@ -138,7 +138,7 @@ export function historyOf(module: CustomFieldModule, record: Rec): Line[] {
   if (events?.length) return [...events].reverse();
   const prices = record.priceHistory as { price: number; at: string; by?: string }[] | undefined;
   if (prices?.length) return prices.map((p) => ({ text: `Price ${formatCurrency(p.price)}`, at: p.at, by: p.by })).reverse();
-  return record.createdAt ? [{ text: `${module.replace(/s$/, '').replace(/^./, (x) => x.toUpperCase())} created`, at: String(record.createdAt) }] : [];
+  return record.createdAt ? [{ text: `${oneTitle(module)} created`, at: String(record.createdAt) }] : [];
 }
 
 function stageList(module: CustomFieldModule): string[] {
@@ -190,7 +190,7 @@ export function LayoutRecordPages({
       const keys = c.fields ?? [];
       return keys.length ? (
         <dl className="lrp-kv">
-          {keys.map((k) => { const f = shape(k); const text = valueText(record, f); const base = LINK_BASE[LOOKUPS[k]?.[0] ?? ''];
+          {keys.map((k) => { const f = shape(k); const text = valueText(record, f); const base = moduleOf(LOOKUPS[k]?.[0])?.path;
             const v = f.customKey ? (record.customFields as Record<string, unknown> | undefined)?.[f.customKey] : rawValue(record, k);
             const to = f.def?.type === 'lookup' ? lookupLink(f.def, v) : base && typeof v === 'string' ? `${base}/${v}` : null;
             return <div key={k} data-testid={`record-field-${k}`}><dt>{f.label}</dt><dd>{text && to ? <Link className="link" to={to}>{text}</Link> : text || '—'}</dd></div>; })}

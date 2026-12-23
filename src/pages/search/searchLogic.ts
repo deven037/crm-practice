@@ -1,13 +1,14 @@
 import {
   Building2, CalendarDays, CheckSquare, FileText, Megaphone, Package, Phone, Plus, Target, Ticket, TrendingUp, User, type LucideIcon,
 } from 'lucide-react';
+import { type ModuleKey, moduleOf, oneTitle, SEARCH_ONES, type SearchOne } from '../../modules';
 import { apiFetch } from '../../data/apiFetch';
 import type { Role } from '../../types';
 import { bankLocale } from '../../bankFormat';
 
 /** Search 3.0 (module 11): what GET /api/search returns. Mirrors server/src/routes/search.ts. */
-export const SEARCH_TYPES = ['lead', 'contact', 'account', 'deal', 'ticket', 'quote', 'product', 'campaign', 'meeting', 'task'] as const;
-export type SearchType = (typeof SEARCH_TYPES)[number];
+export const SEARCH_TYPES = SEARCH_ONES;
+export type SearchType = SearchOne;
 
 export interface SearchHit {
   type: SearchType;
@@ -44,18 +45,19 @@ export interface SearchResult {
 
 export const SEARCH_MIN_CHARS = 2;
 
+const T = (key: ModuleKey, icon: LucideIcon) => ({ label: moduleOf(key)!.name, one: oneTitle(key), key: key as string, hue: moduleOf(key)!.color, icon });
 /** Each type's names, colour and icon; colours follow the modules' own pages. `key` is the old grouped search's name, kept for test ids. */
 export const TYPE_META: Record<SearchType, { label: string; one: string; key: string; hue: string; icon: LucideIcon }> = {
-  lead: { label: 'Leads', one: 'Lead', key: 'leads', hue: '#2f6fe0', icon: Target },
-  contact: { label: 'Contacts', one: 'Contact', key: 'contacts', hue: '#0f97a8', icon: User },
-  account: { label: 'Accounts', one: 'Account', key: 'accounts', hue: '#6d4fd6', icon: Building2 },
-  deal: { label: 'Deals', one: 'Deal', key: 'deals', hue: '#1f9d63', icon: TrendingUp },
-  ticket: { label: 'Tickets', one: 'Ticket', key: 'tickets', hue: '#d33a3a', icon: Ticket },
-  quote: { label: 'Quotes', one: 'Quote', key: 'quotes', hue: '#7a4fd6', icon: FileText },
-  product: { label: 'Products', one: 'Product', key: 'products', hue: '#b8860b', icon: Package },
-  campaign: { label: 'Campaigns', one: 'Campaign', key: 'campaigns', hue: '#d9467a', icon: Megaphone },
-  meeting: { label: 'Meetings', one: 'Meeting', key: 'meetings', hue: '#0e7c8a', icon: CalendarDays },
-  task: { label: 'Tasks', one: 'Task', key: 'tasks', hue: '#c98a12', icon: CheckSquare },
+  lead: T('leads', Target),
+  contact: T('contacts', User),
+  account: T('accounts', Building2),
+  deal: T('deals', TrendingUp),
+  ticket: T('tickets', Ticket),
+  quote: T('quotes', FileText),
+  product: T('products', Package),
+  campaign: T('campaigns', Megaphone),
+  meeting: T('meetings', CalendarDays),
+  task: T('tasks', CheckSquare),
 };
 
 export const isSearchType = (value: string): value is SearchType => (SEARCH_TYPES as readonly string[]).includes(value);
