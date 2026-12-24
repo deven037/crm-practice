@@ -126,7 +126,7 @@ export function renameLayoutInRules(module: CustomFieldModule, from: string, to:
 
 function draftState() {
   const draft = store.setupDrafts.get('draft') as (SetupDraft & { by?: string; at?: string }) | undefined;
-  const settings = draft ? { ...draft.settings, modules: draft.settings.modules ?? [] } : liveSettings();
+  const settings = workingSettings();
   return {
     revision: currentRevision(),
     dirty: Boolean(draft),
