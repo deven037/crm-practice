@@ -4,14 +4,11 @@
  * straight away and keep the screens honest about what will happen.
  */
 
-import { isIn, type ModuleIn, moduleOf, modulesIn } from '../../modules';
+import { isIn, type ModuleIn, modulesNow } from '../../modules';
 
-export const DOC_MODULES = modulesIn('documents');
+export const docModules = (): DocModule[] => modulesNow('documents') as DocModule[];
 export type DocModule = ModuleIn<'documents'>;
 export const isDocModule = (m: string): m is DocModule => isIn('documents', m);
-
-export const MODULE_NAMES = Object.fromEntries(DOC_MODULES.map((m) => [m, moduleOf(m)!.name])) as Record<DocModule, string>;
-export const SINGULAR = Object.fromEntries(DOC_MODULES.map((m) => [m, moduleOf(m)!.one])) as Record<DocModule, string>;
 
 export interface DocHistory { at: string; by: string; text: string }
 export interface DocCategory { id: string; name: string; modules: string[]; restricted: boolean; roleIds: string[]; roleNames: string[] }

@@ -14,7 +14,9 @@ import { newInvite, publicUser } from '../userView.js';
 import { UNUSABLE_PASSWORD } from '../passwords.js';
 import { notify } from '../notify.js';
 import { isDone } from '../sla.js';
-import { BRANCHED_MODULES } from '../access.js';
+import { branchedModules } from '../access.js';
+import { ownModules, stageOf } from '../ownModule.js';
+import type { OwnRecord } from '../types.js';
 
 export const usersRouter = Router();
 
@@ -136,7 +138,7 @@ usersRouter.put('/:id/placement', requireAuth, requireRole('admin'), validateBod
   // Moving a person to another branch does not move their past work (fix batch 4, W2): records still
   // following them by owner are pinned to the branch they belong to now. Records given to them later go with them.
   if ((user.branchId ?? null) !== newBranch) {
-    for (const module of BRANCHED_MODULES) {
+    for (const module of branchedModules()) {
       const col = (store as unknown as Record<string, { all: () => { id: string; ownerId?: string | null; branchId?: string | null }[]; update: (id: string, patch: object) => unknown }>)[module];
       for (const r of col.all()) if (r.ownerId === user.id && !r.branchId) col.update(r.id, { branchId: user.branchId ?? null });
     }
@@ -161,6 +163,7 @@ function openWork(userId: string) {
     tickets: mine(store.tickets.all()).filter((tk) => !isDone(tk.status)),
     quotes: mine(store.quotes.all()).filter((q) => q.status === 'Draft' || q.status === 'Sent'),
     tasks: mine(store.tasks.all()).filter((tk) => !tk.completed),
+    ...Object.fromEntries(ownModules().map((m) => [m.id, mine(store[m.id as 'ownRecords'].all()).filter((r) => !m.stages.length || stageOf(m, r.stage)?.kind === 'open')])) as Record<string, OwnRecord[]>,
   };
 }
 
@@ -185,10 +188,12 @@ function handOver(from: User, toId: string, by: string, byId?: string) {
   update(store.tickets, work.tickets);
   update(store.quotes, work.quotes);
   update(store.tasks, work.tasks);
+  for (const m of ownModules()) update(store[m.id as 'ownRecords'], work[m.id as 'tasks']);
   const moved = counts(work);
+  const ownNames = new Map(ownModules().map((m) => [m.id, m.name.toLowerCase()]));
   const total = Object.values(moved).reduce((s, n) => s + n, 0);
   if (total) {
-    const what = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? oneOf(k) : k}`).join(', ');
+    const what = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? oneOf(k) : ownNames.get(k) ?? k}`).join(', ');
     notify([to.id], `${by} handed you ${from.name}'s open work: ${what}`, { kind: 'handover', actorId: byId ?? null, actorName: by, skip: byId });
     store.logAudit(by, 'user.handover', `Handed ${from.name}'s open work to ${to.name}: ${what}`);
   }
@@ -237,6 +242,7 @@ usersRouter.delete('/:id', requireAuth, requireRole('admin'), (req, res) => {
     ownedLeads.forEach((l) => store.leads.update(l.id, { ownerId: reassignTo }));
     ownedAccounts.forEach((a) => store.accounts.update(a.id, { ownerId: reassignTo }));
     ownedDeals.forEach((d) => store.deals.update(d.id, { ownerId: reassignTo }));
+    for (const m of ownModules()) for (const r of store[m.id as 'ownRecords'].all()) if (r.ownerId === target.id) store[m.id as 'ownRecords'].update(r.id, { ownerId: reassignTo });
   }
 
   store.users.remove(target.id);

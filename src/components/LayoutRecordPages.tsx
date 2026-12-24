@@ -21,6 +21,8 @@ import { bankStages } from '../pages/deals/dealBits';
 import { customText, lookupLink } from './customFieldValue';
 import { FieldHistory } from './FieldHistory';
 import { useAuth } from '../auth/AuthContext';
+import { ownModule, ownModules, ownPath } from '../ownModule';
+import { LinkedOwn } from '../pages/own/LinkedOwn';
 import { CardView } from '../pages/cards/CardView';
 import { evaluate, isCardKind, liveCard } from '../pages/cards/cardLogic';
 import { DocumentsCard } from '../pages/documents/DocumentsCard';
@@ -126,14 +128,18 @@ export function relatedLines(module: CustomFieldModule, kind: string, record: Re
       const a = record.approval as Rec | undefined;
       return a ? [{ text: String(a.status ?? 'Approval'), sub: String(a.reason ?? a.note ?? '') }] : [];
     }
-    default: return [];
+    default: {
+      // One of the bank's own modules that links here.
+      const keys = getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => String(d.module) === kind && d.type === 'lookup' && d.target === module).map((d) => d.key);
+      return ownModule(kind) ? named(all(kind).filter((r) => keys.some((k) => (r.customFields as Rec | undefined)?.[k] === id)), ownPath(kind), 'name', (r) => String(r.stage ?? '')) : [];
+    }
   }
 }
 
 /** What happened to the record, newest first: the history it keeps, else when it was made. */
 export function historyOf(module: CustomFieldModule, record: Rec): Line[] {
-  const stages = record.stageHistory as { stage: string; at: string; by?: string; note?: string }[] | undefined;
-  if (stages?.length) return stages.map((e, i) => ({ text: i === 0 ? `Created in ${e.stage}` : `Moved to ${e.stage}${e.note ? `: ${e.note}` : ''}`, at: e.at, by: e.by })).reverse();
+  const stages = record.stageHistory as { stage: string; at: string; by?: string; note?: string; reason?: string }[] | undefined;
+  if (stages?.length) return stages.map((e, i) => ({ text: i === 0 ? `Created in ${e.stage}` : `Moved to ${e.stage}${e.note || e.reason ? `: ${e.note || e.reason}` : ''}`, at: e.at, by: e.by })).reverse();
   const events = record.history as { text: string; at: string; by?: string }[] | undefined;
   if (events?.length) return [...events].reverse();
   const prices = record.priceHistory as { price: number; at: string; by?: string }[] | undefined;
@@ -147,7 +153,7 @@ function stageList(module: CustomFieldModule): string[] {
 }
 
 export function LayoutRecordPages({
-  module, record, layout, user, slots = {}, children, testId, off = false,
+  module, record, layout, user, slots = {}, children, testId, off = false, linked = true,
 }: {
   module: CustomFieldModule;
   record: Rec;
@@ -157,6 +163,8 @@ export function LayoutRecordPages({
   /** The page's own body, shown when the layout has no published record pages. */
   children?: ReactNode;
   testId?: string;
+  /** Lists of the bank's own modules that link here, after the page's own body. */
+  linked?: boolean;
   /** Show the page's own body instead (for example while the record is being edited in place). */
   off?: boolean;
 }) {
@@ -164,7 +172,8 @@ export function LayoutRecordPages({
   const [pageId, setPageId] = useState('');
   const [tabId, setTabId] = useState('');
   const { user: me } = useAuth();
-  if (!designed.length || off) return <>{children}</>;
+  const more = linked && !off && ownModules().length ? <LinkedOwn module={module} record={record} /> : null;
+  if (!designed.length || off) return more ? <>{children}{more}</> : <>{children}</>;
   const hasOwn = children !== undefined && children !== null && children !== false;
   const pages: LPage[] = hasOwn ? [{ id: OWN_PAGE, name: 'Overview', kind: 'record', tabs: [{ id: OWN_PAGE, name: 'Overview', roles: [] }] }, ...designed] : designed;
   const page = pages.find((p) => p.id === pageId) ?? pages[0];
@@ -261,7 +270,7 @@ export function LayoutRecordPages({
           )}
         </div>
       )}
-      {page.id === OWN_PAGE ? <div className="lrp-own-page" data-testid="record-own-page">{children}</div>
+      {page.id === OWN_PAGE ? <div className="lrp-own-page" data-testid="record-own-page">{children}{more}</div>
         : (tab.cards ?? []).length ? <div className="lrp-grid">{(tab.cards ?? []).map(cell)}</div> : <p className="muted lrp-empty">Nothing is on this tab yet.</p>}
     </div>
   );

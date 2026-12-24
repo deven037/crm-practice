@@ -5,13 +5,13 @@
  * more than its viewer's role allows. Here we keep them, check them and decide who may pick, change or share each.
  * The browser side is src/pages/views/viewLogic.ts; keep the two in step.
  */
-import { type ModuleIn, modulesIn } from './modules.js';
+import { type ModuleIn, isIn, isOwnKey } from './modules.js';
+import { inModules } from './moduleParam.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import { roleIdOf } from './layoutModel.js';
 import { OrgUnit, RoleDef, SavedView, SavedViewBody, User, ViewPrefs } from './types.js';
 
-export const VIEW_MODULES = modulesIn('views');
 export type ViewModule = ModuleIn<'views'>;
 
 /** Decision 6: 30 personal views per person per module, 50 shared views per module. */
@@ -26,7 +26,7 @@ export const VIEW_OPS = [
 ] as const;
 
 /** The standard views every module has (built in the browser). They can be copied and hidden from roles, not changed. */
-export const STANDARD_VIEW_IDS: Record<ViewModule, string[]> = {
+const STANDARD_VIEW_IDS: Record<ViewModule, string[]> = {
   leads: ['std-leads-all', 'std-leads-mine', 'std-leads-new'],
   contacts: ['std-contacts-all', 'std-contacts-new'],
   accounts: ['std-accounts-all', 'std-accounts-mine'],
@@ -38,14 +38,20 @@ export const STANDARD_VIEW_IDS: Record<ViewModule, string[]> = {
   tasks: ['std-tasks-all', 'std-tasks-mine', 'std-tasks-open'],
   activities: ['std-activities-all', 'std-activities-week'],
 };
-export const isStandard = (id: string) => Object.values(STANDARD_VIEW_IDS).some((ids) => ids.includes(id));
-export const standardModule = (id: string) => (Object.entries(STANDARD_VIEW_IDS).find(([, ids]) => ids.includes(id))?.[0] ?? null) as ViewModule | null;
+/** A module the bank made has All, Mine and New this month. */
+export const standardViewIds = (mod: string): string[] => (isOwnKey(mod) ? ['all', 'mine', 'new'].map((k) => `std-${mod}-${k}`) : STANDARD_VIEW_IDS[mod as ViewModule] ?? []);
+export const standardModule = (id: string): ViewModule | null => {
+  const own = /^std-(x_[a-z0-9-]+)-(?:all|mine|new)$/.exec(id)?.[1];
+  if (own) return isIn('views', own) ? own : null;
+  return (Object.entries(STANDARD_VIEW_IDS).find(([, ids]) => ids.includes(id))?.[0] ?? null) as ViewModule | null;
+};
+export const isStandard = (id: string) => standardModule(id) !== null;
 
 const key = z.string().trim().max(120);
 const sortSchema = z.object({ f: key.default(''), dir: z.enum(['asc', 'desc']).default('asc') });
 
 export const viewBodySchema = z.object({
-  mod: z.enum(VIEW_MODULES),
+  mod: inModules('views'),
   name: z.string().trim().min(1, 'Give the view a name.').max(60),
   desc: z.string().trim().max(200).default(''),
   layouts: z.array(z.string().trim().min(1).max(120)).max(VIEW_LIMITS.layouts).default([]),

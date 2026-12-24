@@ -7,8 +7,8 @@ import type { Account, Campaign, CustomFieldDef, Deal, OrgUnit, User } from '../
 import { money, plural } from '../quotes/quoteLogic';
 import { dsApi, errorText, PipelineConfig } from './dsApi';
 import {
-  byId, canSend, choicesOf, defaultFields, DS_MODULES, DsField, DsFilter, DsLookups, DsModule, DsOp, fieldsFor, isDsModule, KIND_TAG, LIMITS,
-  MODULE_META, nameOk, needsValue, newFilter, opsFor, profile, sizeText,
+  byId, canSend, choicesOf, defaultFields, dsModules, DsField, DsFilter, DsLookups, DsModule, DsOp, fieldsFor, isDsModule, KIND_TAG, LIMITS,
+  moduleMeta, nameOk, needsValue, newFilter, opsFor, profile, sizeText,
 } from './dsLogic';
 import { cssVars, Dialog, ModIcon } from './dsUi';
 import '../../styles/data-studio.css';
@@ -104,7 +104,7 @@ export function DatasetBuilder() {
   if (!draft) return <div className="ds3"><div className="page-load">Loading…</div></div>;
 
   const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
-  const meta = MODULE_META[draft.module];
+  const meta = moduleMeta(draft.module);
   const q = fsearch.trim().toLowerCase();
   const ownFields = all.filter((f) => !f.via && (!q || f.label.toLowerCase().includes(q)));
   const vias = [...new Set(all.filter((f) => f.via).map((f) => f.via))];
@@ -276,9 +276,9 @@ export function DatasetBuilder() {
           <section className="ds-card step" style={cssVars({ '--d': '0ms' })}>
             <div className="step-h"><span className="n">1</span><h3>Module</h3></div>
             <div className="mods" role="radiogroup" aria-label="Module">
-              {DS_MODULES.map((m) => (
-                <button key={m} type="button" className="mod" role="radio" aria-checked={m === draft.module} aria-pressed={m === draft.module} style={cssVars({ '--c': MODULE_META[m].color })} onClick={() => pickModule(m)} data-testid={`ds-module-${m}`}>
-                  <ModIcon module={m} size={15} />{MODULE_META[m].name}
+              {dsModules().map((m) => (
+                <button key={m} type="button" className="mod" role="radio" aria-checked={m === draft.module} aria-pressed={m === draft.module} style={cssVars({ '--c': moduleMeta(m).color })} onClick={() => pickModule(m)} data-testid={`ds-module-${m}`}>
+                  <ModIcon module={m} size={15} />{moduleMeta(m).name}
                 </button>
               ))}
             </div>

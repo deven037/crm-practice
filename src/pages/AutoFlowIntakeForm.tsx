@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getAllSync } from '../data/store';
-import { CUSTOM_FIELD_MODULES, CustomFieldModule, Product, Role } from '../types';
+import { moduleOf, modulesNow } from '../modules';
+import { featureOn } from '../ownModule';
+import { CustomFieldModule, Product, Role } from '../types';
 import { MultiSelect, SearchableSelect, Select } from '../components/Select';
 import { useToast } from '../components/Toast';
 import { blankDraft } from './AutoFlowDesigner';
@@ -70,7 +72,7 @@ export function AutoFlowIntakeForm() {
             <span className="field-label">Target module</span>
             <Select
               value={targetModule}
-              options={CUSTOM_FIELD_MODULES.map((m) => ({ value: m, label: m }))}
+              options={modulesNow('fields').filter((m) => featureOn(m, 'flow')).map((m) => ({ value: m, label: moduleOf(m)!.name }))}
               onChange={(v) => setTargetModule(v as CustomFieldModule)}
               testId="autoflow-intake-module"
             />

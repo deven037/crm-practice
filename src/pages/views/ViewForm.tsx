@@ -1,4 +1,5 @@
 /** New view / Edit view: every choice a view needs, with a live preview and checks (design/v3/saved-views.html, screen 3). */
+import { ownModule, showsAs } from '../../ownModule';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Plus, X } from 'lucide-react';
@@ -9,7 +10,7 @@ import type { OrgUnit, RoleDef } from '../../types';
 import { CondRows } from './CondRows';
 import { ViewBoard, ViewTable } from './ViewBody';
 import {
-  MODS, Me, Rec, SavedView, Show, VIEW_LIMITS, VIEW_MODULES, ViewBody, ViewModule, applyView, blankView, fieldIn, fieldLabel, firstGroupField,
+  MODS, Me, Rec, SavedView, Show, VIEW_LIMITS, viewModules, ViewBody, ViewModule, applyView, blankView, fieldIn, fieldLabel, firstGroupField,
   groupable, isViewModule, layoutsOf, numeric, teamOf, toBody, viewChecks, viewFields,
 } from './viewLogic';
 import { loadViews, session, subscribe, viewState, viewsApi, viewsFor } from './viewStore';
@@ -135,7 +136,7 @@ export function ViewForm() {
               <div className="sv-f">
                 <label className="sv-fl" htmlFor="vf-mod">Module</label>
                 <select id="vf-mod" className="input" value={mod} disabled={!!editing} onChange={(e) => setDraft({ ...blankView(e.target.value as ViewModule), name: d.name, desc: d.desc })}>
-                  {VIEW_MODULES.map((k) => <option key={k} value={k}>{MODS[k].name}</option>)}
+                  {viewModules().map((k) => <option key={k} value={k}>{MODS[k].name}</option>)}
                 </select>
               </div>
             </div>
@@ -157,7 +158,7 @@ export function ViewForm() {
             )}
             <div className="sv-f">
               <span className="sv-fl">Show as</span>
-              {(['page', 'table', 'board'] as Show[]).map((sh) => (
+              {(ownModule(d.mod) ? showsAs(ownModule(d.mod)!) : (['page', 'table', 'board'] as Show[])).map((sh) => (
                 <label className="sv-opt" key={sh}>
                   <input type="radio" name="vf-show" checked={d.show === sh} onChange={() => put({ show: sh, group: sh === 'board' && !groupable(fieldIn(fields, d.group)) ? firstGroupField(fields) : d.group })} />
                   <span><b>{sh === 'page' ? `${m.name} page` : sh === 'table' ? 'Table' : 'Board'}</b><small>{sh === 'page' ? `The page’s own ${m.look}, with its tools; this view decides which ${m.name.toLowerCase()} show.` : sh === 'table' ? 'The columns you pick below, with groups and totals.' : 'Columns by a picklist or owner, a card per record.'}</small></span>

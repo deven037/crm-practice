@@ -17,7 +17,7 @@ const VERB: Record<string, string> = { Call: 'called', Meeting: 'met with', Visi
 /** The name of the record an activity is about, or '' when it no longer exists. */
 export function recordName(module: LinkedModule | null | undefined, id: string | null | undefined): string {
   if (!module || !id) return '';
-  const item = (store[module] as { get: (id: string) => { name?: string } | undefined }).get(id);
+  const item = (store[module] as { get?: (id: string) => { name?: string } | undefined } | undefined)?.get?.(id);
   return item?.name ?? '';
 }
 
@@ -34,7 +34,7 @@ export function addActivity(activity: Activity): Activity {
 }
 
 /** Records something the CRM saw happen (a stage change, a finished task), in the name of whoever did it. */
-export type SystemActivityType = 'Deal update' | 'Task done' | 'Lead update' | 'Quote update' | 'Ticket update';
+export type SystemActivityType = 'Deal update' | 'Task done' | 'Lead update' | 'Quote update' | 'Ticket update' | 'Record update';
 
 export function recordSystemActivity(req: Request, type: SystemActivityType, text: string, module?: LinkedModule | null, id?: string | null): void {
   addActivity({

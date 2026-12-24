@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, Clock, FileText, MoreHorizontal, Pencil, Plus, Trash2, Undo2, XCircle } from 'lucide-react';
@@ -84,7 +85,7 @@ export function ProductDetail() {
   if (state === 'loading') return <Spinner label="Loading product…" />;
   if (state === 'failed') return <div className="banner banner-error" role="alert">This product couldn’t load. Check your connection and reload the page.</div>;
   if (state === 'missing' || !product) {
-    return <div className="empty-cell">Product not found. <Link to="/products">Back to products</Link></div>;
+    return <div className="empty-cell">Product not found. <Link to="/products">Back to {manyOf('products')}</Link></div>;
   }
 
   const settings = quoteSettingsNow();
@@ -204,7 +205,7 @@ export function ProductDetail() {
 
   return (
     <div className="pq3" data-testid="product-detail-page">
-      <Link to="/products" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All products</Link>
+      <Link to="/products" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> All {moduleOf('products')!.name.toLowerCase()}</Link>
       <div className="pq-hero">
         <div className="pq-hero-card"><ProductCard product={product} big /></div>
         <div className="pq-hero-t">
@@ -224,7 +225,7 @@ export function ProductDetail() {
               </button>
             )}
             {canWrite && <Link to={`/products/${product.id}/edit`} className="btn" data-testid="edit-product-btn"><Pencil size={14} aria-hidden="true" /> Edit</Link>}
-            {canWrite && <Link to={`/leads/new?productId=${product.id}`} className="btn" data-testid="new-lead-for-product-btn"><Plus size={14} aria-hidden="true" /> New lead</Link>}
+            {canWrite && <Link to={`/leads/new?productId=${product.id}`} className="btn" data-testid="new-lead-for-product-btn"><Plus size={14} aria-hidden="true" /> New {oneOf('leads')}</Link>}
             {canWrite && (
               <div className="pq-menu" ref={menuRef}>
                 <button type="button" className="btn pq-sq" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu} data-testid="product-more" onClick={() => setMenu((m) => !m)}><MoreHorizontal size={17} aria-hidden="true" /></button>
@@ -285,7 +286,7 @@ export function ProductDetail() {
               <button className="btn" onClick={() => setDeleting(false)}>Cancel</button>
               {st.quotes.length > 0 && product.active && <button className="btn" disabled={busy} onClick={toggleSale}>Retire it instead</button>}
               <button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={busy || ((leads.length > 0 || st.quotes.length > 0) && confirmName !== product.name)} onClick={doDelete}>
-                Delete product
+                Delete {oneOf('products')}
               </button>
             </>
           }

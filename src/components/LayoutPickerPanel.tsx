@@ -36,10 +36,13 @@ export function LayoutPickerPanel({
   module,
   basePath,
   onClose,
+  query,
 }: {
   module: CustomFieldModule;
   basePath: string;
   onClose: () => void;
+  /** Carried to the form, for example the record the new one is linked to. */
+  query?: string;
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -54,7 +57,7 @@ export function LayoutPickerPanel({
 
   const open = (layoutId: string | null) => {
     onClose();
-    const q = new URLSearchParams();
+    const q = new URLSearchParams(query);
     q.set('layout', layoutId ?? 'default');
     if (recordTypeId) q.set('rt', recordTypeId);
     const qs = q.toString();

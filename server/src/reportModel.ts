@@ -4,7 +4,9 @@
  * Only a report's settings are kept, never its results: each reader's numbers come from the records and
  * fields their own role may see.
  */
-import { LINK_FIELDS, moduleOf } from './modules.js';
+import { LINK_FIELDS, isOwnKey, moduleOf, modulesNow } from './modules.js';
+import { inModules } from './moduleParam.js';
+import { featureOn } from './ownModule.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import {
@@ -17,9 +19,10 @@ import { CORE_FIELDS } from './setupModel.js';
 import { roleIdOf } from './layoutModel.js';
 import { isManager } from './viewModel.js';
 import { withSystemLists } from './systemLists.js';
-import { CUSTOM_FIELD_MODULES, CustomFieldDef, CustomFieldModule, OrgUnit, PageLayout, QuoteLineItem, ReportBody, SavedReport, StatusCodeSet, User } from './types.js';
+import { CustomFieldDef, CustomFieldModule, OrgUnit, PageLayout, QuoteLineItem, ReportBody, SavedReport, StatusCodeSet, User } from './types.js';
 
-export const REPORT_MODULES = CUSTOM_FIELD_MODULES;
+/** Every module with fields, less hidden ones and the bank's own ones it keeps out of reports. */
+export const reportModuleKeys = (): ReportModule[] => (modulesNow('fields') as ReportModule[]).filter((m) => featureOn(m, 'reports'));
 export type ReportModule = CustomFieldModule;
 /** Decision 8. */
 export const REPORT_LIMITS = { personal: 30, shared: 50, conds: 10, figures: 4 };
@@ -34,7 +37,7 @@ const by = z.enum(['month', 'quarter', 'fy']).default('month');
 export const reportBodySchema = z.object({
   name: z.string().trim().max(60).default(''),
   desc: z.string().trim().max(200).default(''),
-  mod: z.enum(REPORT_MODULES),
+  mod: inModules('fields'),
   /** One linked module (decision 3), as one of LINKS[mod]; '' = none. */
   link: key.default(''),
   /** With a "has many" link: keep records that have none. */
@@ -78,7 +81,7 @@ export interface ReportLink {
 }
 const one = (own: string, module: ReportModule): ReportLink => ({ key: own, module, kind: 'one', own, other: 'id' });
 const many = (module: ReportModule, other: string, own = 'id'): ReportLink => ({ key: `${module}.${other}`, module, kind: 'many', own, other });
-export const LINKS: Record<ReportModule, ReportLink[]> = {
+const LINKS: Record<string, ReportLink[]> = {
   leads: [one('campaignId', 'campaigns'), one('productId', 'products')],
   // A deal belongs to an account, so a contact's deals are those of the contact's account.
   contacts: [one('accountId', 'accounts'), many('deals', 'accountId', 'accountId'), many('tickets', 'contactId')],
@@ -89,7 +92,18 @@ export const LINKS: Record<ReportModule, ReportLink[]> = {
   campaigns: [many('leads', 'campaignId'), many('deals', 'campaignId')],
   quotes: [one('accountId', 'accounts'), one('dealId', 'deals')],
 };
-export const linkOf = (mod: ReportModule, k: string) => LINKS[mod].find((l) => l.key === k);
+/** How a module links to others: the built-in ways, then the link fields to and from the bank's own modules. */
+export function linksOf(mod: ReportModule): ReportLink[] {
+  const made = (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.type === 'lookup' && d.target && d.target !== 'users' && (isOwnKey(d.module) || isOwnKey(d.target)) && moduleOf(d.module) && moduleOf(d.target));
+  return [
+    ...(LINKS[mod] ?? []),
+    ...made.filter((d) => d.module === mod).map((d) => one(`cf.${d.key}`, d.target as ReportModule)),
+    ...made.filter((d) => d.target === mod && featureOn(d.module, 'reports')).map((d) => many(d.module, `cf.${d.key}`)),
+  ];
+}
+export const linkOf = (mod: ReportModule, k: string) => linksOf(mod).find((l) => l.key === k);
+/** The id a link's field holds: a built-in field, or cf.<key> for one made in Setup. */
+export const linkValue = (r: Rec, field: string): unknown => (field.startsWith('cf.') ? (r.customFields as Record<string, unknown> | undefined)?.[field.slice(3)] : r[field]);
 export const collection = (module: string) => (store as unknown as Record<string, { all: () => Rec[]; get: (id: string) => Rec | undefined }>)[module];
 
 /* ---------- fields ---------- */
@@ -190,11 +204,11 @@ export function reportFields(v: Viewer, module: ReportModule): RField[] {
 
 /** What the builder offers a person: the modules they may open, each with its links and fields. */
 export function reportModules(v: Viewer) {
-  const open = REPORT_MODULES.filter((m) => levelOf(v, m, 'view') !== 'none');
+  const open = reportModuleKeys().filter((m) => levelOf(v, m, 'view') !== 'none');
   return open.map((m) => ({
     key: m,
-    canExport: levelOf(v, m, 'export') !== 'none',
-    links: LINKS[m].filter((l) => open.includes(l.module)).map(({ key: k, module, kind }) => ({ key: k, module, kind })),
+    canExport: levelOf(v, m, 'export') !== 'none' && featureOn(m, 'export'),
+    links: linksOf(m).filter((l) => open.includes(l.module)).map(({ key: k, module, kind }) => ({ key: k, module, kind })),
     fields: reportFields(v, m).map(({ get: _get, ...f }) => f),
   }));
 }

@@ -17,7 +17,11 @@ import {
 } from '../layoutModel.js';
 import { standardPages } from '../seed.js';
 import { renameLayoutInRules, rulesUsingLayout, workingSettings } from './setup.js';
-import { CUSTOM_FIELD_MODULES, CustomFieldModule, LayoutPage, PageLayout, SetupRule } from '../types.js';
+import { modulesNow } from '../modules.js';
+import { inModules } from '../moduleParam.js';
+import { ownModule } from '../ownModule.js';
+import { ownPages } from '../ownSetup.js';
+import { CustomFieldModule, LayoutPage, PageLayout, SetupRule } from '../types.js';
 
 /**
  * Customise page layout (each module's ToolBox) and "Choose a layout" on New.
@@ -26,7 +30,7 @@ import { CUSTOM_FIELD_MODULES, CustomFieldModule, LayoutPage, PageLayout, SetupR
 export const layoutStudioRouter = Router();
 
 const KEEP_VERSIONS = 20;
-const moduleParam = z.enum(CUSTOM_FIELD_MODULES);
+const moduleParam = inModules('fields');
 const parseModule = (m: string) => moduleParam.parse(m) as CustomFieldModule;
 
 function load(id: string): PageLayout {
@@ -100,7 +104,8 @@ layoutStudioRouter.post('/studio/:module', requireAuth, requireRole('admin'), va
   const id = newId('pagelayout');
   const base = body.startFrom === 'basic' ? null : load(body.startFrom);
   if (base && base.module !== module) throw notFound('Page layout');
-  const basic = standardPages(module, store.pageLayouts.get(`layout-default-${module}`)?.tabs[0]?.fieldKeys ?? []);
+  const own = ownModule(module);
+  const basic = own ? ownPages(own, store.customFieldDefs.all()) : standardPages(module, store.pageLayouts.get(`layout-default-${module}`)?.tabs[0]?.fieldKeys ?? []);
   const wanted = ['New/Edit', 'Detail', ...body.pages.filter((p) => !['New/Edit', 'Detail'].includes(p))];
   const fresh = (p: LayoutPage): LayoutPage => {
     // New ids so two layouts never share a page, tab, section or card.
@@ -333,7 +338,7 @@ layoutCategoriesRouter.post('/', validateBody(categoryBody), (req, res) => {
 
 layoutCategoriesRouter.put('/:id', validateBody(categoryBody.omit({ module: true })), (req, res) => {
   const all = store.layoutCategories.all();
-  const c = all.find((x) => x.id === req.params.id) ?? CUSTOM_FIELD_MODULES.flatMap(categoriesOf).find((x) => x.id === req.params.id);
+  const c = all.find((x) => x.id === req.params.id) ?? (modulesNow('fields', true) as CustomFieldModule[]).flatMap(categoriesOf).find((x) => x.id === req.params.id);
   if (!c) throw notFound('Category');
   nameFree(c.module, req.body.name, c.id);
   saveCategories(c.module);

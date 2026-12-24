@@ -4,6 +4,7 @@
  * The draft saves itself; people see a card only once it is published, and every version can be rolled back.
  */
 import { oneOf } from '../../modules';
+import { featureOn } from '../../ownModule';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, Check, CircleAlert, Info, Plus, RotateCcw, Smartphone, Monitor, Trash2, X } from 'lucide-react';
@@ -12,7 +13,7 @@ import { getAllSync } from '../../data/store';
 import { useAuth } from '../../auth/AuthContext';
 import { useSetup } from '../setup/SetupContext';
 import { Dialog, Switch } from '../setup/setupBits';
-import { MODULES, moduleName, when as whenText } from '../setup/setupLogic';
+import { moduleName, setupModules, when as whenText } from '../setup/setupLogic';
 import { CARD_COLORS, CARD_ICONS, CardIcon, CardView } from './CardView';
 import {
   CardAction, CardBody, CardCond, CardDef, CardMetric, checks, collectionName, collectionOf, condText, evaluate, fieldOf, fieldsOf, LIMITS, needsValue,
@@ -197,7 +198,7 @@ function Basics({ b, change, locked }: { b: CardBody; change: Change; locked: bo
       {!locked && b.place === 'record' && (
         <label className="cb-lab">Module
           <select value={b.module ?? ''} onChange={(e) => { const m = e.target.value as CustomFieldModule; const src = sourcesFor({ place: 'record', module: m }).find((s) => s !== 'self') ?? 'self'; change({ module: m, source: src, filters: [], columns: fieldsOf(collectionOf(src, m)).slice(0, 3).map((f) => f.key), alert: { ...b.alert, scope: 'self', conds: [newCond(m)] }, fields: { ...b.fields, keys: [] }, items: [], when: null, timeline: { ...b.timeline, sources: sourcesFor({ place: 'record', module: m }).filter((s) => s.endsWith('.record')) }, metrics: b.metrics.map((x) => ({ ...x, source: src, conds: [], field: '' })) }); }} data-testid="card-module">
-            {MODULES.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
+            {setupModules().filter((m) => featureOn(m.key, 'cards')).map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
           </select>
         </label>
       )}
@@ -435,7 +436,7 @@ function ShowStep({ b, change }: { b: CardBody; change: Change }) {
 function ActionsStep({ b, change }: { b: CardBody; change: Change }) {
   const max = b.type === 'actions' ? LIMITS.buttons : LIMITS.headerButtons;
   const set = (n: number, a: Partial<CardAction>) => change({ actions: b.actions.map((x, k) => (k === n ? { ...x, ...a } : x)) });
-  const forms = [...MODULES.map((m) => ({ key: m.key as string, name: m.name })), { key: 'tasks', name: 'Tasks' }];
+  const forms = [...setupModules().map((m) => ({ key: m.key as string, name: m.name })), { key: 'tasks', name: 'Tasks' }];
   return (
     <div className="cb-fields" data-testid="card-actions">
       <p className="muted">{b.type === 'actions' ? `Up to ${max} buttons.` : `Up to ${max} small buttons in the card’s header.`} A form opens already linked to {b.place === 'record' ? 'this record' : 'nothing'}; the person still saves it.</p>

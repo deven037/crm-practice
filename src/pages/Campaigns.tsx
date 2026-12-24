@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { CSSProperties, KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -103,15 +104,15 @@ export function Campaigns() {
     <div className="pq3 cp3" data-testid="campaigns-page">
       <div className="page-header">
         <div>
-          <h1>Campaigns</h1>
-          <p className="pq-sub">{plural(campaigns.length, 'campaign')}. Each one is judged by the deals its leads bring in.</p>
+          <h1>{moduleOf('campaigns')!.name}</h1>
+          <p className="pq-sub">{campaigns.length} {campaigns.length === 1 ? oneOf('campaigns') : manyOf('campaigns')}. Each one is judged by the deals its leads bring in.</p>
         </div>
         <div className="page-actions">
           <ToolBoxMenu links={CAMPAIGN_TOOLBOX_LINKS} />
           <ExportButton module="campaigns" ids={visible.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-campaign" onClick={() => (sv.newLayout ? navigate(`/campaigns/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} aria-hidden="true" /> New campaign
+              <Plus size={16} aria-hidden="true" /> New {oneOf('campaigns')}
             </button>
           )}
         </div>
@@ -122,7 +123,7 @@ export function Campaigns() {
       {!loading && !failed && (
         <section className="cp-hero" data-testid="campaign-return">
           <div className="cp-hero-t">
-            <span className="cp-hlab">{since ? `All campaigns since ${new Date(since).toLocaleDateString(bankLocale(), { month: 'short', year: 'numeric' })}` : 'All campaigns'}</span>
+            <span className="cp-hlab">{since ? `All campaigns since ${new Date(since).toLocaleDateString(bankLocale(), { month: 'short', year: 'numeric' })}` : `All ${manyOf('campaigns')}`}</span>
             <div className="cp-ret"><b>{sum.roi === null ? '—' : `${sum.roi.toFixed(1)}×`}</b><span>{sum.roi === null ? 'nothing spent yet' : 'back for every rupee spent'}</span></div>
             <p>
               {sum.spent
@@ -169,7 +170,7 @@ export function Campaigns() {
       {failed && <div className="banner banner-error" role="alert">Campaigns couldn’t load. Check your connection and reload the page.</div>}
       {loading && <div className="pq-card-box pq-empty">Loading campaigns…</div>}
       {!loading && !failed && campaigns.length === 0 && (
-        <div className="pq-card-box pq-empty"><b>No campaigns yet</b>{canWrite ? 'Plan the first one with New campaign.' : ''}</div>
+        <div className="pq-card-box pq-empty"><b>No {manyOf('campaigns')} yet</b>{canWrite ? `Plan the first one with New ${oneOf('campaigns')}.` : ''}</div>
       )}
 
       {!loading && !failed && campaigns.length > 0 && view === 'runway' && <Runway list={visible} stats={stats} onOpen={open} onKey={onKey} onTip={showTip} onUntip={() => setTip(null)} />}
@@ -213,7 +214,7 @@ function Runway({ list, stats, onOpen, onKey, onTip, onUntip }: ListProps & { on
         <div className="cp-months">{win.months.map((m) => <span key={m.at} style={{ left: `${pctOn(win, m.at)}%` }}>{m.label}</span>)}</div>
       </div>
       <div className="cp-rows" onPointerLeave={onUntip}>
-        {rows.length === 0 && <div className="pq-empty"><b>No campaigns match</b>Try another word, or clear the filters.</div>}
+        {rows.length === 0 && <div className="pq-empty"><b>No {manyOf('campaigns')} match</b>Try another word, or clear the filters.</div>}
         {rows.map((c, i) => {
           const s = stats.get(c.id)!;
           const startMs = Date.parse(c.startDate);

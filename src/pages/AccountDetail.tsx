@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Pencil, Trash2 } from 'lucide-react';
@@ -93,7 +94,7 @@ export function AccountDetail() {
   if (notFound) {
     return (
       <div className="empty-cell">
-        Account not found. <Link to="/accounts">Back to accounts</Link>
+        Account not found. <Link to="/accounts">Back to {manyOf('accounts')}</Link>
       </div>
     );
   }
@@ -206,7 +207,7 @@ export function AccountDetail() {
 
   return (
     <div className="acct3 acct-page" data-testid="account-detail-page" style={industryStyle(account.industry)}>
-      <Link to="/accounts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Accounts</Link>
+      <Link to="/accounts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('accounts')!.name}</Link>
 
       <section className="card acct-hero">
         <AccountCrest account={account} size="large" />
@@ -319,7 +320,7 @@ export function AccountDetail() {
                 Cancel
               </button>
               <button className="btn btn-danger" data-testid="confirm-delete-btn" disabled={deleteBusy} onClick={doDelete}>
-                {deleteBusy ? 'Deleting…' : 'Delete account'}
+                {deleteBusy ? 'Deleting…' : `Delete ${oneOf('accounts')}`}
               </button>
             </>
           }

@@ -34,7 +34,9 @@ function rollup(def: CustomFieldDef, module: CustomFieldModule, record: Row): Fo
   if (!r) return null;
   const key = parentKey(module);
   const valueAt = (c: Row, f: string) => (f in c ? c[f] : c.customFields?.[f]);
-  const children = collectionOf(r.module).all().filter((c) => c[key] === record.id
+  // A module without a built-in link to this one is followed through the link fields made in Setup.
+  const links = CORE_FIELDS[r.module].some((f) => f.key === key) ? [] : (store.customFieldDefs.all() as CustomFieldDef[]).filter((d) => d.module === r.module && d.type === 'lookup' && d.target === module).map((d) => d.key);
+  const children = collectionOf(r.module).all().filter((c) => (c[key] === record.id || links.some((k) => c.customFields?.[k] === record.id))
     && (!r.where || [valueAt(c, r.where.field)].flat().some((v) => r.where!.values.includes(String(v)))));
   if (r.op === 'count') return children.length;
   const nums = children

@@ -3,8 +3,10 @@
  * the editor makes to it, as pure functions (each returns new pages; the input is never changed).
  * Shapes match the server's LayoutPage (server/src/types.ts) and its checks (server/src/layoutModel.ts).
  */
-import { ALWAYS_NEEDED } from '../../modules';
-import type { CustomFieldModule, FieldAccess } from '../../types';
+import { ALWAYS_NEEDED, isOwnKey } from '../../modules';
+import { ownModules } from '../../ownModule';
+import { getAllSync } from '../../data/store';
+import type { CustomFieldDef, CustomFieldModule, FieldAccess } from '../../types';
 import { newSetupId, STAGE_FIELD } from './setupLogic';
 import { isCardKind, liveCard, liveCards, TYPES } from '../cards/cardLogic';
 import { bankLocale, bankMoney } from '../../bankFormat';
@@ -62,13 +64,19 @@ const RELATED: Partial<Record<CustomFieldModule, [string, string][]>> = {
   quotes: [['lines', 'Lines'], ['approval', 'Approval']],
 };
 
+/** What a record of this module can list: its usual lists, tasks and activity for the bank's own modules, and its own modules that link here. */
+function relatedOf(module: CustomFieldModule): [string, string][] {
+  const linked = ownModules().filter((m) => getAllSync<CustomFieldDef>('customFieldDefs').some((d) => d.module === (m.id as CustomFieldModule) && d.type === 'lookup' && d.target === module));
+  return [...(RELATED[module] ?? (isOwnKey(module) ? [['tasks', 'Tasks'], ['activity', 'Activity']] as [string, string][] : [])), ...linked.map((m): [string, string] => [m.id, m.name])];
+}
+
 export function cardLibrary(module: CustomFieldModule): CardKind[] {
   return [
     { kind: 'details', name: 'Details', icon: 'list', text: 'Fields you pick, as label and value', fields: true, many: true },
     { kind: 'figures', name: 'Figures', icon: 'chart', text: 'The record’s amounts and numbers, large' },
     ...(STAGE_FIELD[module] ? [{ kind: 'stage', name: 'Stage path', icon: 'path', text: 'Where the record is in its stages' }] : []),
     { kind: 'next', name: 'Next step', icon: 'arrow', text: 'What happens next and who does it' },
-    ...(RELATED[module] ?? []).map(([k, n]) => ({ kind: `related:${k}`, name: n, icon: 'link', text: `The record’s ${n.toLowerCase()}` })),
+    ...relatedOf(module).map(([k, n]) => ({ kind: `related:${k}`, name: n, icon: 'link', text: `The record’s ${n.toLowerCase()}` })),
     { kind: 'notes', name: 'Notes', icon: 'note', text: 'Notes people write on the record' },
     { kind: 'files', name: 'Documents', icon: 'file', text: 'Files attached to the record' },
     { kind: 'history', name: 'History', icon: 'history', text: 'Every change, newest first' },

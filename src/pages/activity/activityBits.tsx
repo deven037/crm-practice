@@ -2,6 +2,9 @@ import { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Circle, FileText, LucideIcon, Mail, MapPin, Phone, TrendingUp, Users } from 'lucide-react';
 import { getAllSync } from '../../data/store';
+import { oneTitle } from '../../modules';
+import { ownModule, ownModules } from '../../ownModule';
+import { recordPath } from '../../utils/recordPath';
 import { Account, Activity, Contact, Deal, Lead, LinkedModule, User } from '../../types';
 import { getStatusOptions } from '../../utils/rules';
 import { classNames } from '../../utils';
@@ -35,13 +38,9 @@ export function typeStyle(type: string): { hue: string; icon: LucideIcon; verb: 
 }
 export const hue = (c: string) => ({ '--c': c }) as CSSProperties;
 
-const KIND: Record<LinkedModule, { letter: string; hue: string; label: string }> = {
-  deals: { letter: 'D', hue: '#c98a12', label: 'Deal' },
-  contacts: { letter: 'C', hue: '#2f6fe0', label: 'Contact' },
-  accounts: { letter: 'A', hue: '#6d4fd6', label: 'Account' },
-  leads: { letter: 'L', hue: '#0f97a8', label: 'Lead' },
-};
-export const kindLabel = (m: LinkedModule) => KIND[m].label;
+const HUES: Record<string, string> = { deals: '#c98a12', contacts: '#2f6fe0', accounts: '#6d4fd6', leads: '#0f97a8' };
+const kindOf = (m: LinkedModule) => { const label = oneTitle(m); return { letter: label.charAt(0), hue: ownModule(m)?.color ?? HUES[m] ?? '#5a6272', label }; };
+export const kindLabel = (m: LinkedModule) => kindOf(m).label;
 
 /** Every record a task, meeting or activity can be about, from what the app has already loaded. */
 export function linkTargets(): LinkTarget[] {
@@ -50,19 +49,20 @@ export function linkTargets(): LinkTarget[] {
     ...getAllSync<Account>('accounts').map((r) => ({ module: 'accounts' as const, id: r.id, name: r.name })),
     ...getAllSync<Deal>('deals').map((r) => ({ module: 'deals' as const, id: r.id, name: r.name })),
     ...getAllSync<Lead>('leads').map((r) => ({ module: 'leads' as const, id: r.id, name: r.name })),
+    ...ownModules().flatMap((m) => getAllSync<Lead>(m.id).map((r) => ({ module: m.id as LinkedModule, id: r.id, name: r.name }))),
   ];
 }
 export const findTarget = (targets: LinkTarget[], module?: LinkedModule | null, id?: string | null) => (module && id ? targets.find((t) => t.module === module && t.id === id) : undefined);
 
 export function KindMark({ module }: { module: LinkedModule }) {
-  return <span className="act-kind" style={hue(KIND[module].hue)} aria-hidden="true">{KIND[module].letter}</span>;
+  return <span className="act-kind" style={hue(kindOf(module).hue)} aria-hidden="true">{kindOf(module).letter}</span>;
 }
 
 /** A small link to the record something is about. */
 export function RecordChip({ module, id, name }: { module?: LinkedModule | null; id?: string | null; name?: string }) {
   if (!module || !id || !name) return null;
   return (
-    <Link className="act-rec" to={`/${module}/${id}`} onClick={(e) => e.stopPropagation()} title={`Open ${KIND[module].label.toLowerCase()}`}>
+    <Link className="act-rec" to={recordPath(module, id)} onClick={(e) => e.stopPropagation()} title={`Open ${kindOf(module).label.toLowerCase()}`}>
       <KindMark module={module} />
       <span>{name}</span>
     </Link>

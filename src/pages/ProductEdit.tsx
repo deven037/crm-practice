@@ -1,3 +1,4 @@
+import { manyOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getById } from '../data/store';
@@ -27,6 +28,6 @@ export function ProductEdit() {
 
   if (state === 'loading') return <Spinner label="Loading product…" />;
   if (state === 'failed') return <div className="banner banner-error" role="alert">This product couldn’t load. Check your connection and reload the page.</div>;
-  if (state === 'missing' || !product) return <div className="empty-cell">Product not found. <Link to="/products">Back to products</Link></div>;
+  if (state === 'missing' || !product) return <div className="empty-cell">Product not found. <Link to="/products">Back to {manyOf('products')}</Link></div>;
   return <ProductForm key={product.id} existing={product} />;
 }

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Clock, CornerDownLeft, Search, X, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
-import { NAV_GROUPS } from './shell/nav';
+import { navGroups } from './shell/nav';
 import {
   fetchRecentSearches, fetchSearch, groupHits, hitPath, isActionQuery, matchActions, matchLine, rememberSearch, resultsPagePath,
   SEARCH_MIN_CHARS, TYPE_META, type SearchHit, type SearchResult, type SearchType,
@@ -19,14 +19,14 @@ const QUICK_PAGE_SIZE = 60;
 const TRY_CHIPS = ['type:ticket owner:me', 'status:open', '>'];
 
 /** Every page in the side menu, so the bar can jump to one by name. */
-const PAGES = NAV_GROUPS.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));
+const pages = () => navGroups().flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));
 const PAGES_IDLE = 5;
 const PAGES_MATCHED = 6;
 
 /** The pages whose name contains what was typed; the first few when nothing is typed yet. */
 export function matchPages(query: string) {
   const q = query.trim().toLowerCase();
-  return PAGES.filter((page) => !q || page.label.toLowerCase().includes(q)).slice(0, q ? PAGES_MATCHED : PAGES_IDLE);
+  return pages().filter((page) => !q || page.label.toLowerCase().includes(q)).slice(0, q ? PAGES_MATCHED : PAGES_IDLE);
 }
 
 /** Esc is handled on the document while the panel is open, so it also works when focus is on "Try again", Close, a result, or has dropped to the body. */
@@ -163,7 +163,7 @@ export function CommandBar({ open, onClose }: CommandBarProps) {
   /** Every row in screen order; arrows move through these. */
   const options: Option[] = useMemo(() => {
     if (actionMode) {
-      return matchActions(query, role).map((a) => ({
+      return matchActions(query, role, user).map((a) => ({
         kind: 'link', id: `action-${a.id}`, label: a.label, sub: `Opens ${a.where}`, icon: a.icon, to: a.to, testId: 'command-action', action: true,
       }));
     }

@@ -6,9 +6,11 @@ import { useToast } from '../../components/Toast';
 import { getAllSync } from '../../data/store';
 import type { RoleDef } from '../../types';
 import { formatDate } from '../../utils';
+import { recordPath } from '../../utils/recordPath';
+import { moduleName } from '../setup/setupLogic';
 import { Dialog, ScreenHead } from '../setup/setupBits';
 import {
-  DOC_MODULES, DocCategory, KIND_GROUPS, MODULE_NAMES, OTHER_ID, listText, sizeText, whoOpens,
+  docModules, DocCategory, KIND_GROUPS, OTHER_ID, listText, sizeText, whoOpens,
 } from './docLogic';
 import { CategoryBody, Space, addCategory, editCategory, getSpace, purgeDoc, removeCategory, restoreDoc, saveSettings } from './docApi';
 
@@ -87,7 +89,7 @@ export function SetupDocuments() {
             {space.deletedBytes > 0 && <i style={{ width: share(space.deletedBytes), ['--c' as string]: '#9aa3b2' }} />}
           </div>
           <div className="ds-legend">
-            {modules.map(([m, b]) => <span key={m}><i style={{ ['--c' as string]: MODC[m] ?? '#5a6272' }} />{MODULE_NAMES[m as keyof typeof MODULE_NAMES] ?? m} {sizeText(b)}</span>)}
+            {modules.map(([m, b]) => <span key={m}><i style={{ ['--c' as string]: MODC[m] ?? '#5a6272' }} />{moduleName(m)} {sizeText(b)}</span>)}
             {space.deletedBytes > 0 && <span><i style={{ ['--c' as string]: '#9aa3b2' }} />Recently deleted {sizeText(space.deletedBytes)}</span>}
             {!modules.length && !space.deletedBytes && <span>No files yet.</span>}
           </div>
@@ -143,7 +145,7 @@ export function SetupDocuments() {
             <tbody>
               {s.categories.map((c) => (
                 <tr key={c.id} data-testid={`ds-cat-${c.id}`}>
-                  <td className="wide"><div className="ds-tt">{c.restricted && <Lock size={13} aria-hidden="true" />} {c.name}<small>{c.modules.length === DOC_MODULES.length ? 'Every module' : listText(c.modules.map((m) => MODULE_NAMES[m as keyof typeof MODULE_NAMES] ?? m))}</small></div></td>
+                  <td className="wide"><div className="ds-tt">{c.restricted && <Lock size={13} aria-hidden="true" />} {c.name}<small>{docModules().every((m) => c.modules.includes(m)) ? 'Every module' : listText(c.modules.map((m) => moduleName(m)))}</small></div></td>
                   <td>{c.restricted ? <div className="ds-rl">{c.roleNames.map((r) => <span key={r} className="dk-pill lk">{r}</span>)}</div> : <span className="muted">Everyone</span>}</td>
                   <td>{space.categoryCounts[c.id] ?? 0}</td>
                   <td>
@@ -169,7 +171,7 @@ export function SetupDocuments() {
             <table className="ds-table ds-stack"><tbody>
               {space.largest.map((d) => (
                 <tr key={d.id}>
-                  <td className="wide"><div className="ds-tt">{d.name}<small>{d.recordGone ? d.recordLabel : <Link className="link" to={`/${d.recordModule}/${d.recordId}`}>{d.recordLabel}</Link>} · {d.recordKind} · {d.addedByName}, {formatDate(d.createdAt)}</small></div></td>
+                  <td className="wide"><div className="ds-tt">{d.name}<small>{d.recordGone ? d.recordLabel : <Link className="link" to={recordPath(d.recordModule, d.recordId)}>{d.recordLabel}</Link>} · {d.recordKind} · {d.addedByName}, {formatDate(d.createdAt)}</small></div></td>
                   <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>{sizeText(d.size)}</td>
                 </tr>
               ))}
@@ -230,7 +232,7 @@ function CategoryDialog({ category, taken, onClose, onSaved }: { category: DocCa
   const all = roles();
   const [b, setB] = useState<CategoryBody>(() => category
     ? { name: category.name, modules: category.modules, restricted: category.restricted, roleIds: category.roleIds }
-    : { name: '', modules: [...DOC_MODULES], restricted: false, roleIds: ['role-admin'] });
+    : { name: '', modules: docModules(), restricted: false, roleIds: ['role-admin'] });
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverErr, setServerErr] = useState('');
@@ -262,7 +264,7 @@ function CategoryDialog({ category, taken, onClose, onSaved }: { category: DocCa
         <input id="ds-cat-name" autoFocus maxLength={60} value={b.name} onChange={(e) => { setB({ ...b, name: e.target.value }); setServerErr(''); }} placeholder="For example Valuation reports" data-testid="ds-category-name" />
         <label>Used on</label>
         <div className="ds-mods">
-          {DOC_MODULES.map((m) => <label key={m}><input type="checkbox" checked={b.modules.includes(m)} onChange={() => setB({ ...b, modules: flip(b.modules, m) })} />{MODULE_NAMES[m]}</label>)}
+          {docModules().map((m) => <label key={m}><input type="checkbox" checked={b.modules.includes(m)} onChange={() => setB({ ...b, modules: flip(b.modules, m) })} />{moduleName(m)}</label>)}
         </div>
         <label>Who can open these files</label>
         <div className="ds-radio">

@@ -10,9 +10,10 @@ import { apiFetch } from '../../data/apiFetch';
 import { getAllSync } from '../../data/store';
 import { useToast } from '../../components/Toast';
 import type { CustomFieldModule, OrgUnit, RecordType, RoleDef } from '../../types';
-import { CUSTOM_FIELD_MODULES } from '../../types';
 import { Dialog, ScreenHead, Switch } from './setupBits';
 import { moduleName, plural, when } from './setupLogic';
+import { isIn, isOwnKey, moduleOf } from '../../modules';
+import { ownModules } from '../../ownModule';
 
 interface Category { id: string; module: string; name: string; description: string; color: string; order: number; layouts?: number }
 interface LayoutCard {
@@ -21,7 +22,7 @@ interface LayoutCard {
   usedBy: number; unpublished: boolean;
 }
 const COLOURS = ['#2f6fe0', '#0f97a8', '#1f9d63', '#6d4fd6', '#d9467a', '#d33a3a', '#c98a12', '#8a93a6'];
-const isModule = (m?: string): m is CustomFieldModule => !!m && (CUSTOM_FIELD_MODULES as readonly string[]).includes(m);
+const isModule = (m?: string): m is CustomFieldModule => isIn('fields', m);
 const json = (method: string, body?: unknown) => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 export function Layouts() {
@@ -40,8 +41,9 @@ export function Layouts() {
   const act = async (p: Promise<unknown>, ok: string) => { try { await p; push('success', ok); load(); } catch (e) { push('error', e instanceof Error ? e.message : 'That did not work.'); } };
 
   const head = (
-    <div className="su-crumb"><Link to={`/${module}`} className="link"><ArrowLeft size={14} aria-hidden="true" /> {moduleName(module)}</Link><span className="muted"> / ToolBox / Customise page layout</span></div>
+    <div className="su-crumb"><Link to={moduleOf(module)!.path} className="link"><ArrowLeft size={14} aria-hidden="true" /> {moduleName(module)}</Link><span className="muted"> / ToolBox / Customise page layout</span></div>
   );
+  if (isOwnKey(module) && !ownModules().some((m) => m.id === module)) return <div className="su3">{head}<div className="su-card empty"><b>Publish the module first</b>Its page layout is made when you publish. Until then, change its form in <Link className="link" to={`/setup/modules/${module}`}>Setup › Modules</Link>.</div></div>;
   if (err) return <div className="su3">{head}<div className="su-card empty" role="alert"><b>Layouts unavailable</b>{err}</div></div>;
   if (!data) return <div className="su3">{head}<div className="su-card empty" aria-busy="true"><b>Opening layouts…</b></div></div>;
   if (view === 'form') return <div className="su3">{head}<LayoutForm module={module} data={data} editId={sp.get('id')} onDone={() => { load(); go(null); }} /></div>;

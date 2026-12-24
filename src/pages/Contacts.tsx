@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -170,7 +171,7 @@ export function Contacts() {
     <div className={classNames('contact3 contact-list', !canWrite && 'viewer')} data-testid="contacts-page">
       <div className="page-header">
         <div>
-          <h1>Contacts</h1>
+          <h1>{moduleOf('contacts')!.name}</h1>
           <p className="page-subtitle">People connected to your accounts.</p>
         </div>
         <div className="page-actions">
@@ -178,7 +179,7 @@ export function Contacts() {
           <ExportButton module="contacts" ids={filtered.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-contact" onClick={() => (sv.newLayout ? navigate(`/contacts/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} /> New contact
+              <Plus size={16} /> New {oneOf('contacts')}
             </button>
           )}
         </div>
@@ -381,17 +382,17 @@ export function Contacts() {
       {ready && filtered.length === 0 &&
         (contactsEmptyKind(contacts.length, query) === 'none-yet' && tagFilter.length === 0 ? (
           <div className="empty-cell" data-testid="contacts-empty">
-            <strong>No contacts yet</strong>
+            <strong>No {manyOf('contacts')} yet</strong>
             <p>When you add a contact, they’ll appear here.</p>
             {canWrite && (
               <button className="btn btn-primary contacts-primary" onClick={() => setLayoutPickerOpen(true)}>
-                <Plus size={16} /> New contact
+                <Plus size={16} /> New {oneOf('contacts')}
               </button>
             )}
           </div>
         ) : (
           <div className="empty-cell" data-testid="contacts-no-match">
-            {query.trim() ? `No contacts match “${query}”.` : 'No contacts have these tags.'}
+            {query.trim() ? `No ${manyOf('contacts')} match “${query}”.` : 'No contacts have these tags.'}
           </div>
         ))}
       </>)}

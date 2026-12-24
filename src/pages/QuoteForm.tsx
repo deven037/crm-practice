@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules';
 import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, Minus, Plus, Search, Send, ShieldCheck, X } from 'lucide-react';
@@ -205,9 +206,9 @@ export function QuoteForm({ existing }: { existing?: Quote } = {}) {
 
   return (
     <div className="deal3 pq3 pq-builder" data-testid="quote-form-page">
-      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.quoteNumber : 'Quotes'}</Link>
+      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.quoteNumber : moduleOf('quotes')!.name}</Link>
       <div className="pq-bh">
-        <h1>{existing ? `Edit ${existing.quoteNumber}` : 'New quote'}</h1>
+        <h1>{existing ? `Edit ${existing.quoteNumber}` : `New ${oneOf('quotes')}`}</h1>
         <p>Pick products on the left. The quote on the right is exactly what the customer will get.</p>
       </div>
       <div className="pq-studio">
@@ -230,7 +231,7 @@ export function QuoteForm({ existing }: { existing?: Quote } = {}) {
               <div className="field">
                 <span className="field-label">Deal</span>
                 <SearchPicker label="Deal" find="Find a deal" testId="quote-deal" value={dealId ?? ''}
-                  options={[{ value: '', label: accountId ? (openDeals.length ? 'No deal' : 'No open deals') : 'Choose the account first' }, ...openDeals.map((d) => ({ value: d.id, label: d.name, hint: d.stage }))]}
+                  options={[{ value: '', label: accountId ? (openDeals.length ? `No ${oneOf('deals')}` : 'No open deals') : 'Choose the account first' }, ...openDeals.map((d) => ({ value: d.id, label: d.name, hint: d.stage }))]}
                   onPick={(v) => setDealId(v || null)} />
               </div>
               <div className="field field-span">

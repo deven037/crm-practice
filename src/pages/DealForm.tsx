@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
@@ -119,12 +120,12 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
 
   return (
     <div className="deal3 deal-form-page" data-testid="deal-form-page">
-      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : 'Deals'}</Link>
+      <Link to={backTo} className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {existing ? existing.name : moduleOf('deals')!.name}</Link>
 
       <div className="deal-fcols">
         <div className="card deal-formcard">
           <div className="acct-fhead">
-            <h1>{existing ? 'Edit deal' : 'New deal'}</h1>
+            <h1>{existing ? `Edit ${oneOf('deals')}` : `New ${oneOf('deals')}`}</h1>
             <p>{layout ? `Layout: ${layout.name}` : 'An opportunity, from first conversation to signed facility.'}</p>
           </div>
 
@@ -165,7 +166,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
                     testId="deal-account"
                     value={draft.accountId ?? ''}
                     options={[
-                      { value: '', label: 'No account', lead: <MiniCrest /> },
+                      { value: '', label: `No ${oneOf('accounts')}`, lead: <MiniCrest /> },
                       ...[...accounts].sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.id, label: a.name, lead: <MiniCrest account={a} /> })),
                     ]}
                     onPick={(v) => setDraft({ ...draft, accountId: v || null })}
@@ -296,7 +297,7 @@ export function DealForm({ existing }: { existing?: Deal } = {}) {
               Cancel
             </button>
             <button className="btn btn-primary contacts-primary" data-testid="save-deal-btn" disabled={busy} onClick={submit}>
-              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : 'Create deal'}
+              {busy ? (existing ? 'Saving…' : 'Creating…') : existing ? 'Save changes' : `Create ${oneOf('deals')}`}
             </button>
           </div>
         </div>

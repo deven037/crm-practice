@@ -1,3 +1,4 @@
+import { manyOf, oneOf } from '../modules';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Mail, Pencil, Phone, Trash2 } from 'lucide-react';
@@ -267,7 +268,7 @@ export function LeadDetail() {
             <span className="field-label">Interested product</span>
             <SearchableSelect
               value={draft.productId ?? ''}
-              options={[{ value: '', label: 'No product' }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+              options={[{ value: '', label: `No ${oneOf('products')}` }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(v) => setDraft({ ...draft, productId: v || null })}
               placeholder="Search products…"
             />
@@ -276,7 +277,7 @@ export function LeadDetail() {
             <span className="field-label">Campaign</span>
             <SearchableSelect
               value={draft.campaignId ?? ''}
-              options={[{ value: '', label: 'No campaign' }, ...campaigns.map((c) => ({ value: c.id, label: c.name }))]}
+              options={[{ value: '', label: `No ${oneOf('campaigns')}` }, ...campaigns.map((c) => ({ value: c.id, label: c.name }))]}
               onChange={(v) => setDraft({ ...draft, campaignId: v || null })}
               placeholder="Search campaigns…"
             />
@@ -361,7 +362,7 @@ export function LeadDetail() {
       <div className="lead-record lead3" data-testid="lead-detail-page">
         <div className="lead-record-top">
           <Link className="lead-back" to="/leads">
-            <ChevronLeft size={15} /> All leads
+            <ChevronLeft size={15} /> All {manyOf('leads')}
           </Link>
           <span className="lead-nav">
             <button className="btn" aria-label="Previous lead" disabled={!previous} onClick={() => previous && navigate(`/leads/${previous.id}`)}>
@@ -444,8 +445,8 @@ export function LeadDetail() {
           error={conversionError}
           doneActions={
             <>
-              <button className="btn" onClick={() => navigate('/leads')}>Back to leads</button>
-              <button className="btn btn-primary" onClick={() => setWizard(null)}>View the lead</button>
+              <button className="btn" onClick={() => navigate('/leads')}>Back to {manyOf('leads')}</button>
+              <button className="btn btn-primary" onClick={() => setWizard(null)}>View the {oneOf('leads')}</button>
             </>
           }
         />
@@ -470,7 +471,7 @@ export function LeadDetail() {
                   navigate('/leads');
                 }}
               >
-                Delete lead
+                Delete {oneOf('leads')}
               </button>
             </>
           }

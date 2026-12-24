@@ -1,4 +1,5 @@
 import { type ModuleIn, modulesIn } from './modules.js';
+import type { ModuleDef } from './ownModule.js';
 // Mirrored copy of ../../src/types.ts — keep in sync manually when the client's
 // domain types change. Duplicated (not shared via a package) to keep this a
 // standalone, independently deployable service.
@@ -429,7 +430,7 @@ export interface AppNotification {
   noteId?: string | null;
 }
 
-export type NotifKind = 'mention' | 'approval' | 'decided' | 'assign' | 'handover' | 'sla' | 'note' | 'other';
+export type NotifKind = 'mention' | 'approval' | 'decided' | 'assign' | 'handover' | 'stage' | 'date' | 'sla' | 'note' | 'other';
 
 /** A note on a record, with the people it mentions (Phase 4, design/v3/mentions.html). */
 export interface NoteItem {
@@ -470,6 +471,31 @@ export interface FieldHistoryEntry {
   byName: string;
   at: string;
 }
+
+/** One move of an own module's record: into a stage, by whom, and why when it was closed. */
+export interface OwnStageEvent { stage: string; at: string; by: string; reason?: string }
+/** A record of a module the bank made (ownModule.ts). Values of its fields are in customFields. */
+export interface OwnRecord {
+  id: string;
+  /** The module's key, x_lockers. */
+  module: string;
+  name: string;
+  stage?: string | null;
+  /** When it came into its stage. */
+  stageAt?: string | null;
+  /** Null: in the team's queue, or the module has no owners. */
+  ownerId?: string | null;
+  branchId?: string | null;
+  layoutName?: string | null;
+  recordTypeId?: string;
+  nextStep?: string;
+  stageHistory: OwnStageEvent[];
+  createdById?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  customFields?: Record<string, string | number | boolean | string[] | null>;
+}
+export interface ModuleCounter { id: string; last: number }
 
 /** Modules that support admin-defined custom fields and designable layouts. */
 export const CUSTOM_FIELD_MODULES = modulesIn('fields');
@@ -649,7 +675,7 @@ export interface BinEntry {
   record: { id: string } & Record<string, unknown>;
   related: { module: string; record: { id: string } & Record<string, unknown> }[];
   /** Links the delete cleared (e.g. leads' campaignId); put back on restore if still empty. */
-  relink?: { module: string; id: string; field: string }[];
+  relink?: { module: string; id: string; field: string; /** The record it pointed at, when that went along with this one. */ to?: string }[];
   deletedBy: string;
   deletedAt: string;
 }
@@ -908,6 +934,8 @@ export type SlaClock = '24x7' | 'working';
 
 /** Everything Setup publishes as one version. */
 export interface SetupSnapshot {
+  /** The bank's own modules, and built-in ones it renamed, moved or hid. Missing in versions from before Phase 4's module builder. */
+  modules?: ModuleDef[];
   statusCodeSets: StatusCodeSet[];
   customFieldDefs: CustomFieldDef[];
   recordTypes: RecordType[];

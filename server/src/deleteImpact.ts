@@ -1,5 +1,6 @@
 import { store } from './db.js';
 import { BIN_DAYS } from './recycleBin.js';
+import { blockedByLinks, linkGroups } from './ownRecords.js';
 
 /**
  * What deleting a record touches (fix batch 2, findings G3, G4, K4, K5), so every delete
@@ -84,6 +85,7 @@ export function deleteImpact(module: string, id: string): DeleteImpact {
     const lead = store.leads.get(id);
     if (lead?.convertedContactId) groups.push({ module: 'contacts', label: 'the contact, account and deal it became', count: 1, effect: 'stay; only the lead goes', changes: false });
   }
-  groups.push(...onRecord(module, id));
+  blockedBy ??= blockedByLinks(module, id);
+  groups.push(...linkGroups(module, id), ...onRecord(module, id));
   return { binDays: BIN_DAYS, groups, blockedBy, needsConfirm: groups.some((g) => g.changes) };
 }

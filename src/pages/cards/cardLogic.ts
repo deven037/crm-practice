@@ -5,7 +5,8 @@
  * masked, so a card can never show more than its viewer may see.
  * Sources and field keys follow server/src/cardModel.ts; keep the two in step.
  */
-import { isIn, LINK_FIELDS, moduleOf, modulesIn, oneOf, oneTitle } from '../../modules';
+import { isIn, isOwnKey, LINK_FIELDS, moduleOf, modulesNow, oneOf, oneTitle } from '../../modules';
+import { featureOn, ownCoreFields, ownModule } from '../../ownModule';
 import { getAllSync } from '../../data/store';
 import { formatCurrency, formatDate } from '../../utils';
 import { moneyShort } from '../quotes/quoteLogic';
@@ -76,9 +77,15 @@ const CORE: Record<string, CField[]> = {
   tasks: [F('title', 'Task', 'text'), F('dueDate', 'Due', 'date'), F('priority', 'Priority', 'dropdown'), F('completed', 'Done', 'checkbox'), F('ownerId', 'Owner', 'lookup')],
   activities: [F('text', 'What happened', 'text'), F('type', 'Type', 'dropdown'), F('when', 'When', 'date'), F('userName', 'By', 'text'), F('outcome', 'Outcome', 'text')],
 };
-const MODULE_KEYS = modulesIn('fields');
-export const COLLECTIONS = [...MODULE_KEYS, 'tasks', 'activities'];
+/** Modules a card may read, the bank's own ones included (server/src/cardModel.ts cardModules). */
+const cardModules = (): string[] => modulesNow('fields', true).filter((m) => featureOn(m, 'cards'));
+const coreOf = (collection: string): CField[] => { const m = ownModule(collection); return m ? ownCoreFields(m) : CORE[collection] ?? []; };
 const LOOKUP_TARGET: Record<string, string> = { ...LINK_FIELDS, ownerId: 'users' };
+/** The module a link field points at: a built-in one by its name, one made in Setup by what was picked there. */
+function targetOf(collection: string, key: string): string | undefined {
+  if (!key.startsWith('cf.')) return LOOKUP_TARGET[key];
+  return getAllSync<CustomFieldDef>('customFieldDefs').find((d) => d.module === collection && d.type === 'lookup' && `cf.${d.key}` === key)?.target;
+}
 
 export const collectionName = (c: string) => (c === 'activities' ? 'Activity' : c === 'tasks' ? 'Tasks' : moduleName(c));
 const singular = oneOf;
@@ -87,7 +94,7 @@ const singular = oneOf;
 export function fieldsOf(collection: string): CField[] {
   const defs = getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => d.module === collection);
   const sets = getAllSync<StatusCodeSet>('statusCodeSets');
-  const core = (CORE[collection] ?? []).map((f) => {
+  const core = coreOf(collection).map((f) => {
     if (f.type !== 'dropdown') return f;
     const options = isIn('fields', collection) ? listOptions(collection, f.key, sets) : [];
     return { ...f, options: options.length ? options : distinct(collection, f.key) };
@@ -104,18 +111,24 @@ function distinct(collection: string, key: string): string[] {
 }
 export const fieldOf = (collection: string, key: string): CField =>
   fieldsOf(collection).find((f) => f.key === key) ?? { key, label: key.replace(/^cf\./, '').replace(/([a-z])([A-Z])/g, '$1 $2'), type: 'text' };
-const lookupsOf = (c: string) => (CORE[c] ?? []).filter((f) => f.type === 'lookup' && LOOKUP_TARGET[f.key] && f.key !== 'ownerId').map((f) => f.key);
+/** Links a card can follow: the built-in ones, and those to or from a module the bank made. */
+const lookupsOf = (c: string): string[] => [
+  ...(CORE[c] ?? []).filter((f) => f.type === 'lookup' && LOOKUP_TARGET[f.key] && f.key !== 'ownerId').map((f) => f.key),
+  ...getAllSync<CustomFieldDef>('customFieldDefs').filter((d) => d.module === c && d.type === 'lookup' && d.target && d.target !== 'users' && (isOwnKey(c) || isOwnKey(d.target))).map((d) => `cf.${d.key}`),
+];
+/** x_lockers.cf.contact → the module and the rest. */
+const cut = (source: string): [string, string] => { const i = source.indexOf('.'); return i < 0 ? [source, ''] : [source.slice(0, i), source.slice(i + 1)]; };
 
 /* ---------- sources ---------- */
 
 export function recordSources(module: CustomFieldModule): string[] {
   const out = ['self'];
-  for (const c of MODULE_KEYS) for (const f of lookupsOf(c)) if (LOOKUP_TARGET[f] === module) out.push(`${c}.${f}`);
+  for (const c of cardModules()) for (const f of lookupsOf(c)) if (targetOf(c, f) === module) out.push(`${c}.${f}`);
   out.push('tasks.record', 'activities.record');
-  for (const own of lookupsOf(module)) for (const c of MODULE_KEYS) for (const f of lookupsOf(c)) if (LOOKUP_TARGET[f] === LOOKUP_TARGET[own]) out.push(`${c}.${f}@${own}`);
+  for (const own of lookupsOf(module)) for (const c of cardModules()) for (const f of lookupsOf(c)) if (targetOf(c, f) === targetOf(module, own)) out.push(`${c}.${f}@${own}`);
   return out;
 }
-export const dashboardSources = () => [...COLLECTIONS];
+export const dashboardSources = () => [...cardModules(), 'tasks', 'activities'];
 export const sourcesFor = (b: Pick<CardBody, 'place' | 'module'>) => (b.place === 'dashboard' ? dashboardSources() : b.module ? recordSources(b.module) : []);
 export const collectionOf = (source: string, module: CustomFieldModule | null) => (source === 'self' ? module ?? '' : source.split('.')[0]);
 
@@ -124,12 +137,12 @@ export function sourceName(source: string, b: Pick<CardBody, 'place' | 'module'>
   const m = b.module ?? '';
   if (b.place === 'dashboard') return `${collectionName(source)} in view`;
   if (source === 'self') return `This ${singular(m)}`;
-  const [c, rest] = source.split('.');
+  const [c, rest] = cut(source);
   const [link, own] = rest.split('@');
   const coll = collectionName(c);
   if (link === 'record') return `${coll} on this ${singular(m)}`;
   if (own) return `${coll} of the ${singular(m)}’s ${fieldOf(m, own).label.toLowerCase()}`;
-  const viaOthers = lookupsOf(c).filter((f) => LOOKUP_TARGET[f] === m).length > 1;
+  const viaOthers = lookupsOf(c).filter((f) => targetOf(c, f) === m).length > 1;
   return `${coll} of this ${singular(m)}${viaOthers ? ` (by ${fieldOf(c, link).label.toLowerCase()})` : ''}`;
 }
 export const isTwoSteps = (source: string) => source.includes('@');
@@ -157,11 +170,11 @@ export function rowsFor(source: string, ctx: CardContext): Rec[] {
   }
   const rec = ctx.record;
   if (source === 'self') return [rec];
-  const [c, rest] = source.split('.');
+  const [c, rest] = cut(source);
   const [link, own] = rest.split('@');
   if (link === 'record') return all(c).filter((r) => r.recordModule === ctx.module && r.recordId === rec.id);
-  const target = own ? rec[own] : rec.id;
-  return target ? all(c).filter((r) => r[link] === target) : [];
+  const target = own ? valueOf(rec, own) : rec.id;
+  return target ? all(c).filter((r) => valueOf(r, link) === target) : [];
 }
 
 export function valueOf(row: Rec, key: string): unknown {
@@ -230,8 +243,8 @@ export function show(collection: string, key: string, row: Rec): string {
   if (Array.isArray(v)) return v.map(String).join(', ');
   if (f.type === 'currency' && typeof v === 'number') return formatCurrency(v);
   if (f.type === 'date') return formatDate(String(v));
-  if (f.type === 'lookup' && LOOKUP_TARGET[key]) {
-    const coll = LOOKUP_TARGET[key];
+  const coll = f.type === 'lookup' ? targetOf(collection, key) : undefined;
+  if (coll) {
     const hit = getAllSync<Rec>(coll).find((r) => r.id === v);
     return hit ? String(hit[moduleOf(coll)?.title ?? 'name'] ?? v) : String(v);
   }
@@ -389,8 +402,8 @@ export function actionTarget(a: CardAction, ctx: CardContext): { to: string | nu
     const href = a.url.replace(/\{([\w.]+)\}/g, (_m, k: string) => (ctx.record ? String(valueOf(ctx.record, k) ?? '').replace(/\s+/g, '') : ''));
     return { to: null, href: /^https:\/\//i.test(href) ? href : null };
   }
-  if (a.kind === 'log') return { to: `/activity/log${ctx.record && ctx.module ? `?module=${ctx.module}&id=${ctx.record.id}` : ''}`, href: null };
-  const base = a.module === 'tasks' ? '/tasks/new' : `/${a.module}/new`;
+  if (a.kind === 'log') return { to: `/activity/new${ctx.record && ctx.module ? `?record=${ctx.module}:${ctx.record.id}` : ''}`, href: null };
+  const base = `${moduleOf(a.module)?.path ?? `/${a.module}`}/new`;
   const params = new URLSearchParams();
   if (ctx.record && ctx.module) { params.set('fromModule', ctx.module); params.set('fromId', ctx.record.id); }
   return { to: `${base}${params.toString() ? `?${params}` : ''}`, href: null };

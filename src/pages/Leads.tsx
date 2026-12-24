@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -248,9 +249,9 @@ export function Leads() {
     <div className="leads-screen lead3" data-testid="leads-page">
       <div className="page-header">
         <div>
-          <h1>Leads</h1>
+          <h1>{moduleOf('leads')!.name}</h1>
           {!loading && !loadError && (
-            <p className="page-subtitle">{leads.length} {leads.length === 1 ? 'lead' : 'leads'}, newest first.</p>
+            <p className="page-subtitle">{leads.length} {leads.length === 1 ? oneOf('leads') : manyOf('leads')}, newest first.</p>
           )}
         </div>
         <div className="page-actions">
@@ -263,7 +264,7 @@ export function Leads() {
           {canExportLeads(user?.role) && <ExportButton module="leads" ids={filtered.map((l) => l.id)} label="Export CSV" />}
           {canCreateLeads(user?.role) && (
             <button className="btn btn-primary leads-primary" data-testid="new-lead-btn" onClick={() => (sv.newLayout ? navigate(`/leads/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} /> New lead
+              <Plus size={16} /> New {oneOf('leads')}
             </button>
           )}
         </div>
@@ -524,8 +525,8 @@ export function Leads() {
           isFinishing={converting}
           doneActions={
             <>
-              <button className="btn" onClick={() => setWizard(null)}>Back to leads</button>
-              <button className="btn btn-primary" onClick={() => navigate(`/leads/${wizard.lead.id}`)}>Open the lead</button>
+              <button className="btn" onClick={() => setWizard(null)}>Back to {manyOf('leads')}</button>
+              <button className="btn btn-primary" onClick={() => navigate(`/leads/${wizard.lead.id}`)}>Open the {oneOf('leads')}</button>
             </>
           }
         />

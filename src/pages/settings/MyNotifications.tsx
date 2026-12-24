@@ -21,6 +21,8 @@ const ROWS: { kind: Kind; name: string; text: string }[] = [
   { kind: 'decided', name: 'Your requests are decided', text: 'When someone approves or turns down what you asked for.' },
   { kind: 'assign', name: 'A record is given to you', text: 'Assigned by a person or a rule, or a converted lead’s new deal.' },
   { kind: 'handover', name: 'Work handed over to you', text: 'When someone leaves and their open work moves to you.' },
+  { kind: 'stage', name: 'Your record is moved', text: 'Someone else moves a record you own to another stage, in modules your bank made.' },
+  { kind: 'date', name: 'A date is coming up', text: 'On a record you own, such as a locker’s rent date, in modules your bank made.' },
   { kind: 'sla', name: 'Ticket time limits', text: 'A ticket you own is close to or past its time limit.' },
   { kind: 'note', name: 'Notes on records you own', text: 'Someone else adds a note to one of your records.' },
 ];

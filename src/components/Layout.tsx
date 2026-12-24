@@ -1,4 +1,4 @@
-import { oneTitle } from '../modules';
+import { moduleOf, oneTitle } from '../modules';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CheckSquare, ChevronsLeft, Home, LogOut, Menu, Moon, Pin, PinOff, Search, Settings, Shield, Sun, Target, X } from 'lucide-react';
@@ -13,7 +13,7 @@ import { useRecentlyViewed } from '../hooks/useRecentlyViewed';
 import { CommandBar, isCloseKey } from './CommandBar';
 import { SidebarLink } from './SidebarLink';
 import { NotificationsPanel } from './shell/NotificationsPanel';
-import { NAV_GROUPS, badgeText, placeForPath } from './shell/nav';
+import { navGroups, badgeText, placeForPath } from './shell/nav';
 import { SetupMenu } from './shell/SetupMenu';
 import { SetupProvider } from '../pages/setup/SetupContext';
 import './feedback-widget';
@@ -298,7 +298,7 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
           )}
         </div>
         <nav aria-label={inSetup ? 'Setup' : 'Main'}>
-          {inSetup ? <SetupMenu collapsed={contentCollapsed} onNavigate={closeSheet} /> : NAV_GROUPS.map((group) => (
+          {inSetup ? <SetupMenu collapsed={contentCollapsed} onNavigate={closeSheet} /> : navGroups().map((group) => (
             <div key={group.label} className="nav-group">
               <div className="nav-group-label">{contentCollapsed ? <span className="sr-only">{group.label}</span> : group.label}</div>
               {group.items.map((item) => (
@@ -399,14 +399,14 @@ export function Layout({ children, initialSidebarCollapsed = false }: { children
           <NavLink to="/" end className={({ isActive }) => `tabbar-item${isActive ? ' active' : ''}`}>
             <Home size={20} /> Home
           </NavLink>
-          <NavLink to="/leads" className={({ isActive }) => `tabbar-item${isActive ? ' active' : ''}`}>
-            <Target size={20} /> Leads
-          </NavLink>
+          {!moduleOf('leads')!.hidden && <NavLink to="/leads" className={({ isActive }) => `tabbar-item${isActive ? ' active' : ''}`}>
+            <Target size={20} /> {moduleOf('leads')!.name}
+          </NavLink>}
           <button className="tabbar-search" data-testid="global-search" aria-label="Search leads, contacts, accounts" onClick={() => setCommandOpen(true)}>
             <Search size={22} />
           </button>
           <NavLink to="/tasks" className={({ isActive }) => `tabbar-item${isActive ? ' active' : ''}`}>
-            <CheckSquare size={20} /> Tasks
+            <CheckSquare size={20} /> {moduleOf('tasks')!.name}
           </NavLink>
           <button className={`tabbar-item${mobileOpen ? ' active' : ''}`} aria-label="Toggle sidebar" aria-expanded={mobileOpen} data-testid="sidebar-toggle" onClick={toggleSidebar}>
             <Menu size={20} /> Menu

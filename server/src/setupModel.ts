@@ -3,14 +3,16 @@
  * and rules. Holds the shapes (zod), the checks run before publishing (broken formulas, missing
  * references, a field still in use), and applying a published snapshot to the bank's live data.
  */
-import { modulesIn } from './modules.js';
+import { type Area, type ModuleIn, isIn, isOwnKey, moduleOf } from './modules.js';
+import {
+  type ModuleDef, type OwnModule, MODULE_GROUPS, NEVER_HIDDEN, OWN_LIMITS, allModuleDefs, builtInSetting, moduleProblems, ownCoreFields, ownModule, withModules,
+} from './ownModule.js';
 import { z } from 'zod';
 import { store } from './db.js';
 import { checkFormula, formulaName, formulaRefs, parseFormula } from './formula.js';
 import { legacyRules } from './ruleEngine.js';
 import { withSystemLists } from './systemLists.js';
 import {
-  CUSTOM_FIELD_MODULES,
   CUSTOM_FIELD_TYPES,
   CustomFieldDef,
   CustomFieldModule,
@@ -20,7 +22,7 @@ import {
 
 /* ---------- the module's own fields (not made in Setup, but usable in formulas, rules and layouts) ---------- */
 
-export const CORE_FIELDS: Record<CustomFieldModule, { key: string; label: string; type: string }[]> = {
+const BUILT_IN_FIELDS: Record<CustomFieldModule, { key: string; label: string; type: string }[]> = {
   leads: [
     { key: 'name', label: 'Name', type: 'text' }, { key: 'company', label: 'Company', type: 'text' },
     { key: 'email', label: 'Email', type: 'text' }, { key: 'phone', label: 'Phone', type: 'text' },
@@ -72,6 +74,15 @@ export const CORE_FIELDS: Record<CustomFieldModule, { key: string; label: string
   ],
 };
 
+/** By module; a module the bank made has its name, stage, owner, next step and created date (ownModule.ts). */
+export const CORE_FIELDS: Record<CustomFieldModule, { key: string; label: string; type: string }[]> = new Proxy(BUILT_IN_FIELDS, {
+  get(target, key) {
+    if (typeof key !== 'string' || !isOwnKey(key)) return Reflect.get(target, key);
+    const own = ownModule(key);
+    return own ? ownCoreFields(own) : [];
+  },
+});
+
 /** Every field a module has: its own fields, then the ones made in Setup. */
 export function moduleFields(module: CustomFieldModule, defs: CustomFieldDef[]) {
   return [
@@ -90,11 +101,16 @@ export function formulaNames(module: CustomFieldModule, defs: CustomFieldDef[]):
 const id = z.string().trim().min(1).max(80);
 const name = z.string().trim().min(1, 'A name is needed.').max(120);
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colours are #rrggbb.');
-const moduleEnum = z.enum(CUSTOM_FIELD_MODULES);
+/**
+ * A module of the bank, in one of the places modules are listed. A key of the bank's own passes here even when
+ * it is only in the draft being saved; checkSnapshot says when it does not exist.
+ */
+const settingModule = <A extends Area>(area: A) => z.string().max(80).refine((m): m is ModuleIn<A> => isOwnKey(m) || isIn(area, m), 'That module does not exist.');
+const moduleEnum = settingModule('fields');
 
 export const statusSetSchema = z.object({
   id,
-  module: z.enum(modulesIn('lists')),
+  module: settingModule('lists'),
   field: z.string().trim().min(1).max(80),
   name,
   options: z.array(z.string().trim().min(1).max(120)).min(1, 'Add at least one value.').max(300),
@@ -202,8 +218,40 @@ export const ruleSchema = z.object({
   order: z.number().int().min(0).max(10000).default(0),
 });
 
+const key80 = z.string().trim().max(80);
+const moduleBase = { name: z.string().trim().max(40), one: z.string().trim().max(40), group: z.enum(MODULE_GROUPS), order: z.number().min(0).max(1000), hidden: z.boolean().default(false) };
+const showAs = z.enum(['page', 'table', 'board']);
+const ownConfigSchema = z.object({
+  views: z.boolean(), modes: z.object({ page: z.boolean(), table: z.boolean(), board: z.boolean() }), first: showAs,
+  figures: z.boolean(), sum: key80, sortKey: key80, sortDir: z.enum(['asc', 'desc']), filter: z.boolean(), bulk: z.boolean(), export: z.boolean(),
+  form: z.enum(['page', 'panel']), split: z.enum(['one', 'sections', 'tabs']), next: z.boolean(), tasks: z.boolean(), notes: z.boolean(), docs: z.boolean(),
+  top: z.array(key80).max(OWN_LIMITS.top), under: z.array(key80).max(OWN_LIMITS.under),
+  back: z.boolean(), reason: z.boolean(), warn: z.number().int().min(0).max(365),
+  owner: z.enum(['one', 'team', 'none']), give: key80.min(1), branch: z.boolean(),
+  tellNew: z.boolean(), tellStage: z.boolean(), tellDate: key80, tellDays: z.number().int().min(1, 'Tell people at least a day before.').max(OWN_LIMITS.dateDays),
+  search: z.boolean(), reports: z.boolean(), cards: z.boolean(), flow: z.boolean(), studio: z.boolean(), calendar: key80,
+  toolbox: z.boolean(),
+  tools: z.object({ settings: z.boolean(), layouts: z.boolean(), fields: z.boolean(), picklists: z.boolean(), rules: z.boolean(), import: z.boolean(), access: z.boolean() }),
+  links: z.array(z.object({ label: z.string().trim().max(40), url: z.string().trim().max(500) })).max(OWN_LIMITS.toolLinks),
+});
+export const moduleDefSchema = z.discriminatedUnion('own', [
+  z.object({ id, own: z.literal(false), ...moduleBase }),
+  z.object({
+    id: z.string().regex(/^x_[a-z0-9][a-z0-9-]{0,40}$/, 'That module key is not valid.'), own: z.literal(true), ...moduleBase,
+    icon: z.string().trim().min(1).max(30), color: colour,
+    by: z.enum(['number', 'name']), label: z.string().trim().max(40), format: z.string().trim().max(20),
+    stages: z.array(z.object({ name: z.string().trim().max(120), kind: z.enum(['open', 'good', 'bad']), who: z.enum(['', 'managers']), need: key80 })).max(OWN_LIMITS.stages),
+    fields: z.record(z.object({
+      list: z.boolean().optional(), long: z.boolean().optional(), def: z.string().max(200).optional(), uniq: z.boolean().optional(), lock: z.boolean().optional(),
+      section: z.string().trim().max(40).optional(), onDelete: z.enum(['block', 'clear']).optional(),
+    })),
+    cfg: ownConfigSchema, createdAt: z.string().max(40),
+  }),
+]);
+
 export const snapshotSchema = z
   .object({
+    modules: z.array(moduleDefSchema).max(OWN_LIMITS.modules + 20).default([]),
     statusCodeSets: z.array(statusSetSchema).max(200),
     customFieldDefs: z.array(fieldDefSchema).max(800).default([]),
     recordTypes: z.array(recordTypeSchema).max(200).default([]),
@@ -214,6 +262,7 @@ export const snapshotSchema = z
   .strict()
   .superRefine((s, ctx) => {
     for (const [key, label] of [
+      ['modules', 'module'],
       ['statusCodeSets', 'picklist'], ['customFieldDefs', 'field'], ['recordTypes', 'record type'],
       ['roleDefs', 'role'], ['orgUnits', 'branch or team'], ['setupRules', 'rule'],
     ] as const) {
@@ -226,6 +275,7 @@ export const snapshotSchema = z
 
 export function liveSettings(): SetupSnapshot {
   return {
+    modules: store.modules.all(),
     statusCodeSets: withSystemLists(store.statusCodeSets.all()),
     customFieldDefs: store.customFieldDefs.all(),
     recordTypes: store.recordTypes.all(),
@@ -293,13 +343,57 @@ export function fieldUsage(module: CustomFieldModule, field: { key: string; labe
 
 export interface SetupProblem {
   level: 'error' | 'warning';
-  area: 'Picklists' | 'Fields' | 'Record types' | 'Roles' | 'Branches' | 'Rules';
+  area: 'Modules' | 'Picklists' | 'Fields' | 'Record types' | 'Roles' | 'Branches' | 'Rules';
   itemId: string;
   message: string;
 }
 
 /** Problems in a draft. Errors block publishing; warnings are shown in Review & publish. */
 export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettings()): SetupProblem[] {
+  // The draft's own modules count, with their fields and stages, not the live ones.
+  return withModules(s.modules ?? [], () => check(s, live));
+}
+
+/** The bank's own modules, and the names and places of the built-in ones. */
+function checkModules(s: SetupSnapshot, live: SetupSnapshot, err: (area: 'Modules', id: string, message: string) => void) {
+  const mods = s.modules ?? [];
+  const own = mods.filter((m): m is OwnModule => m.own);
+  if (own.length > OWN_LIMITS.modules) err('Modules', own[OWN_LIMITS.modules].id, `A bank can have up to ${OWN_LIMITS.modules} modules of its own.`);
+  const named = (id: string): { name: string; one: string } => { const m = mods.find((x) => x.id === id) ?? builtInSetting(id) ?? moduleOf(id)!; return { name: m.name, one: m.one }; };
+  const ids = [...new Set(['leads', 'contacts', 'accounts', 'deals', 'quotes', 'products', 'campaigns', 'tasks', 'tickets', 'meetings', 'activities', ...own.map((m) => m.id)])];
+  const low = (x: string) => x.trim().toLowerCase();
+  for (const m of mods) {
+    const others = ids.filter((x) => x !== m.id).map(named);
+    if (!m.own) {
+      if (!builtInSetting(m.id)) err('Modules', m.id, 'That module does not exist.');
+      else if (!m.name.trim() || !m.one.trim()) err('Modules', m.id, `${builtInSetting(m.id)!.name}: give the module a name, for one record and for many.`);
+      else if (others.some((o) => [low(o.name), low(o.one)].some((n) => n === low(m.name) || n === low(m.one)))) err('Modules', m.id, `Another module is already called ${m.name}.`);
+      if (m.hidden && NEVER_HIDDEN.includes(m.id)) err('Modules', m.id, `${m.name} cannot be hidden: other modules depend on it.`);
+      continue;
+    }
+    const mine = s.customFieldDefs.filter((f) => f.module === (m.id as CustomFieldModule));
+    const levels = s.roleDefs.map((r) => ({ role: r.name, scopes: r.scopes?.[m.id] as Record<string, string> | undefined }));
+    for (const p of moduleProblems(m, { fields: mine, levels, others })) err('Modules', m.id, `${m.name || 'New module'}: ${p}`);
+    if (!['maker', 'turns'].includes(m.cfg.give) && m.cfg.owner === 'one' && store.users.get(m.cfg.give)?.active === false) err('Modules', m.id, `${m.name}: new records go to someone who has left. Pick someone else in Features.`);
+    if (!(live.modules ?? []).some((x) => x.id === m.id)) continue;
+    // Published fields keep their kind: the values already saved are of it.
+    for (const f of mine) {
+      const old = live.customFieldDefs.find((x) => x.module === f.module && x.key === f.key);
+      if (old && old.type !== f.type) err('Modules', m.id, `${m.name}: ${f.label} is published, so its kind cannot change. Add a new field instead.`);
+      if (old && old.type === 'lookup' && old.target !== f.target) err('Modules', m.id, `${m.name}: ${f.label} is published, so what it points to cannot change. Add a new link instead.`);
+    }
+    const set = s.statusCodeSets.find((x) => x.module === (m.id as never) && x.field === 'stage');
+    const held = new Map<string, number>();
+    for (const r of store.ownRecords.all()) if (r.module === m.id && r.stage) held.set(r.stage, (held.get(r.stage) ?? 0) + 1);
+    for (const [stage, n] of held) {
+      const to = set?.renames?.[stage];
+      if (set && (set.options.includes(stage) || (to?.move && set.options.includes(to.to)))) continue;
+      err('Modules', m.id, `${m.name}: ${n} record${n === 1 ? ' is' : 's are'} in ${stage}, so that stage must stay. Move them to another stage first.`);
+    }
+  }
+}
+
+function check(s: SetupSnapshot, live: SetupSnapshot): SetupProblem[] {
   const out: SetupProblem[] = [];
   const err = (area: SetupProblem['area'], itemId: string, message: string) => out.push({ level: 'error', area, itemId, message });
   const warn = (area: SetupProblem['area'], itemId: string, message: string) => out.push({ level: 'warning', area, itemId, message });
@@ -309,6 +403,15 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
   const roles = new Map(s.roleDefs.map((x) => [x.id, x]));
   const units = new Map(s.orgUnits.map((x) => [x.id, x]));
   const users = new Map(store.users.all().map((u) => [u.id, u]));
+
+  checkModules(s, live, err);
+  // Everything a part of Setup belongs to, or points at, must be there.
+  const there = (m: string | undefined) => !m || !isOwnKey(m) || !!moduleOf(m);
+  for (const f of s.customFieldDefs) {
+    if (!there(f.module)) err('Fields', f.id, `${f.label} belongs to a module that no longer exists.`);
+    if (!there(f.target)) err('Fields', f.id, `${f.label} links to a module that is being deleted. Delete the field first.`);
+    if (!there(f.rollup?.module)) err('Fields', f.id, `${f.label} adds up records of a module that is being deleted. Delete the field first.`);
+  }
 
   // Picklists
   for (const set of s.statusCodeSets) {
@@ -356,7 +459,7 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
   // Fields
   for (const f of s.customFieldDefs) {
     const core = CORE_FIELDS[f.module].find((c) => c.key === f.key);
-    if (core) err('Fields', f.id, `${f.label}: the key "${f.key}" is already a ${f.module} field.`);
+    if (core) err('Fields', f.id, `${f.label}: the key "${f.key}" is already a ${moduleOf(f.module)?.name ?? f.module} field.`);
     const clash = s.customFieldDefs.find((o) => o.id !== f.id && o.module === f.module && (o.key === f.key || o.label.toLowerCase() === f.label.toLowerCase()));
     if (clash) err('Fields', f.id, `${f.label} has the same name or key as ${clash.label}.`);
     if ((f.type === 'dropdown' || f.type === 'multi') && !f.listId && !f.options?.length) err('Fields', f.id, `${f.label} needs a list of values.`);
@@ -469,8 +572,8 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
     const need: Record<string, keyof typeof r.then> = { assignment: 'assign', duplicate: 'duplicate', validation: 'block', stage: 'block', approval: 'approval' };
     if (!r.then[need[r.kind]]) err('Rules', r.id, `${r.name}: say what happens (THEN).`);
     if ((r.when.event === 'stage-enter' || r.when.event === 'stage-leave') && !r.when.stage) err('Rules', r.id, `${r.name}: choose the stage.`);
-    if (r.when.stage && r.module === 'deals') {
-      const stages = s.statusCodeSets.find((x) => x.module === 'deals' && x.field === 'stage');
+    if (r.when.stage && (r.module === 'deals' || isOwnKey(r.module))) {
+      const stages = s.statusCodeSets.find((x) => x.module === r.module && x.field === 'stage');
       if (stages && !stages.options.includes(r.when.stage)) err('Rules', r.id, `${r.name}: there is no stage called ${r.when.stage}.`);
     }
     const a = r.then.assign;
@@ -494,7 +597,9 @@ export function checkSnapshot(s: SetupSnapshot, live: SetupSnapshot = liveSettin
 /** Makes a snapshot the bank's live setup. Values of deleted fields are removed from records. */
 export function applySnapshot(s: SetupSnapshot) {
   const keep = new Set(s.customFieldDefs.map((f) => f.id));
-  for (const gone of store.customFieldDefs.all().filter((f) => !keep.has(f.id))) {
+  // A deleted module's records wait with their values: it can be restored for 30 days (ownSetup.ts).
+  const stays = (m: string) => !isOwnKey(m) || (s.modules ?? []).some((x) => x.id === m);
+  for (const gone of store.customFieldDefs.all().filter((f) => !keep.has(f.id) && stays(f.module))) {
     const collection = (store as any)[gone.module] as { all: () => { id: string; customFields?: Record<string, unknown> }[]; update: (id: string, patch: object) => unknown };
     for (const r of collection.all()) {
       if (r.customFields && gone.key in r.customFields) {
@@ -565,13 +670,15 @@ function sameShape<T extends object>(x: T): T {
 export function diffSnapshots(before: SetupSnapshot, after: SetupSnapshot): { change: 'add' | 'change' | 'remove'; area: string; name: string }[] {
   const out: { change: 'add' | 'change' | 'remove'; area: string; name: string }[] = [];
   const areas: [keyof SetupSnapshot, string][] = [
-    ['statusCodeSets', 'Picklists'], ['customFieldDefs', 'Fields'], ['recordTypes', 'Record types'],
+    ['modules', 'Modules'], ['statusCodeSets', 'Picklists'], ['customFieldDefs', 'Fields'], ['recordTypes', 'Record types'],
     ['roleDefs', 'Roles'], ['orgUnits', 'Branches & teams'], ['setupRules', 'Rules'],
   ];
   for (const [key, area] of areas) {
-    const a = new Map((before[key] as { id: string }[]).map((x) => [x.id, sameShape(x)]));
-    const b = new Map((after[key] as { id: string }[]).map((x) => [x.id, sameShape(x)]));
-    const label = (x: any) => x.label ?? x.name ?? x.id;
+    // A built-in module the bank renames or moves is a change, not a new one: compare it with how it comes.
+    const rows = (s: SetupSnapshot) => (key === 'modules' ? allModuleDefs(s.modules ?? []) : s[key] ?? []) as { id: string }[];
+    const a = new Map(rows(before).map((x) => [x.id, sameShape(x)]));
+    const b = new Map(rows(after).map((x) => [x.id, sameShape(x)]));
+    const label = (x: any) => (key === 'modules' ? x.name : x.label ?? x.name) ?? x.id;
     for (const [k, x] of b) {
       if (!a.has(k)) out.push({ change: 'add', area, name: label(x) });
       else if (stableJson(a.get(k)) !== stableJson(x)) out.push({ change: 'change', area, name: label(x) });

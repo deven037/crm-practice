@@ -1,3 +1,4 @@
+import { manyOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getById } from '../data/store';
@@ -36,7 +37,7 @@ export function AccountEdit() {
   if (state === 'missing' || !account) {
     return (
       <div className="empty-cell">
-        Account not found. <Link to="/accounts">Back to accounts</Link>
+        Account not found. <Link to="/accounts">Back to {manyOf('accounts')}</Link>
       </div>
     );
   }

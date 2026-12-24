@@ -1,6 +1,7 @@
 /** Card Builder: the shape of a card and the ready-made cards every bank starts with. No store import (seed.ts uses it). */
 import { z } from 'zod';
-import { CARD_OPS, CARD_TYPES, CUSTOM_FIELD_MODULES, CardBody, CardDef } from './types.js';
+import { inModules } from './moduleParam.js';
+import { CARD_OPS, CARD_TYPES, CardBody, CardDef } from './types.js';
 
 /* ---------- shapes ---------- */
 
@@ -17,7 +18,7 @@ export const cardBodySchema = z.object({
   name: z.string().trim().max(40).default(''),
   description: text(120),
   place: z.enum(['record', 'dashboard']),
-  module: z.enum(CUSTOM_FIELD_MODULES).nullable().default(null),
+  module: inModules('fields').nullable().default(null),
   type: z.enum(CARD_TYPES),
   icon: z.string().trim().min(1).max(30).default('box'),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colours are #rrggbb.').default('#2f6fe0'),

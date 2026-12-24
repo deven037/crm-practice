@@ -1,4 +1,5 @@
 import { newId, store } from './db.js';
+import { moduleOf } from './modules.js';
 import type { AppNotification, NotifKind, NotifPrefs, User } from './types.js';
 
 /**
@@ -17,6 +18,8 @@ export const NOTIF_KINDS: { kind: NotifKind; on: boolean; locked?: boolean }[] =
   { kind: 'decided', on: true },
   { kind: 'assign', on: true },
   { kind: 'handover', on: true },
+  { kind: 'stage', on: true },
+  { kind: 'date', on: true },
   { kind: 'sla', on: true },
   { kind: 'note', on: false },
 ];
@@ -84,4 +87,4 @@ export function peopleInRoles(roleIds: string[]): string[] {
 export const admins = () => (store.users.all() as User[]).filter((u) => u.active !== false && u.role === 'admin').map((u) => u.id);
 
 /** Path of a record's page, for a notification link. */
-export const recordLink = (module: string, id: string) => `/${module}/${id}`;
+export const recordLink = (module: string, id: string) => `${moduleOf(module)?.path ?? `/${module}`}/${id}`;

@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Building2, Camera, ChevronLeft, ChevronRight, Copy, Mail, Paperclip, Pencil, Phone, Plus, Trash2, X } from 'lucide-react';
@@ -93,7 +94,7 @@ export function ContactDetail() {
   if (notFound) {
     return (
       <div className="empty-cell" role="alert">
-        Contact not found. <Link to="/contacts">Back to contacts</Link>
+        Contact not found. <Link to="/contacts">Back to {manyOf('contacts')}</Link>
       </div>
     );
   }
@@ -226,7 +227,7 @@ export function ContactDetail() {
       ) : (
         <>
           <div className="contact-record-top">
-            <Link to="/contacts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Contacts</Link>
+            <Link to="/contacts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('contacts')!.name}</Link>
             {everyone.length > 1 && place >= 0 && (
               <div className="contact-nav">
                 <button type="button" className="btn" aria-label="Previous contact" onClick={() => step(-1)}><ChevronLeft size={16} /></button>
@@ -395,7 +396,7 @@ export function ContactDetail() {
                   finally { setBusy(false); }
                 }}
               >
-                {busy ? 'Deleting…' : 'Delete contact'}
+                {busy ? 'Deleting…' : `Delete ${oneOf('contacts')}`}
               </button>
             </>
           }

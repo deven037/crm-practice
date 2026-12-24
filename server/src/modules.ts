@@ -46,6 +46,10 @@ export interface ModuleEntry {
   branch: 'own' | 'account' | 'owner' | 'none';
   /** The places that list it, and its position in each. A place left out does not list it. */
   at: Partial<Record<Area, number>>;
+  /** A module the bank made itself (Setup › Modules, ownModule.ts). */
+  own?: boolean;
+  /** Left out of the side menu, search and the lists people pick a module from. Its records stay. */
+  hidden?: boolean;
 }
 
 export const CRM_MODULES = [
@@ -104,8 +108,24 @@ export type ModuleIn<A extends Area> = Extract<Entry, { at: Record<A, number> }>
 const ENTRIES: readonly ModuleEntry[] = CRM_MODULES;
 const BY_KEY = new Map(ENTRIES.map((m) => [m.key, m]));
 
+/* ---------- modules a bank made itself, and what it renamed or hid ---------- */
+
+/** Keys of modules a bank made start with this, so they never meet a built-in name or address. */
+export const OWN_PREFIX = 'x_';
+export const isOwnKey = (key: string | null | undefined): boolean => !!key && key.startsWith(OWN_PREFIX);
+
+/** This bank's entries by key: its own modules, and built-in ones it renamed or hid. Set by ownModule.ts. */
+let bankEntries: () => ReadonlyMap<string, ModuleEntry> = () => new Map();
+export function setBankEntries(read: () => ReadonlyMap<string, ModuleEntry>): void { bankEntries = read; }
+
 /** A module's entry, or undefined for a name that is not a module. */
-export const moduleOf = (key: string | null | undefined): ModuleEntry | undefined => BY_KEY.get(key ?? '');
+export const moduleOf = (key: string | null | undefined): ModuleEntry | undefined => bankEntries().get(key ?? '') ?? BY_KEY.get(key ?? '');
+
+/** The modules a place lists for this bank right now: the built-in ones, then its own. Read it when needed, never once at load. */
+export function modulesNow(area: Area, withHidden = false): string[] {
+  const own = [...bankEntries().values()].filter((m) => m.own && m.at[area] !== undefined).sort((a, b) => a.at[area]! - b.at[area]!).map((m) => m.key);
+  return [...modulesIn(area), ...own].filter((k) => withHidden || !moduleOf(k)?.hidden);
+}
 
 /** The modules a place lists, in that place's order. */
 export function modulesIn<A extends Area>(area: A): readonly [ModuleIn<A>, ...ModuleIn<A>[]] {
@@ -115,7 +135,9 @@ export const isIn = <A extends Area>(area: A, key: string | null | undefined): k
 
 /** One of them, in a sentence: "lead". A name that is not a module loses its last s. */
 export const oneOf = (key: string): string => moduleOf(key)?.one ?? key.replace(/s$/, '');
-/** The same, starting a line: "Lead". */
+/** Many of them, in a sentence: "leads". */
+export const manyOf = (key: string): string => moduleOf(key)?.name.toLowerCase() ?? key;
+/** The same as oneOf, starting a line: "Lead". */
 export const oneTitle = (key: string): string => oneOf(key).replace(/^./, (c) => c.toUpperCase());
 
 /** Search calls each kind of result by the word for one: "lead". */
@@ -125,6 +147,11 @@ export const SEARCH_ONES = modulesIn('search').map(oneOf) as unknown as readonly
 /** Fields that point at another module, by name: accountId → accounts. */
 export const LINK_FIELDS: Readonly<Record<string, ModuleIn<'fields'>>> = Object.fromEntries(ENTRIES.filter((m) => m.link).map((m) => [m.link, m.key as ModuleIn<'fields'>]));
 /** The field each module's records move through. */
-export const STAGE_FIELDS: Readonly<Partial<Record<ModuleIn<'fields'>, string>>> = Object.fromEntries(ENTRIES.filter((m) => m.stage).map((m) => [m.key, m.stage]));
+export const STAGE_FIELDS: Readonly<Partial<Record<ModuleIn<'fields'>, string>>> = new Proxy(
+  Object.fromEntries(ENTRIES.filter((m) => m.stage).map((m) => [m.key, m.stage])),
+  { get: (t, key) => (typeof key === 'string' ? moduleOf(key)?.stage : Reflect.get(t, key)) },
+);
 /** Fields a record cannot be saved without, beyond those marked required in Setup. */
-export const ALWAYS_NEEDED = Object.fromEntries(ENTRIES.map((m) => [m.key, m.numbered ? [] : [m.title]])) as unknown as Readonly<Record<ModuleKey, string[]>>;
+export const ALWAYS_NEEDED: Readonly<Record<ModuleKey, string[]>> = new Proxy({} as Record<ModuleKey, string[]>, {
+  get: (_t, key) => { const m = typeof key === 'string' ? moduleOf(key) : undefined; return !m || m.numbered ? [] : [m.title]; },
+});

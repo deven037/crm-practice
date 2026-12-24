@@ -1,12 +1,13 @@
 import { ChangeEvent, DragEvent, MouseEvent as ReactMouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Camera, Download, Eye, FileText, FolderOpen, Image as ImageIcon, Lock, MoreHorizontal, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { oneOf } from '../../modules';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { classNames, formatDate } from '../../utils';
 import { ApiError } from '../../data/apiFetch';
 import {
-  CHANGE_WHY, Doc, DocCategory, DocModule, KINDS, OTHER_ID, OpenDoc, SINGULAR, allowedText, categoryCounts, categoryOf, cleanRename,
+  CHANGE_WHY, Doc, DocCategory, DocModule, KINDS, OTHER_ID, OpenDoc, allowedText, categoryCounts, categoryOf, cleanRename,
   extOf, groupOf, guessCategory, isImageKind, kindOf, problemWith, shouldShrink, sizeText, whoOpens,
 } from './docLogic';
 import { RecordDocs, deleteDoc, downloadDoc, listDocs, patchDoc, restoreDoc, uploadDoc } from './docApi';
@@ -49,7 +50,7 @@ export function DocumentsCard({ module, recordId, testId = 'record-card-files', 
   const replaceFor = useRef('');
   const undoTimer = useRef<number>();
   const listRef = useRef<HTMLUListElement>(null);
-  const kind = SINGULAR[module];
+  const kind = oneOf(module);
 
   const load = useCallback(() => {
     listDocs(module, recordId).then((d) => { setData(d); setLoadError(''); }, (e: Error) => setLoadError(e.message));

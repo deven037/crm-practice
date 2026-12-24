@@ -1,4 +1,4 @@
-import { CRM_MODULES, type ModuleIn, modulesIn } from './modules.js';
+import { type ModuleIn, isIn, moduleOf } from './modules.js';
 import { store } from './db.js';
 import { can, ownerOf, viewerOf } from './access.js';
 import { roleIdOf } from './layoutModel.js';
@@ -15,23 +15,25 @@ import type { NoteItem, OrgUnit, RoleDef, User } from './types.js';
  */
 
 /** Modules whose record pages have a Notes card (decision 1). Tickets keep their conversation. */
-export const NOTE_MODULES = modulesIn('notes');
+export const hasNotes = (module: string): boolean => isIn('notes', module);
 export type NoteModule = ModuleIn<'notes'>;
 /** Modules where mentions work: the note modules, and ticket internal notes. */
-export const MENTION_MODULES = [...NOTE_MODULES, 'tickets'] as const;
+export const hasMentions = (module: string): boolean => hasNotes(module) || module === 'tickets';
 
 export const MAX_NOTE = 2000;
 /** People one note may name (decision 3). */
 export const MAX_MENTIONS = 10;
 
-export const SINGULAR: Record<string, string> = Object.fromEntries(CRM_MODULES.map((m) => [m.key, m.one]));
+export const singular = (module: string): string => moduleOf(module)?.one ?? 'record';
 
 type Rec = { id: string } & Record<string, unknown>;
 
 export function recordOf(module: string, id: string): Rec | undefined {
-  if (!(MENTION_MODULES as readonly string[]).includes(module)) return undefined;
-  return (store as unknown as Record<string, { get: (id: string) => Rec | undefined }>)[module].get(id);
+  return hasMentions(module) ? findRecord(module, id) : undefined;
 }
+/** The record itself, even when its module no longer shows notes or is waiting in the recycle bin. */
+export const findRecord = (module: string, id: string): Rec | undefined =>
+  (store as unknown as Record<string, { get?: (id: string) => Rec | undefined } | undefined>)[module]?.get?.(id);
 
 export const labelOf = (r: Record<string, unknown> | undefined) => String(r?.name ?? r?.subject ?? r?.quoteNumber ?? r?.title ?? '');
 
@@ -65,7 +67,7 @@ export interface Person { id: string; name: string; role: string; branch: string
  * the ones who can open the record first. People who can't are listed with the reason.
  */
 export function peopleFor(me: User, module: string, record: Rec): Person[] {
-  const kind = SINGULAR[module] ?? 'record';
+  const kind = singular(module);
   return (store.users.all() as User[])
     .filter((u) => isActive(u) && u.id !== me.id)
     .map((u) => {
@@ -91,7 +93,7 @@ export function mentionsIn(text: string, picked: string[] | undefined, me: User,
     return isActive(u) && u.id !== me.id && text.includes(`@${u.name}`);
   });
   const blocked = ids.filter((id) => !canSee(userOf(id)!, module, record));
-  if (blocked.length) throw new MentionProblem(`${userOf(blocked[0])!.name} can’t open this ${SINGULAR[module] ?? 'record'}, so they can’t be mentioned here.`);
+  if (blocked.length) throw new MentionProblem(`${userOf(blocked[0])!.name} can’t open this ${singular(module)}, so they can’t be mentioned here.`);
   if (ids.length > MAX_MENTIONS) throw new MentionProblem(`Mention up to ${MAX_MENTIONS} people in one note.`);
   return ids;
 }
@@ -108,7 +110,7 @@ export function tellAboutNote(me: User, module: string, record: Rec, noteId: str
   const owner = ownerOf(module, record);
   if (owner && owner !== me.id && !newlyMentioned.includes(owner)) {
     const u = userOf(owner);
-    if (u && canSee(u, module, record)) notify([owner], `${me.name} added a note on your ${SINGULAR[module] ?? 'record'} ${label}`, { ...common, kind: 'note' });
+    if (u && canSee(u, module, record)) notify([owner], `${me.name} added a note on your ${singular(module)} ${label}`, { ...common, kind: 'note' });
   }
 }
 
@@ -126,7 +128,7 @@ export function quoteFor(module: string | null | undefined, recordId: string | n
 export function purgeOrphanNotes(): string[] {
   const binned = new Set((store.recycleBin.all() as { module: string; record: { id: string } }[]).map((e) => `${e.module}:${e.record?.id}`));
   const gone = (store.notes.all() as NoteItem[])
-    .filter((n) => !recordOf(n.recordModule, n.recordId) && !binned.has(`${n.recordModule}:${n.recordId}`))
+    .filter((n) => !findRecord(n.recordModule, n.recordId) && !binned.has(`${n.recordModule}:${n.recordId}`))
     .map((n) => n.id);
   if (gone.length) store.notes.removeMany(gone);
   return gone;

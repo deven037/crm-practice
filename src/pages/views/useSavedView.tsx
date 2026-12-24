@@ -7,18 +7,21 @@ import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { getAllSync } from '../../data/store';
 import type { PageLayout } from '../../types';
-import { Ctx, Me, Rec, SavedView, ViewBody, ViewModule, applyView, changed, layoutsOf, startView, teamOf, viewFields } from './viewLogic';
+import { Ctx, Me, Rec, SavedView, VField, ViewBody, ViewModule, applyView, changed, layoutsOf, startView, teamOf, viewFields } from './viewLogic';
 import { loadViews, session, subscribe, viewState, viewsApi, viewsFor } from './viewStore';
 import { ViewBar } from './ViewBar';
-import { ViewBoard, ViewTable } from './ViewBody';
+import { type Selecting, ViewBoard, ViewTable } from './ViewBody';
 
 export interface SavedViewState<T> {
   view: ViewBody; saved: SavedView; rows: T[]; bar: ReactNode; body: ReactNode | null;
   /** A layout id when the view keeps exactly one layout: New opens that layout's form. */
   newLayout: string | null;
+  fields: VField[]; onSort: (f: string) => void;
 }
+/** What a page adds to the view's own table and board: ticking rows, and a stage board cards can be dragged on. */
+export interface ViewParts { select?: Selecting; board?: (rows: Rec[]) => ReactNode }
 
-export function useSavedView<T extends { id: string }>(mod: ViewModule, rows: T[]): SavedViewState<T> {
+export function useSavedView<T extends { id: string }>(mod: ViewModule, rows: T[], parts: ViewParts = {}): SavedViewState<T> {
   const { user } = useAuth();
   const [, setTick] = useState(0);
   const [pickedId, setPickedId] = useState<string | null>(session.last[mod] ?? null);
@@ -60,8 +63,8 @@ export function useSavedView<T extends { id: string }>(mod: ViewModule, rows: T[
   const one = view.layouts.length === 1 ? layoutsOf(mod).find((l) => l.name === view.layouts[0]) ?? getAllSync<PageLayout>('pageLayouts').find((l) => l.module === mod && l.name === view.layouts[0]) : undefined;
   const onSort = (f: string) => setDraft({ ...view, sort: { f, dir: view.sort.f === f && view.sort.dir === 'asc' ? 'desc' : 'asc' } });
   const body = view.show === 'table'
-    ? <ViewTable view={view} fields={fields} rows={out as unknown as Rec[]} onSort={onSort} />
-    : view.show === 'board' ? <ViewBoard view={view} fields={fields} rows={out as unknown as Rec[]} /> : null;
+    ? <ViewTable view={view} fields={fields} rows={out as unknown as Rec[]} onSort={onSort} select={parts.select} />
+    : view.show === 'board' ? parts.board && view.group === 'stage' ? parts.board(out as unknown as Rec[]) : <ViewBoard view={view} fields={fields} rows={out as unknown as Rec[]} /> : null;
   const bar = (
     <ViewBar
       mod={mod} me={me} list={list} saved={saved} view={view} fields={fields} count={out.length}
@@ -69,5 +72,5 @@ export function useSavedView<T extends { id: string }>(mod: ViewModule, rows: T[
       onPick={pick} onDraft={setDraft}
     />
   );
-  return { view, saved, rows: out, bar, body, newLayout: one?.id ?? null };
+  return { view, saved, rows: out, bar, body, newLayout: one?.id ?? null, fields, onSort };
 }

@@ -1,3 +1,4 @@
+import { moduleOf, oneOf } from '../modules';
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, ChevronLeft } from 'lucide-react';
@@ -104,11 +105,11 @@ export function ContactForm() {
 
   return (
     <div className="contact3 contact-form-page" data-testid="contact-form-page" style={hueStyle(draft.id)}>
-      <Link to="/contacts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Contacts</Link>
+      <Link to="/contacts" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('contacts')!.name}</Link>
 
       {!canWrite ? (
         <>
-          <div className="page-header"><h1>New contact</h1></div>
+          <div className="page-header"><h1>New {oneOf('contacts')}</h1></div>
           <p className="muted">You have read-only access to contacts.</p>
         </>
       ) : (
@@ -134,7 +135,7 @@ export function ContactForm() {
             </label>
           </span>
           <div className="contact-ident">
-            <h1>{draft.name.trim() || 'New contact'}</h1>
+            <h1>{draft.name.trim() || `New ${oneOf('contacts')}`}</h1>
             <p>{layout ? `Layout: ${layout.name}` : 'Add a person and connect them to an account.'}</p>
           </div>
         </div>
@@ -251,7 +252,7 @@ export function ContactForm() {
             Cancel
           </button>
           <button type="submit" className="btn btn-primary contacts-primary" disabled={busy}>
-            {busy ? 'Creating…' : 'Create contact'}
+            {busy ? 'Creating…' : `Create ${oneOf('contacts')}`}
           </button>
         </div>
       </form>

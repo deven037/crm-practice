@@ -2,6 +2,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import express, { NextFunction, Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { env } from '../env.js';
+import { isIn } from '../modules.js';
 import { newId, store } from '../db.js';
 import { ApiError, forbidden, notFound, unauthorized } from '../errors.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -30,11 +31,12 @@ export const JOB_TTL_MS = 10 * 60 * 1000;
 export const RUNS_KEPT = 40;
 export const ARTIFACT_DAYS = 90;
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-export const DATASET_CATEGORIES = [
+const DATASET_CATEGORIES = [
   'leads', 'contacts', 'accounts', 'deals', 'products', 'campaigns', 'tickets',
   'quotes', 'tasks', 'activities', 'notifications',
 ] as const;
-const CATEGORY_SET = new Set<string>(DATASET_CATEGORIES);
+/** A list Data Studio cleans: these, and the bank's own modules it opened to it. */
+const isCategory = (m: string): m is (typeof DATASET_CATEGORIES)[number] => (DATASET_CATEGORIES as readonly string[]).includes(m) || isIn('studio', m);
 const PROCESSED_ARTIFACT_PREFIX = 'crm-processed-';
 
 /** What only this process holds for a run: its bank (the runner's calls carry no sign-in) and the CSV until fetched. */
@@ -278,7 +280,7 @@ const filterSchema = z.object({
 });
 const datasetSchema = z.object({
   name: z.string().trim().regex(NAME_RE, 'Use letters, numbers, - and _ only, starting with a letter or number.'),
-  module: z.enum(DATASET_CATEGORIES),
+  module: z.string().max(80).refine(isCategory, 'Choose a valid CRM module.'),
   fields: z.array(z.string().trim().min(1).max(200)).min(1, 'Choose at least one field.').max(MAX_FIELDS),
   filters: z.array(filterSchema).max(20).default([]),
 });
@@ -461,7 +463,7 @@ analysisRouter.post('/jobs', analysisLimiter, express.json({ limit: '25mb' }), a
       name = source.name;
       category = source.module;
     }
-    if (!CATEGORY_SET.has(category)) throw new ApiError(400, 'invalid_category', 'Choose a valid CRM module.');
+    if (!isCategory(category)) throw new ApiError(400, 'invalid_category', 'Choose a valid CRM module.');
     if (!NAME_RE.test(name)) throw new ApiError(400, 'invalid_dataset_name', 'Dataset name must use letters, numbers, underscores or hyphens.');
 
     let csv = '';

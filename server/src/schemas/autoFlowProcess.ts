@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CUSTOM_FIELD_MODULES } from '../types.js';
+import { inModules } from '../moduleParam.js';
 
 const conditionSchema = z.object({
   field: z.string().min(1),
@@ -53,7 +53,7 @@ export const autoFlowProcessSchema = z.object({
   name: z.string().min(1, 'Name is required.'),
   productId: z.string().min(1, 'Product is required.'),
   allowedRoles: z.array(z.enum(['admin', 'rep', 'viewer'])).min(1, 'Select at least one role.'),
-  targetModule: z.enum(CUSTOM_FIELD_MODULES),
+  targetModule: inModules('fields'),
   status: z.enum(['draft', 'published']).default('draft'),
   lanes: z.array(laneSchema).default([]),
   milestones: z.array(milestoneSchema).default([]),

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CustomFieldDef, RoleDef, SetupSnapshot } from '../../types';
 import {
-  autoPreview, branchTree, cellLocked, dropChange, findSettings, indexEntries, keyFor, maskPreview, newRule, nextLevel, scopesOf, stagesOf, withKind, wirePath, MODULES,
+  autoPreview, branchTree, cellLocked, dropChange, findSettings, indexEntries, keyFor, maskPreview, newRule, nextLevel, scopesOf, stagesOf, withKind, wirePath, setupModules,
 } from './setupLogic';
 import { autoMatch, confidence, findExisting, parseCsv, readRow, type Target } from './importLogic';
 import { toolboxLinks } from './toolboxLinks';
@@ -77,7 +77,7 @@ describe('setup logic', () => {
   });
 
   it('draws wires between modules on the blueprint', () => {
-    expect(wirePath(MODULES[0], MODULES[1])).toMatch(/^M130 120\.4 C /);
+    expect(wirePath(setupModules()[0], setupModules()[1])).toMatch(/^M130 120\.4 C /);
   });
 
   it('gives every module the same ToolBox, with its own extras first', () => {

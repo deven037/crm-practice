@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setCached } from '../../data/store';
 import {
-  applyView, blankView, changed, condText, groupRows, moduleOfPath, needsValue, parseLogic, startView, STANDARD_VIEWS, sums,
+  applyView, blankView, changed, condText, groupRows, moduleOfPath, needsValue, parseLogic, startView, standardViews, sums,
   teamOf, testCond, viewChecks, viewFields, ViewBody, Cond, SavedView,
 } from './viewLogic';
 
@@ -140,7 +140,7 @@ describe('checks before saving', () => {
 });
 
 describe('which view opens', () => {
-  const list = STANDARD_VIEWS.filter((v) => v.mod === 'leads');
+  const list = standardViews('leads');
   const shared: SavedView = { ...view({ name: 'Team default', share: { mode: 'some', roles: ['role-rep'], branches: [], isDefault: true } }), id: 'v9', ownerId: 'u5', ownerName: 'Anita', createdAt: '', updatedAt: '2026-12-01' };
   it('goes to this session’s last view, then my default, then a shared default, then the first standard view', () => {
     expect(startView(list, { meId: 'u1' }).id).toBe('std-leads-all');

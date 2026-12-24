@@ -1,5 +1,6 @@
 /** Setup 3.0 (module 12): pure helpers for the Setup screens. No React, no fetching: tested in setup3.test.ts. */
-import { moduleOf, modulesIn, STAGE_FIELDS } from '../../modules';
+import { isOwnKey, moduleOf, modulesNow, STAGE_FIELDS } from '../../modules';
+import { bringBack, withoutModule } from '../modules/builderLogic';
 import type {
   CustomFieldDef,
   CustomFieldModule,
@@ -18,6 +19,7 @@ import type {
 } from '../../types';
 import type { SetupChange } from './setupApi';
 import { bankLocale, bankTimeZone } from '../../bankFormat';
+import { allModuleDefs } from '../../ownModule';
 
 /* ---------- modules on the blueprint ---------- */
 
@@ -27,14 +29,33 @@ export interface ModuleMeta { key: CustomFieldModule; name: string; color: strin
 const SPOT: Record<CustomFieldModule, [number, number]> = {
   leads: [13, 28], contacts: [38, 14], accounts: [38, 52], deals: [63, 32], quotes: [87, 20], products: [87, 62], campaigns: [13, 72], tickets: [63, 84],
 };
-export const MODULES: ModuleMeta[] = modulesIn('map').map((key) => ({ key, name: moduleOf(key)!.name, color: moduleOf(key)!.color, x: SPOT[key][0], y: SPOT[key][1] }));
-export const moduleName = (m: string) => MODULES.find((x) => x.key === m)?.name ?? m.charAt(0).toUpperCase() + m.slice(1);
+const MAP = { height: 430, row: 92, columns: [12, 31, 50, 69, 88] };
+/** The map grows by a row for every five modules the bank made. */
+export const mapHeight = () => MAP.height + Math.ceil(modulesNow('map', true).filter(isOwnKey).length / MAP.columns.length) * MAP.row;
+/** Every module Setup works on, hidden ones too: the built-in ones, then the bank's own in rows under them. */
+export function setupModules(): ModuleMeta[] {
+  const height = mapHeight();
+  let n = 0;
+  return modulesNow('map', true).map((k) => {
+    const key = k as CustomFieldModule, m = moduleOf(k)!;
+    const [x, y] = SPOT[key] ? [SPOT[key][0], (SPOT[key][1] * MAP.height) / height] : [MAP.columns[n % MAP.columns.length], ((MAP.height + 30 + Math.floor(n++ / MAP.columns.length) * MAP.row) / height) * 100];
+    return { key, name: m.name, color: m.color, x, y };
+  });
+}
+export const moduleName = (m: string) => moduleOf(m)?.name ?? m.charAt(0).toUpperCase() + m.slice(1);
 
 /** How modules point at each other (lookups the CRM is built on). */
 export const WIRES: [CustomFieldModule, CustomFieldModule][] = [
   ['leads', 'contacts'], ['leads', 'accounts'], ['leads', 'deals'], ['contacts', 'accounts'], ['accounts', 'deals'],
   ['deals', 'quotes'], ['quotes', 'products'], ['campaigns', 'leads'], ['contacts', 'tickets'], ['accounts', 'tickets'], ['products', 'deals'],
 ];
+
+/** The built-in wires, then one for each link to or from a module the bank made. */
+export function wiresOf(defs: CustomFieldDef[]): [CustomFieldModule, CustomFieldModule][] {
+  const there = new Set(modulesNow('map', true));
+  const made = defs.filter((d) => d.type === 'lookup' && d.target && (isOwnKey(d.module) || isOwnKey(d.target)) && there.has(d.module) && there.has(d.target));
+  return [...WIRES, ...new Map(made.map((d) => [`${d.module}-${d.target}`, [d.module, d.target] as [CustomFieldModule, CustomFieldModule]])).values()];
+}
 
 /** A smooth wire between two nodes on a 1000 x 430 drawing. */
 export function wirePath(a: ModuleMeta, b: ModuleMeta): string {
@@ -118,9 +139,11 @@ const BASE: Record<'admin' | 'rep' | 'viewer', ModuleScopes> = {
   viewer: { view: 'all', create: 'none', edit: 'none', delete: 'none', export: 'none' },
 };
 
+const CLOSED: ModuleScopes = { view: 'none', create: 'none', edit: 'none', delete: 'none', export: 'none' };
+
 /** Rows of the role matrix: the record modules, then tasks, activity and Data Studio (fix batch 3, S9). */
-export const MATRIX_ROWS: { key: string; name: string; note?: string }[] = [
-  ...MODULES.map((m) => ({ key: m.key as string, name: m.name })),
+export const matrixRows = (): { key: string; name: string; note?: string }[] => [
+  ...setupModules().map((m) => ({ key: m.key as string, name: m.name })),
   { key: 'tasks', name: 'Tasks & meetings' },
   { key: 'activities', name: 'Activity', note: 'Seeing activity follows the record it is about.' },
   { key: 'dataStudio', name: 'Data Studio', note: 'Create = save datasets and send runs.' },
@@ -129,7 +152,9 @@ export const MATRIX_ROWS: { key: string; name: string; note?: string }[] = [
 /** The raw levels set on a role, before the View cap. */
 export function rawScopesOf(role: RoleDef, module: string): ModuleScopes {
   const tier = role.baseRole ?? (role.id === 'role-admin' ? 'admin' : role.id === 'role-viewer' ? 'viewer' : 'rep');
-  const set = { ...BASE[tier], ...(role.scopes?.[module === 'meetings' ? 'tasks' : module] ?? {}) };
+  // A module the bank made is closed to a role until the bank opens it.
+  const start = isOwnKey(module) && tier !== 'admin' ? CLOSED : BASE[tier];
+  const set = { ...start, ...(role.scopes?.[module === 'meetings' ? 'tasks' : module] ?? {}) };
   for (const a of ACTIONS) if (BASE[tier][a] === 'none') set[a] = 'none';
   return set;
 }
@@ -194,7 +219,7 @@ export function newRule(kind: SetupRuleKind, module: CustomFieldModule, order: n
   const base = { id: newSetupId('rule'), kind, module, active: true, conditions: [], order };
   switch (kind) {
     case 'assignment': return { ...base, name: 'New assignment', when: { event: 'create' }, then: { assign: { method: 'round-robin', teamId: null, userIds: [] } } };
-    case 'duplicate': return { ...base, name: 'New duplicate check', when: { event: 'save' }, then: { duplicate: { fields: ['email'], match: 'exact', action: 'warn' } } };
+    case 'duplicate': return { ...base, name: 'New duplicate check', when: { event: 'save' }, then: { duplicate: { fields: [isOwnKey(module) ? 'name' : 'email'], match: 'exact', action: 'warn' } } };
     case 'validation': return { ...base, name: 'New validation', when: { event: 'save' }, then: { block: { message: 'Explain what must be fixed.', exceptRoleIds: [] } } };
     case 'stage': return { ...base, name: 'New stage rule', when: { event: 'stage-enter', stage: '' }, then: { block: { message: 'Explain what must be done first.', exceptRoleIds: [] } } };
     case 'approval': return { ...base, name: 'New approval', when: { event: 'stage-enter', stage: '' }, then: { approval: { approverRoleIds: ['role-admin'], escalateRoleId: null } } };
@@ -216,6 +241,7 @@ export function branchTree(units: OrgUnit[]): { region: OrgUnit; branches: Branc
 /* ---------- the draft ---------- */
 
 const AREA_KEY: Record<string, keyof SetupSnapshot> = {
+  Modules: 'modules',
   Picklists: 'statusCodeSets', Fields: 'customFieldDefs', 'Record types': 'recordTypes', Roles: 'roleDefs', 'Branches & teams': 'orgUnits', Rules: 'setupRules',
 };
 const labelOf = (x: { label?: string; name?: string; id: string }) => x.label ?? x.name ?? x.id;
@@ -226,7 +252,18 @@ export function dropChange(draft: SetupSnapshot, live: SetupSnapshot, c: SetupCh
   if (!key) return draft;
   const next = { ...draft } as Record<keyof SetupSnapshot, { id: string; label?: string; name?: string }[]>;
   const rows = [...(next[key] ?? [])];
-  const liveRows = live[key] as { id: string; label?: string; name?: string }[];
+  const liveRows = (live[key] ?? []) as { id: string; label?: string; name?: string }[];
+  if (key === 'modules') {
+    // A module comes and goes with its fields, stages, rules and access.
+    const row = [...allModuleDefs(draft.modules ?? []), ...liveRows].find((r) => labelOf(r) === c.name);
+    if (c.change === 'add' && row) return withoutModule(draft, row.id);
+    if (c.change === 'remove' && row) return bringBack(draft, live, row.id);
+    const was = row && live.modules?.find((r) => r.id === row.id);
+    if (row && !was) return { ...draft, modules: (draft.modules ?? []).filter((r) => r.id !== row.id) };
+    // Moved back to how it comes: its row is gone from the draft, so the live one returns.
+    if (!row) return draft;
+    return { ...draft, modules: [...(draft.modules ?? []).filter((r) => r.id !== row.id), was!] };
+  }
   if (c.change === 'add') next[key] = rows.filter((r) => labelOf(r) !== c.name);
   else if (c.change === 'remove') {
     const back = liveRows.find((r) => labelOf(r) === c.name);
@@ -239,6 +276,7 @@ export function dropChange(draft: SetupSnapshot, live: SetupSnapshot, c: SetupCh
 }
 
 export const AREA_SCREEN: Record<string, string> = {
+  Modules: 'modules',
   Picklists: 'picklists', Fields: 'fields', 'Record types': 'fields', Roles: 'access', 'Branches & teams': 'branches', Branches: 'branches', Rules: 'rules',
 };
 
@@ -250,6 +288,7 @@ export interface IndexEntry { label: string; where: string; to: string }
 export function indexEntries(s: SetupSnapshot, users: User[]): IndexEntry[] {
   const kindName = (t: string) => kindOf(t).name;
   return [
+    ...allModuleDefs(s.modules ?? []).map((m) => ({ label: m.name, where: 'Module', to: m.own ? `/setup/modules/${m.id}` : '/setup/modules' })),
     ...s.customFieldDefs.map((f) => ({ label: f.label, where: `${moduleName(f.module)} › Field · ${kindName(f.type)}`, to: `/setup/fields/${f.module}?field=${encodeURIComponent(f.key)}` })),
     ...s.statusCodeSets.map((l) => ({ label: l.name, where: `Picklist · ${l.options.length} values · ${moduleName(l.module)}`, to: `/setup/picklists/${encodeURIComponent(l.id)}` })),
     ...s.setupRules.map((r) => ({ label: r.name, where: `Rule · ${RULE_KINDS.find((k) => k.kind === r.kind)?.name ?? r.kind}`, to: `/setup/rules/${r.module}/${encodeURIComponent(r.id)}` })),

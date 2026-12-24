@@ -1,4 +1,5 @@
 import { type ModuleIn, modulesIn } from './modules';
+import type { ModuleDef } from './ownModule';
 export type Role = 'admin' | 'rep' | 'viewer';
 
 export interface User {
@@ -434,7 +435,7 @@ export interface AppNotification {
   noteGone?: boolean;
 }
 
-export type NotifKind = 'mention' | 'approval' | 'decided' | 'assign' | 'handover' | 'sla' | 'note' | 'other';
+export type NotifKind = 'mention' | 'approval' | 'decided' | 'assign' | 'handover' | 'stage' | 'date' | 'sla' | 'note' | 'other';
 
 /** One field that changed on a record (custom fields as customFields.<key>). */
 export interface FieldChange {
@@ -568,6 +569,8 @@ export type ModuleScopes = Record<ScopeAction, ScopeLevel>;
 
 /** Everything Setup publishes as one version (GET /api/setup/draft). */
 export interface SetupSnapshot {
+  /** The bank's own modules, and what it changed about the built-in ones (ownModule.ts). */
+  modules?: ModuleDef[];
   statusCodeSets: StatusCodeSet[];
   customFieldDefs: CustomFieldDef[];
   recordTypes: RecordType[];

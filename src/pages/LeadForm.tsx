@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { useEffect, useState } from 'react';
 import { LayoutPickerPanel } from '../components/LayoutPickerPanel';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -17,7 +18,7 @@ import { canCreateLeads } from './leads/leadsGuards';
 /** First outgoing edge from `nodeId` whose condition matches `record`, falling back to the
  * first condition-less ("else") edge — shared by decision/gateway routing and plain single-edge
  * pass-through (start/wait nodes have exactly one condition-less edge, so this handles both). */
-function pickEdge(process: AutoFlowProcess, nodeId: string, record: object): AutoFlowEdge | null {
+export function pickEdge(process: AutoFlowProcess, nodeId: string, record: object): AutoFlowEdge | null {
   const outs = process.edges.filter((e) => e.source === nodeId);
   if (outs.length === 0) return null;
   const matched = outs.find((e) => e.condition && matchesCondition(record, e.condition));
@@ -39,7 +40,7 @@ const minutesText = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} d
  * Like resolveStep, and also says what each step with no screen of its own did on the way: which
  * way a decision went, and the follow-up a wait sets up. Every step of the design shows in the trail.
  */
-export function walkAuto(process: AutoFlowProcess, nodeId: string, record: object): { step: WizardStep; passed: PassedStep[]; waits: { label: string; minutes: number }[] } {
+export function walkAuto(process: AutoFlowProcess, nodeId: string, record: object, one = 'lead'): { step: WizardStep; passed: PassedStep[]; waits: { label: string; minutes: number }[] } {
   const passed: PassedStep[] = [];
   const waits: { label: string; minutes: number }[] = [];
   const seen = new Set<string>();
@@ -55,7 +56,7 @@ export function walkAuto(process: AutoFlowProcess, nodeId: string, record: objec
     if (node.type === 'wait') {
       const minutes = node.data.waitMinutes ?? 0;
       if (minutes > 0) waits.push({ label: node.data.label, minutes });
-      passed.push({ id: node.id, label: node.data.label, note: minutes > 0 ? `A follow-up task, due ${minutesText(minutes)} after the lead is made` : 'No wait set', auto: true });
+      passed.push({ id: node.id, label: node.data.label, note: minutes > 0 ? `A follow-up task, due ${minutesText(minutes)} after the ${one} is made` : 'No wait set', auto: true });
     } else if (node.type === 'decision' || node.type === 'gateway') {
       const target = edge ? process.nodes.find((n) => n.id === edge.target) : undefined;
       passed.push({ id: node.id, label: node.data.label, note: edge ? `Went ${edge.branchLabel ? `"${edge.branchLabel}"` : edge.condition ? 'the matching way' : 'the other way'}${target ? ` to ${target.data.label}` : ''}` : 'No way on for this data', auto: true });
@@ -267,7 +268,7 @@ export function LeadForm() {
     return (
       <div data-testid="lead-form-page">
         <nav className="breadcrumbs">
-          <Link to="/leads">Leads</Link> <span>/</span> <span>New lead</span>
+          <Link to="/leads">{moduleOf('leads')!.name}</Link> <span>/</span> <span>New {oneOf('leads')}</span>
         </nav>
         <p className="muted">You have read-only access to leads.</p>
       </div>
@@ -281,11 +282,11 @@ export function LeadForm() {
     <div className="lead-form lead3" data-testid="lead-form-page">
       {choosing && <LayoutPickerPanel module="leads" basePath="/leads" onClose={() => setChoosing(false)} />}
       <Link className="lead-back" to="/leads">
-        ‹ All leads
+        ‹ All {manyOf('leads')}
       </Link>
       <div className="page-header">
         <div>
-          <h1>New lead</h1>
+          <h1>New {oneOf('leads')}</h1>
           <p className="page-subtitle">Only name and email are required.</p>
           {autoflowProcess ? (
             <p className="muted" data-testid="autoflow-wizard-subtitle">
@@ -459,7 +460,7 @@ export function LeadForm() {
             <SearchableSelect
               id="lead-product-input"
               value={draft.productId ?? ''}
-              options={[{ value: '', label: 'No product' }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
+              options={[{ value: '', label: `No ${oneOf('products')}` }, ...products.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(v) => setDraft({ ...draft, productId: v || null })}
               placeholder="Search products…"
               testId="lead-product"
@@ -470,7 +471,7 @@ export function LeadForm() {
             <SearchableSelect
               id="lead-campaign-input"
               value={draft.campaignId ?? ''}
-              options={[{ value: '', label: 'No campaign' }, ...campaigns.filter((c) => c.status !== 'Cancelled' || c.id === draft.campaignId).map((c) => ({ value: c.id, label: c.name }))]}
+              options={[{ value: '', label: `No ${oneOf('campaigns')}` }, ...campaigns.filter((c) => c.status !== 'Cancelled' || c.id === draft.campaignId).map((c) => ({ value: c.id, label: c.name }))]}
               onChange={(v) => setDraft({ ...draft, campaignId: v || null })}
               placeholder="Search campaigns…"
               testId="lead-campaign"
@@ -499,7 +500,7 @@ export function LeadForm() {
             </button>
           ) : (
             <button className="btn btn-primary" disabled={busy} type="submit" aria-busy={busy}>
-              {busy ? 'Creating…' : 'Create lead'}
+              {busy ? 'Creating…' : `Create ${oneOf('leads')}`}
             </button>
           )}
         </div>
@@ -508,7 +509,7 @@ export function LeadForm() {
       <aside className="card lead-preview" aria-label="Preview" data-testid="lead-preview">
         <span className="lead-eyebrow">Preview</span>
         <span className="lead-avatar large" aria-hidden="true">{draft.name.trim() ? initials(draft.name) : '?'}</span>
-        <h2>{draft.name.trim() || 'New lead'}</h2>
+        <h2>{draft.name.trim() || `New ${oneOf('leads')}`}</h2>
         <p className="muted">{draft.company.trim() || 'Company'}</p>
         <div className="lead-preview-tags">
           <span className={`pill status-${draft.status.toLowerCase()}`}>{draft.status}</span>

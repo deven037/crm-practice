@@ -6,7 +6,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowUpRight, Clock, LayoutGrid, FileText, FlaskConical, History, Landmark, List, Map as MapIcon, Rows3, Search, Shield, Split, Trash2, Upload, Workflow, X,
+  ArrowUpRight, Boxes, Clock, LayoutGrid, FileText, FlaskConical, History, Landmark, List, Map as MapIcon, Rows3, Search, Shield, Split, Trash2, Upload, Workflow, X,
   type LucideIcon,
 } from 'lucide-react';
 import { SidebarLink } from '../SidebarLink';
@@ -26,6 +26,7 @@ export const SETUP_MENU: { label: string; items: SetupItem[] }[] = [
   {
     label: 'Build',
     items: [
+      { to: '/setup/modules', label: 'Modules', icon: Boxes },
       { to: '/setup/fields', label: 'Modules & fields', icon: Rows3 },
       { to: '/setup/picklists', label: 'Picklists & stages', icon: List },
       { to: '/setup/cards', label: 'Cards', icon: LayoutGrid },

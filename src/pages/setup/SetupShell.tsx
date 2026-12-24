@@ -108,7 +108,7 @@ function ReviewDialog({ onClose }: { onClose: () => void }) {
     >
       Everyone in the bank gets these on their next page load. You can roll back from History &amp; audit.
       <div className="impact">
-        <div><b>{counts('Fields') + counts('Picklists') + counts('Record types')}</b><small>fields and lists</small></div>
+        <div><b>{counts('Modules') + counts('Fields') + counts('Picklists') + counts('Record types')}</b><small>modules, fields and lists</small></div>
         <div><b>{counts('Rules')}</b><small>rules</small></div>
         <div><b>{counts('Roles') + counts('Branches & teams')}</b><small>roles and branches</small></div>
       </div>

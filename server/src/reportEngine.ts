@@ -4,7 +4,7 @@
  * the records behind a number are asked for when someone clicks it.
  */
 import { Viewer, inScope, levelOf, visible } from './access.js';
-import { RField, ReportModule, branchName, collection, fieldMap, linkOf, userNameOf } from './reportModel.js';
+import { RField, ReportModule, branchName, collection, fieldMap, linkOf, linkValue, userNameOf } from './reportModel.js';
 import { ReportBody, ReportFigure } from './types.js';
 
 type Rec = Record<string, unknown> & { id: string };
@@ -87,14 +87,15 @@ function rowsFor(b: ReportBody, v: Viewer, forExport: boolean): Row[] {
   if (!link) return base.map((r) => ({ b: r, x: null }));
   const byKey = new Map<string, Rec[]>();
   for (const r of see(link.module)) {
-    const k = r[link.other];
+    const k = linkValue(r, link.other);
     if (!k) continue;
     const list = byKey.get(String(k));
     if (list) list.push(r); else byKey.set(String(k), [r]);
   }
   const out: Row[] = [];
   for (const r of base) {
-    const hits = r[link.own] ? byKey.get(String(r[link.own])) : undefined;
+    const id = linkValue(r, link.own);
+    const hits = id ? byKey.get(String(id)) : undefined;
     if (hits) for (const x of hits) out.push({ b: r, x });
     else if (link.kind === 'one' || b.also) out.push({ b: r, x: null });
   }

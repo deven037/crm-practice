@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUp, Check, ChevronLeft, Clock, Lock, MessageCircle, Paperclip, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
@@ -81,7 +82,7 @@ export function TicketDetail() {
   if (notFound) {
     return (
       <div className="empty-cell">
-        Ticket not found. <Link to="/tickets">Back to tickets</Link>
+        Ticket not found. <Link to="/tickets">Back to {manyOf('tickets')}</Link>
       </div>
     );
   }
@@ -173,7 +174,7 @@ export function TicketDetail() {
 
   return (
     <div className="tk3 tk-room" data-testid="ticket-detail-page">
-      <Link to="/tickets" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Tickets</Link>
+      <Link to="/tickets" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('tickets')!.name}</Link>
       <div className="tk-head">
         <div className="tk-head-t">
           <div className="tk-eyebrow">{ticketRef(ticket)}{ticket.category ? ` · ${ticket.category}` : ''}</div>
@@ -203,8 +204,8 @@ export function TicketDetail() {
               className={classNames('btn tk-sq', ticket.status === 'Closed' && 'btn-danger-ghost')}
               data-testid="delete-ticket-btn"
               disabled={ticket.status !== 'Closed'}
-              title={ticket.status === 'Closed' ? 'Delete ticket' : 'Only closed tickets can be deleted'}
-              aria-label={ticket.status === 'Closed' ? 'Delete ticket' : 'Delete ticket (only closed tickets can be deleted)'}
+              title={ticket.status === 'Closed' ? `Delete ${oneOf('tickets')}` : 'Only closed tickets can be deleted'}
+              aria-label={ticket.status === 'Closed' ? `Delete ${oneOf('tickets')}` : `Delete ${oneOf('tickets')} (only closed tickets can be deleted)`}
               onClick={() => setDeleting(true)}
             >
               <Trash2 size={16} aria-hidden="true" />

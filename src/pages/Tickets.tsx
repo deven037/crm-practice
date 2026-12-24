@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { toolboxLinks } from './setup/toolboxLinks';
 import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -123,7 +124,7 @@ export function Tickets() {
     <div className="tk3" data-testid="tickets-page">
       <div className="page-header">
         <div>
-          <h1>Tickets</h1>
+          <h1>{moduleOf('tickets')!.name}</h1>
           <p className="tk-sub">{openCount} open {openCount === 1 ? 'ticket' : 'tickets'} · the clock runs on each ticket’s SLA policy</p>
         </div>
         <div className="page-actions">
@@ -131,7 +132,7 @@ export function Tickets() {
           <ExportButton module="tickets" ids={visible.map((r) => r.id)} />
           {canWrite && (
             <button className="btn btn-primary contacts-primary" data-testid="new-ticket" onClick={() => (sv.newLayout ? navigate(`/tickets/new?layout=${sv.newLayout}`) : setLayoutPickerOpen(true))}>
-              <Plus size={16} aria-hidden="true" /> New ticket
+              <Plus size={16} aria-hidden="true" /> New {oneOf('tickets')}
             </button>
           )}
         </div>
@@ -224,7 +225,7 @@ export function Tickets() {
         <div className="tk-card tk-q" data-testid="ticket-queue">
           <div className="tk-qhead"><span /><span>Ticket · sorted by time left</span><span className="tk-hs">Status</span><span>Owner</span><span>SLA</span></div>
           {visible.length === 0 && (
-            <div className="tk-empty"><b>Nothing here</b>{tickets.length === 0 ? (canWrite ? 'No tickets yet. Create the first one with New ticket.' : 'No tickets yet.') : `No ticket matches this view${query ? ' and search' : ''}.`}</div>
+            <div className="tk-empty"><b>Nothing here</b>{tickets.length === 0 ? (canWrite ? `No ${manyOf('tickets')} yet. Create the first one with New ${oneOf('tickets')}.` : `No ${manyOf('tickets')} yet.`) : `No ${oneOf('tickets')} matches this view${query ? ' and search' : ''}.`}</div>
           )}
           {visible.map((t, i) => {
             const state = slaState(t, now, warnPercent);

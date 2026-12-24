@@ -1,3 +1,4 @@
+import { manyOf, moduleOf, oneOf } from '../modules';
 import { ApiError } from '../data/apiFetch';
 import { CSSProperties, MouseEvent as ReactMouseEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -97,7 +98,7 @@ export function DealDetail() {
   if (notFound) {
     return (
       <div className="empty-cell">
-        Deal not found. <Link to="/deals">Back to deals</Link>
+        Deal not found. <Link to="/deals">Back to {manyOf('deals')}</Link>
       </div>
     );
   }
@@ -244,7 +245,7 @@ export function DealDetail() {
 
   return (
     <div className="deal3 deal-page" data-testid="deal-detail-page">
-      <Link to="/deals" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> Deals</Link>
+      <Link to="/deals" className="contact-back"><ChevronLeft size={16} aria-hidden="true" /> {moduleOf('deals')!.name}</Link>
 
       <section className="card deal-hero" style={{ '--h': stage.hue } as CSSProperties}>
         {account ? <AccountCrest account={account} /> : <span className="acct-crest" style={{ '--h': '#8a93a6' } as CSSProperties} aria-hidden="true">–</span>}
@@ -252,7 +253,7 @@ export function DealDetail() {
           <h1>{deal.name}</h1>
           <p>
             <span className="deal-pill" style={hueStyle(stage.hue)} data-testid="deal-detail-stage"><i />{deal.stage}</span>
-            {account ? <Link className="acct-link" to={`/accounts/${account.id}`}>{account.name}</Link> : <span>No account</span>}
+            {account ? <Link className="acct-link" to={`/accounts/${account.id}`}>{account.name}</Link> : <span>No {oneOf('accounts')}</span>}
             <span className={classNames('deal-due', due.tone)}>{due.tone === 'late' ? <AlertTriangle size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}{due.text}</span>
             <FromLeadLink module="deals" id={deal.id} />
           </p>
@@ -325,7 +326,7 @@ export function DealDetail() {
                   }
                 }}
               >
-                {deleteBusy ? 'Deleting…' : 'Delete deal'}
+                {deleteBusy ? 'Deleting…' : `Delete ${oneOf('deals')}`}
               </button>
             </>
           }
@@ -442,7 +443,7 @@ function QuotesCard({ className, style, quotes, canWrite, dealId }: CardProps & 
       {quotes.length === 0 ? (
         <>
           <p className="muted deal-none">No quotes for this deal yet.</p>
-          {canWrite && <Link className="btn deal-new-quote" to={`/quotes/new?deal=${dealId}`}><Plus size={15} aria-hidden="true" /> New quote</Link>}
+          {canWrite && <Link className="btn deal-new-quote" to={`/quotes/new?deal=${dealId}`}><Plus size={15} aria-hidden="true" /> New {oneOf('quotes')}</Link>}
         </>
       ) : quotes.map((q) => (
         <div className="acct-qrow" key={q.id}>
