@@ -67,6 +67,30 @@ it('rejects an invalid draft and discards a saved one', async () => {
   assert.equal((await call('GET', '/setup/draft')).body.dirty, false);
 });
 
+it('opens a draft from before a standard list existed without showing that list as deleted', async () => {
+  const newer = ['status-lead-source', 'status-account-industry', 'status-ticket-status', 'status-ticket-priority', 'status-quote-status', 'status-task-priority'];
+  const current = (await call('GET', '/setup/draft')).body;
+  const settings = structuredClone(current.settings);
+  settings.statusCodeSets = settings.statusCodeSets.filter((s: { id: string }) => !newer.includes(s.id));
+  assert.equal(settings.statusCodeSets.length, current.settings.statusCodeSets.length - newer.length);
+
+  // Nothing else changed: no changes and no problems, and the lists are there to edit.
+  const old = (await call('PUT', '/setup/draft', { revision: current.revision, settings })).body;
+  assert.deepEqual(old.changes, []);
+  assert.deepEqual(old.problems.filter((p: { level: string }) => p.level === 'error'), []);
+  const ids = old.settings.statusCodeSets.map((s: { id: string }) => s.id);
+  for (const id of newer) assert.ok(ids.includes(id), id);
+
+  // A real change in such a draft is the only one shown, and it can be published.
+  settings.statusCodeSets[0].options.push('On hold');
+  const saved = (await call('PUT', '/setup/draft', { revision: old.revision, settings })).body;
+  assert.equal(saved.changes.length, 1);
+  assert.equal((await call('POST', '/setup/publish', { revision: saved.revision, note: 'From an old draft' })).status, 201);
+  const after = (await call('GET', '/setup/draft')).body;
+  assert.equal(after.dirty, false);
+  assert.ok(after.settings.statusCodeSets[0].options.includes('On hold'));
+});
+
 it('keeps the old settings routes read-only, so Setup is the only way to change them', async () => {
   const live = (await call('GET', '/setup/draft')).body.settings;
   const routes: [string, string][] = [
